@@ -50,7 +50,7 @@ if [[ -z "${ADMIN_EMAIL}" ]]; then
 fi
 
 GEMINI_API_KEY="${GEMINI_API_KEY:-}"
-if [[ -z "${GEMINI_API_KEY}" ]]; then
+if [[ -z "${GEMINI_API_KEY}" && "${NON_INTERACTIVE:-0}" != "1" && -t 0 ]]; then
   read -rp "Gemini API Key (optional, press Enter to skip): " GEMINI_API_KEY
 fi
 

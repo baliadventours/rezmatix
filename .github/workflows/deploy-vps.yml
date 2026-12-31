@@ -1,0 +1,68 @@
+name: Deploy to Ubuntu VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: vps-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript check
+        run: npm run lint
+
+  deploy:
+    name: Deploy to VPS
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${VPS_HOST}" || -z "${VPS_SSH_KEY}" ]]; then
+            echo "Skipping deploy: add VPS_HOST and VPS_SSH_KEY in GitHub Settings -> Secrets and variables -> Actions."
+            exit 0
+          fi
+
+          USER_NAME="${VPS_USER:-root}"
+          PORT_NUM="${VPS_PORT:-22}"
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "${VPS_SSH_KEY}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${PORT_NUM}" -H "${VPS_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i ~/.ssh/id_deploy -p "${PORT_NUM}" -o StrictHostKeyChecking=yes "${USER_NAME}@${VPS_HOST}" << 'ENDSSH'
+            set -euo pipefail
+            cd /opt/rezmatix
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose up -d --build
+            docker compose exec -T app npx drizzle-kit migrate
+            docker image prune -f
+          ENDSSH
