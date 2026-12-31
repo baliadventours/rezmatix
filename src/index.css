@@ -1,0 +1,771 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Map weights to the requested specific Poppins weights (200-800) */
+  --font-weight-thin: 200;
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+  
+  --color-primary: var(--primary-color, #FF7A00);
+  --color-secondary: var(--secondary-color, #1F3B1F);
+}
+
+:root {
+  --primary-color: #FF7A00;
+  --secondary-color: #1F3B1F;
+  --font-body: "Plus Jakarta Sans";
+  --font-heading: "Plus Jakarta Sans";
+}
+
+@layer base {
+  html, body {
+    @apply w-full m-0 p-0;
+    max-width: 100%;
+    overflow-x: clip;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply text-gray-900 bg-white antialiased;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.font-heading {
+  font-family: var(--font-heading), sans-serif;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@layer utilities {
+  @media print {
+    /* Reset html, body, and all app root wrappers so overflow doesn't clip multi-page printing */
+    html, body, #root, main, div {
+      overflow: visible !important;
+      height: auto !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      position: static !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+
+    /* Explicitly hide non-printable UI components */
+    nav, header, footer, aside, .no-print, .actions-area, button:not(.print-include), input:not(.print-include), select:not(.print-include) {
+      display: none !important;
+    }
+
+    /* Print container formatting */
+    .print-container {
+      display: block !important;
+      visibility: visible !important;
+      position: static !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      border: none !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+      overflow: visible !important;
+    }
+
+    .print-only {
+      display: block !important;
+    }
+
+    /* Clean margins and page size */
+    @page {
+      size: A4 portrait;
+      margin: 12mm 10mm 12mm 10mm;
+    }
+
+    /* Prevent awkward page breaks inside day blocks */
+    .print-page-break {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    /* Force background colors and colors to print accurately */
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    /* Adjust main container for printing */
+    .booking-success-page {
+      padding: 0 !important;
+      background: white !important;
+    }
+
+    .voucher-card {
+      box-shadow: none !important;
+      border: 1px solid #eee !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      display: block !important;
+    }
+
+    /* Prevent page breaks inside key elements */
+    .voucher-section {
+      page-break-inside: avoid;
+    }
+
+    /* Adjust layout to fit print width */
+    .lg\:grid-cols-\[1\.5fr_1fr\] {
+      grid-template-columns: 1fr !important;
+    }
+
+    .p-12 {
+      padding: 2rem !important;
+    }
+  }
+}
+
+/* Custom typography overrides for improved mobile and desktop readability */
+/* Prevent iOS Safari auto-zoom on input focusing for absolute layout stability */
+@media (max-width: 767px) {
+  input, select, textarea, [contenteditable] {
+    font-size: 16px !important;
+  }
+}
+
+body {
+  font-family: var(--font-body), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ==========================================================================
+   THEME PRESET OVERRIDES (Editorial, High-Contrast & Refined Geometry)
+   ========================================================================== */
+
+/* 1. SWISS MINIMALIST PRESET (Architectural Monochrome) */
+.theme-swiss-minimalist {
+  --primary-color: #0f172a;
+  --secondary-color: #334155;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-swiss-minimalist body:not(.admin-body) {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+.theme-swiss-minimalist:not(.admin-panel) .btn-primary {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 2. TECHNICAL DARK GRID PRESET (Obsidian Slate) */
+.theme-tech-dark {
+  --primary-color: #10b981;
+  --secondary-color: #38bdf8;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-tech-dark body:not(.admin-body) {
+  background-color: #0b1120;
+  color: #f1f5f9;
+}
+
+.theme-tech-dark:not(.admin-panel) .btn-primary {
+  background-color: #10b981 !important;
+  color: #022c22 !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(16, 185, 129, 0.16) !important;
+}
+
+/* 3. ELEGANT EDITORIAL PRESET (Warm Boutique Hospitality) */
+.theme-elegant-editorial {
+  --primary-color: #b45309;
+  --secondary-color: #78350f;
+  --font-heading: "Fraunces";
+}
+
+.theme-elegant-editorial body:not(.admin-body) {
+  background-color: #faf8f5;
+  color: #1c1917;
+}
+
+.theme-elegant-editorial:not(.admin-panel) .btn-primary {
+  background-color: #1c1917 !important;
+  color: #faf8f5 !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.12) !important;
+}
+
+/* 4. NORDIC FOREST PRESET (Nordic Eco Sanctuary) */
+.theme-nordic-forest {
+  --primary-color: #065f46;
+  --secondary-color: #047857;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-nordic-forest body:not(.admin-body) {
+  background-color: #f8faf9;
+  color: #0f172a;
+}
+
+.theme-nordic-forest:not(.admin-panel) .btn-primary {
+  background-color: #065f46 !important;
+  color: #ffffff !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(6, 95, 70, 0.12) !important;
+}
+
+/* 5. RETRO ADVENTURE PRESET (Terracotta Heritage) */
+.theme-retro-adventure {
+  --primary-color: #c2410c;
+  --secondary-color: #1e3a8a;
+  --font-heading: "Fraunces";
+}
+
+.theme-retro-adventure body:not(.admin-body) {
+  background-color: #faf9f6;
+  color: #1c1917;
+}
+
+.theme-retro-adventure:not(.admin-panel) .btn-primary {
+  background-color: #c2410c !important;
+  color: #ffffff !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(194, 65, 12, 0.14) !important;
+}
+
+/* 6. TOKYO NEON PRESET (Tokyo Noir Architectural) */
+.theme-tokyo-neon {
+  --primary-color: #e11d48;
+  --secondary-color: #64748b;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-tokyo-neon body:not(.admin-body) {
+  background-color: #09090b;
+  color: #f4f4f5;
+}
+
+.theme-tokyo-neon:not(.admin-panel) .btn-primary {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(225, 29, 72, 0.18) !important;
+}
+
+/* 7. MEDITERRANEAN BREEZE PRESET (Coastal Limestone & Azure) */
+.theme-mediterranean-breeze {
+  --primary-color: #0369a1;
+  --secondary-color: #0284c7;
+  --font-heading: "Fraunces";
+}
+
+.theme-mediterranean-breeze body:not(.admin-body) {
+  background-color: #f8fbfd;
+  color: #0f172a;
+}
+
+.theme-mediterranean-breeze:not(.admin-panel) .btn-primary {
+  background-color: #0369a1 !important;
+  color: #ffffff !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(3, 105, 161, 0.14) !important;
+}
+
+/* 8. BRUTALIST MONO PRESET (Swiss Gallery Editorial) */
+.theme-brutalist-mono {
+  --primary-color: #09090b;
+  --secondary-color: #27272a;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-brutalist-mono body:not(.admin-body) {
+  background-color: #ffffff;
+  color: #09090b;
+}
+
+.theme-brutalist-mono:not(.admin-panel) .btn-primary {
+  background-color: #09090b !important;
+  color: #ffffff !important;
+  border-radius: 0.25rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+/* 9. ROYAL SAFARI PRESET (Expedition Lodge Dark) */
+.theme-royal-safari {
+  --primary-color: #d97706;
+  --secondary-color: #b45309;
+  --font-heading: "Fraunces";
+}
+
+.theme-royal-safari body:not(.admin-body) {
+  background-color: #0c0f14;
+  color: #f8fafc;
+}
+
+.theme-royal-safari:not(.admin-panel) .btn-primary {
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.16) !important;
+}
+
+/* 10. ZEN OASIS PRESET (Botanical Retreat) */
+.theme-zen-oasis {
+  --primary-color: #047857;
+  --secondary-color: #065f46;
+  --font-heading: "Fraunces";
+}
+
+.theme-zen-oasis body:not(.admin-body) {
+  background-color: #f9fbfa;
+  color: #1e293b;
+}
+
+.theme-zen-oasis:not(.admin-panel) .btn-primary {
+  background-color: #047857 !important;
+  color: #ffffff !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.12) !important;
+}
+
+/* 11. ALPINE CHALET PRESET (Alpine Resort) */
+.theme-alpine-chalet {
+  --primary-color: #9a3412;
+  --secondary-color: #7c2d12;
+  --font-heading: "Fraunces";
+}
+
+.theme-alpine-chalet body:not(.admin-body) {
+  background-color: #faf8f5;
+  color: #1c1917;
+}
+
+.theme-alpine-chalet:not(.admin-panel) .btn-primary {
+  background-color: #9a3412 !important;
+  color: #ffffff !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(154, 52, 18, 0.14) !important;
+}
+
+/* 12. IBIZA SUNSET PRESET (Riviera Editorial) */
+.theme-sunset-ibiza {
+  --primary-color: #e11d48;
+  --secondary-color: #ea580c;
+  --font-heading: "Plus Jakarta Sans";
+}
+
+.theme-sunset-ibiza body:not(.admin-body) {
+  background-color: #fffdfa;
+  color: #0f172a;
+}
+
+.theme-sunset-ibiza:not(.admin-panel) .btn-primary {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(225, 29, 72, 0.16) !important;
+}
+
+/* ==========================================================================
+   KELOLA.PRO DESIGN SYSTEM STYLING TOKENS & UTILITIES
+   ========================================================================== */
+:root {
+  --kelola-background: #f1f4f1;
+  --kelola-foreground: #1a1d1b;
+  --kelola-card: #ffffff;
+  --kelola-primary: #00aa13;
+  --kelola-primary-hover: #009910;
+  --kelola-primary-dark: #00790d;
+  --kelola-primary-light: #e6f7e6;
+  --kelola-primary-subtle: #f0faf0;
+  --kelola-primary-deep: #063d0f;
+  --kelola-accent: #f37c20;
+  --kelola-accent-light: #fef3eb;
+  --kelola-muted: #e7ebe7;
+  --kelola-border: #dce1dc;
+  --kelola-surface: #f1f4f1;
+  --kelola-surface-soft: #e7ebe7;
+  --kelola-text-primary: #1a1d1b;
+  --kelola-text-secondary: #4b4f4c;
+  --kelola-text-muted: #6f746f;
+  --kelola-shadow-sm: 0 2px 10px rgba(6, 30, 10, 0.06);
+  --kelola-shadow-md: 0 10px 28px rgba(6, 30, 10, 0.08);
+  --kelola-shadow-lg: 0 18px 44px rgba(6, 30, 10, 0.12);
+  --kelola-shadow-green: 0 16px 36px rgba(0, 170, 19, 0.25);
+  --kelola-shadow-green-lg: 0 24px 56px rgba(0, 170, 19, 0.35);
+}
+
+.kelola-card {
+  background-color: #ffffff;
+  border: 1px solid #dce1dc;
+  border-radius: 1.5rem;
+  box-shadow: 0 2px 10px rgba(6, 30, 10, 0.06);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kelola-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  background: linear-gradient(90deg, #00aa13, #009910);
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 10;
+}
+
+.kelola-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(0, 170, 19, 0.35);
+  box-shadow: 0 18px 44px rgba(6, 30, 10, 0.12);
+}
+
+.kelola-card:hover::before {
+  width: 100%;
+}
+
+.btn-kelola-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: #00aa13;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 14px 32px rgba(0, 170, 19, 0.28);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-kelola-primary:hover {
+  background-color: #009910;
+  box-shadow: 0 18px 40px rgba(0, 170, 19, 0.36);
+  transform: scale(1.02);
+}
+
+.btn-kelola-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-kelola-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  color: #1a1d1b;
+  border: 1px solid #dce1dc;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(6, 30, 10, 0.05);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-kelola-secondary:hover {
+  background-color: #f0faf0;
+  border-color: #00aa13;
+  color: #00790d;
+  transform: scale(1.02);
+}
+
+.kelola-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background-color: #e6f7e6;
+  color: #00790d;
+  border: 1px solid rgba(220, 225, 220, 0.8);
+  font-weight: 700;
+}
+
+.kelola-dots-bg {
+  background-image: radial-gradient(#dce1dc 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* ==========================================================================
+   EXPO.DEV CRISP WHITE + VAPOR BENTO + JET BLACK SYSTEM (Master SaaS)
+   ========================================================================== */
+:root {
+  --soc-font-display: "Google Sans Flex", "Google Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --soc-font-sans: "Google Sans Flex", "Google Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --soc-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --soc-paper: #ffffff;
+  --soc-paper-alt: #f5f6f8;
+  --soc-paper-footer: #ffffff;
+  --soc-paper-card: #ffffff;
+  --soc-paper-quiet: #f5f6f8;
+  --soc-paper-quiet-hover: #ebedf0;
+  --soc-border: #eceef1;
+  --soc-ink: #0a0a0b;
+  --soc-ink-muted: #525866;
+  /* Expo.dev Signature Jet Black Action + Crisp Link Blue */
+  --soc-accent: #0a0a0b;
+  --soc-accent-hover: #24262b;
+  --soc-accent-tint: #f1f3f5;
+  --soc-link: #0d74ce;
+  --soc-link-hover: #0a5ea8;
+  --soc-link-tint: #eff6ff;
+  --soc-warm: #0a0a0b;
+  --soc-warm-hover: #24262b;
+  --soc-warm-ink: #0d74ce;
+  --soc-warm-tint: #eff6ff;
+  --soc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.soc-shell {
+  --font-sans: var(--soc-font-sans);
+  --font-display: var(--soc-font-display);
+  --font-mono: var(--soc-font-mono);
+  --font-weight-normal: 420;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 580;
+  --font-weight-bold: 660;
+  --font-weight-extrabold: 720;
+  font-family: var(--soc-font-sans);
+  font-weight: 420;
+  font-feature-settings: "kern" 1;
+  font-kerning: normal;
+  background-color: var(--soc-paper);
+  color: var(--soc-ink);
+  letter-spacing: -0.011em;
+}
+
+.soc-shell ::selection {
+  color: #0a0a0b;
+  background: #dbeafe;
+}
+
+.soc-shell h1,
+.soc-shell h2,
+.soc-shell h3,
+.soc-shell .soc-display {
+  font-family: var(--soc-font-display);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+}
+
+.soc-shell .soc-display {
+  letter-spacing: -0.032em;
+}
+
+.soc-sky-hero {
+  background:
+    radial-gradient(56% 52% at 50% 42%, rgba(226, 232, 240, 0.42) 0%, rgba(245, 246, 248, 0.14) 55%, transparent 78%),
+    #ffffff;
+}
+
+.soc-sky-soft {
+  background:
+    radial-gradient(60% 48% at 50% 0%, rgba(241, 245, 249, 0.8) 0%, transparent 72%),
+    #ffffff;
+}
+
+.soc-sky-closing {
+  background:
+    radial-gradient(54% 72% at 50% 100%, rgba(226, 232, 240, 0.45) 0%, transparent 74%),
+    #ffffff;
+}
+
+.soc-eyebrow {
+  color: var(--soc-ink-muted);
+  font-family: var(--soc-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.soc-card {
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow:
+    0 1px 2px rgba(10, 10, 11, 0.04),
+    0 12px 32px -14px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+.soc-card-flat {
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow:
+    0 1px 2px rgba(10, 10, 11, 0.03),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+.soc-bento {
+  background: #f5f6f8;
+  border-radius: 28px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.03);
+}
+
+.soc-quiet-surface {
+  background: var(--soc-paper-quiet);
+  border-radius: 20px;
+}
+
+.soc-rule {
+  background: #eceef1;
+  height: 1px;
+}
+
+.soc-rule:not(:empty) {
+  background: transparent;
+  height: auto;
+  border-top: 1px solid #eceef1;
+}
+
+.soc-capsule-brand {
+  background: #0a0a0b;
+  color: #ffffff;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 580;
+  box-shadow: 0 1px 2px rgba(10, 10, 11, 0.14);
+  transition: transform 0.18s var(--soc-ease-out), background-color 0.18s var(--soc-ease-out), box-shadow 0.18s var(--soc-ease-out);
+}
+
+.soc-capsule-brand:hover {
+  background: #24262b;
+  box-shadow: 0 4px 12px rgba(10, 10, 11, 0.16);
+}
+
+.soc-capsule-brand:active {
+  transform: scale(0.97);
+}
+
+.soc-capsule-warm {
+  background: #0d74ce;
+  color: #ffffff;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 580;
+  box-shadow: 0 1px 3px rgba(13, 116, 206, 0.22);
+  transition: transform 0.18s var(--soc-ease-out), background-color 0.18s var(--soc-ease-out), box-shadow 0.18s var(--soc-ease-out);
+}
+
+.soc-capsule-warm:hover {
+  background: #0a5ea8;
+  box-shadow: 0 4px 12px rgba(13, 116, 206, 0.28);
+}
+
+.soc-capsule-warm:active {
+  transform: scale(0.97);
+}
+
+.soc-capsule-ink {
+  background: #0a0a0b;
+  color: #ffffff;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 580;
+  box-shadow: 0 1px 2px rgba(10, 10, 11, 0.14);
+  transition: transform 0.18s var(--soc-ease-out), background-color 0.18s var(--soc-ease-out);
+}
+
+.soc-capsule-ink:hover {
+  background: #24262b;
+}
+
+.soc-capsule-ink:active {
+  transform: scale(0.97);
+}
+
+.soc-capsule-paper {
+  background: #f1f3f5;
+  color: #0a0a0b;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 580;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s var(--soc-ease-out), background-color 0.18s var(--soc-ease-out), box-shadow 0.18s var(--soc-ease-out);
+}
+
+.soc-capsule-paper:hover {
+  background: #e5e8ec;
+}
+
+.soc-capsule-paper:active {
+  transform: scale(0.97);
+}
+
+@keyframes socFloatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.soc-float-slow {
+  animation: socFloatSlow 6s ease-in-out infinite;
+}
+
+
+
+
+
+

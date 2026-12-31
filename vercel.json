@@ -1,0 +1,33 @@
+{
+  "outputDirectory": "dist",
+  "functions": {
+    "api/ssr.ts": {
+      "includeFiles": "{dist/**,firebase-applet-config.json,firebase.json}"
+    }
+  },
+  "routes": [
+    {
+      "src": "/assets/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
+      "src": "/(favicon\\.ico)",
+      "dest": "/$1"
+    },
+    {
+      "src": "/__/auth/(.*)",
+      "dest": "https://gen-lang-client-0785892115.firebaseapp.com/__/auth/$1"
+    },
+    {
+      "src": "/__/firebase/(.*)",
+      "dest": "https://gen-lang-client-0785892115.firebaseapp.com/__/firebase/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/ssr"
+    }
+  ]
+}

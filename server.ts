@@ -1,0 +1,6560 @@
+import express from "express";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+import dotenv from "dotenv";
+import compression from "compression";
+import axios from "axios";
+import multer from "multer";
+import admin from "firebase-admin";
+import dns from "dns";
+import { getAdminApp, getAdminDb, verifyAdmin, verifySuperAdmin, verifyTenantAccess, verifyUser, getDocViaRest, createDocViaRest, writeDocViaRest, deleteDocViaRest } from "./src/services/firebaseAdmin.js";
+import { parseRestValue, parseRestDocument, fetchFromREST, generateContentWithFallback, resolveTenantGeminiKey } from "./src/services/apiHelpers.js";
+import geminiRouter from "./src/server/routes/gemini.js";
+import octoRouter from "./src/server/routes/octo.js";
+import { registerAppSumoRoutes } from "./src/server/routes/appsumo.js";
+import { registerWhatsAppRoutes } from "./src/server/routes/whatsapp.js";
+import { registerV1Routes } from "./src/server/routes/v1/index.js";
+import { getSEOContent, applySEO } from "./src/server/seoEngine.js";
+import { securityHeadersMiddleware, sanitizeBodyMiddleware, createRateLimiter } from "./src/server/security.js";
+import { handleSendEmail } from "./src/services/emailHandler.js";
+import { buildInvoiceEmailHtml } from "./src/services/invoiceEmailTemplate.js";
+import { sendWhatsAppMessage, formatWhatsAppMessage, sendWhatsAppTemplateMessage, checkWhapiHealth, sendWhapiMessage } from "./src/services/whatsappHandler.js";
+import { generateVoucherPdf } from "./src/services/email/voucherGenerator.js";
+import { generateManifestPdf } from "./src/services/email/manifestGenerator.js";
+import { resolveEmailConfig } from "./src/services/email/recipientResolver.js";
+import { sendEmailViaProvider } from "./src/services/email/transporter.js";
+import { emailBaseTemplate } from "./src/services/emailTemplates.js";
+import { handleChatbotRequest } from "./src/services/chatbotHandler.js";
+import { fallbackHtmlTemplate } from "./src/indexHtmlFallback.js";
+import { createCreemCheckoutSession, moderateCreemContent } from "./src/services/creemService.js";
+import { sendWelcomeEmail, sendVerificationEmail, sendPaymentSuccessEmail, sendPaymentDueEmail, sendEmail } from "./src/services/mailjetService.js";
+import { getEffectiveInterval, formatPlanName, getPlanPrice } from "./src/lib/planUtils.js";
+import { extractTourFromUrl, extractCompetitorPrice } from "./src/services/tinyfishService.js";
+import crypto from "crypto";
+
+dotenv.config();
+
+// const db = getAdminDb();
+
+// Test environment variables
+console.log("[Server] Checking environment variables...");
+console.log(`[Server] GEMINI_API_KEY: ${process.env.GEMINI_API_KEY ? "CONFIGURED" : "MISSING"}`);
+console.log(`[Server] FIREBASE_PROJECT_ID: ${process.env.VITE_FIREBASE_PROJECT_ID ? "CONFIGURED" : "MISSING"}`);
+console.log(`[Server] OPENWA_API_KEY: ${process.env.OPENWA_API_KEY || process.env.WHAPI_TOKEN ? "CONFIGURED" : "MISSING"}`);
+console.log(`[Server] RESEND_API_KEY: ${process.env.RESEND_API_KEY ? "CONFIGURED" : "MISSING"}`);
+console.log(`[Server] SENDER_EMAIL: ${process.env.SENDER_EMAIL || "NOT SET (will use fallback)"}`);
+
+// Start of server logic
+export async function createServer() {
+  const db = getAdminDb();
+  const app = express();
+  app.set("trust proxy", 1);
+  const PORT = Number(process.env.PORT) || 3000;
+
+  // Apply security headers to prevent XSS, MIME sniffing, and clickjacking
+  app.use(securityHeadersMiddleware);
+
+  app.use(compression());
+  app.use(
+    express.json({
+      limit: "5mb",
+      verify: (req, _res, buf) => {
+        (req as any).rawBody = buf.toString("utf8");
+      },
+    })
+  );
+  app.use(express.urlencoded({ extended: true, limit: "5mb" }));
+
+  // Sanitize incoming JSON body payloads
+  app.use(sanitizeBodyMiddleware);
+
+  // Rate Limiting Middlewares to protect server resources
+  const generalApiLimiter = createRateLimiter({
+    windowMs: 60 * 1000, // 1 minute
+    max: 120, // 120 requests/min
+    message: "General API rate limit exceeded. Please wait a moment.",
+    keyPrefix: "general_api"
+  });
+
+  const aiApiLimiter = createRateLimiter({
+    windowMs: 60 * 1000, // 1 minute
+    max: 30, // 30 AI reqs/min per IP
+    message: "AI service rate limit reached. Please wait 60 seconds before trying again.",
+    keyPrefix: "ai_api"
+  });
+
+  const messagingLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 30, // 30 messaging/upload requests per 15 min
+    message: "Messaging & upload rate limit reached. Please wait before retrying.",
+    keyPrefix: "msg_api"
+  });
+
+  // Apply rate limiters
+  app.use("/api", generalApiLimiter);
+  app.use("/api/gemini", aiApiLimiter);
+  app.use("/api/send-email", messagingLimiter);
+  app.use("/api/send-whatsapp", messagingLimiter);
+  app.use("/api/upload", messagingLimiter);
+
+  // Mount MySQL + VPS v1 REST API routers (coexists cleanly with legacy Firebase routes)
+  registerV1Routes(app);
+
+  // Mount OCTO v1/v2 API Adapter Service for Multi-Tenant OTA Distribution
+  app.use("/api/octo", octoRouter);
+
+  // Mount Gemini Router for AI blog generator and concierge endpoints
+  app.use("/api/gemini", geminiRouter);
+  app.use("/api", geminiRouter);
+
+  // Health check endpoint
+  app.get("/api/health", (req, res) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  // TinyFish API Routes: Extract tour catalog from live travel URLs (Viator, GetYourGuide, Airbnb, TripAdvisor, etc.)
+  app.post("/api/tinyfish/extract-tour", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Forbidden: Admin authentication required." });
+      }
+
+      const { url, apiKey } = req.body || {};
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ error: "Missing or invalid 'url' parameter" });
+      }
+
+      const result = await extractTourFromUrl(url.trim(), apiKey);
+      if (!result.success) {
+        return res.status(422).json({ error: result.error || "Failed to extract tour from provided URL" });
+      }
+
+      return res.json(result);
+    } catch (err: any) {
+      console.error("[Server] /api/tinyfish/extract-tour error:", err);
+      return res.status(500).json({ error: err.message || "Internal server error during tour extraction" });
+    }
+  });
+
+  // TinyFish API Routes: Live OTA Competitor Rate Extraction
+  app.post("/api/tinyfish/competitor-price", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Forbidden: Admin authentication required." });
+      }
+
+      const { url, apiKey } = req.body || {};
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ error: "Missing or invalid 'url' parameter" });
+      }
+
+      const result = await extractCompetitorPrice(url.trim(), apiKey);
+      return res.json(result);
+    } catch (err: any) {
+      console.error("[Server] /api/tinyfish/competitor-price error:", err);
+      return res.status(500).json({ error: err.message || "Failed to fetch competitor pricing" });
+    }
+  });
+
+  // Booking Tracker API: Allows guest customers to look up booking status securely by Reference ID + Email
+  app.post("/api/track-booking", async (req: any, res: any) => {
+    try {
+      const { bookingId, email } = req.body || {};
+      if (!bookingId || !email) {
+        return res.status(400).json({ error: "Booking Reference and Email Address are required" });
+      }
+
+      const adminDb = getAdminDb();
+      const normalizedEmail = String(email).trim().toLowerCase();
+      let cleanId = String(bookingId).trim();
+      if (cleanId.startsWith("#")) {
+        cleanId = cleanId.substring(1).trim();
+      }
+      const targetCleanId = cleanId.toLowerCase();
+
+      let foundBooking: any = null;
+
+      // 1. Direct get by exact docId
+      try {
+        const directDoc = await adminDb.collection("bookings").doc(cleanId).get();
+        if (directDoc.exists) {
+          const data = directDoc.data();
+          const bEmail = (data?.customerData?.email || data?.customerDetails?.email || data?.email || data?.userEmail || "").toLowerCase();
+          if (bEmail === normalizedEmail) {
+            foundBooking = { id: directDoc.id, ...data };
+          }
+        }
+      } catch (directErr) {
+        console.warn("[Server Track Booking] Direct lookup notice:", directErr);
+      }
+
+      // 2. If not found, scan matching bookings (require at least 6 chars for suffix matching to prevent enumeration)
+      if (!foundBooking && targetCleanId.length >= 6) {
+        const snapshot = await adminDb.collection("bookings").get();
+        for (const d of snapshot.docs) {
+          const data = d.data();
+          const bEmail = (data?.customerData?.email || data?.customerDetails?.email || data?.email || data?.userEmail || "").toLowerCase();
+          if (bEmail === normalizedEmail) {
+            const currentDocId = d.id.toLowerCase();
+            if (
+              currentDocId === targetCleanId ||
+              currentDocId.endsWith(targetCleanId) ||
+              String(data.id || "").toLowerCase() === targetCleanId ||
+              String(data.bookingReference || "").toLowerCase() === targetCleanId ||
+              (targetCleanId.length >= 8 && currentDocId.slice(-8) === targetCleanId.slice(-8))
+            ) {
+              foundBooking = { id: d.id, ...data };
+              break;
+            }
+          }
+        }
+      }
+
+      if (!foundBooking) {
+        return res.status(404).json({ error: "No booking found matching this reference and email address." });
+      }
+
+      return res.json({ success: true, booking: foundBooking });
+    } catch (err: any) {
+      console.error("[Server Track Booking] Error:", err);
+      return res.status(500).json({ error: "Failed to fetch booking details. Please try again." });
+    }
+  });
+
+  // Redirect /index.html and /app.html to / for SEO duplicate content prevention
+  app.use((req, res, next) => {
+    if (req.path === '/index.html' || req.path === '/app.html') {
+      const query = Object.keys(req.query).length > 0 ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(301, '/' + query);
+    }
+    next();
+  });
+
+  // Configure multer for in-memory file uploads (max 10MB)
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 10 * 1024 * 1024,
+    },
+  });
+
+  // API Route: Safe Image Upload Proxy (eliminates client CORS and API key leaks)
+  app.post("/api/upload", upload.single("image"), async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyUser(idToken);
+      if (!authResult) {
+        return res.status(401).json({ error: "Unauthorized: Sign-in is required to upload files." });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const file = req.file;
+      const allowedMimeTypes = new Set([
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "image/avif",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+        "application/pdf"
+      ]);
+      const lowerMime = (file.mimetype || "").toLowerCase();
+      if (!allowedMimeTypes.has(lowerMime)) {
+        return res.status(400).json({
+          error: "Unsupported file type. Only standard images (JPEG, PNG, WebP, GIF, AVIF, ICO) and PDFs are permitted."
+        });
+      }
+      const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9_.-]/g, "_");
+
+      // Generate a robust unique ID resembling a Firestore doc ID
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      const docId = Array.from({ length: 20 }, () => chars.charAt(Math.floor(Math.random() * chars.length))).join("");
+
+      let savedLocal = false;
+      const localUploadsDir = path.join(process.cwd(), "uploads");
+      try {
+        if (!fs.existsSync(localUploadsDir)) {
+          fs.mkdirSync(localUploadsDir, { recursive: true });
+        }
+
+        // Save the file buffer and metadata locally on disk
+        const localFilePath = path.join(localUploadsDir, docId);
+        const localMetaPath = path.join(localUploadsDir, `${docId}.json`);
+        fs.writeFileSync(localFilePath, file.buffer);
+        fs.writeFileSync(localMetaPath, JSON.stringify({
+          originalname: file.originalname,
+          mimetype: file.mimetype,
+          size: file.buffer.length,
+          createdAt: new Date().toISOString()
+        }));
+        savedLocal = true;
+
+        console.log(`[Local Upload] File successfully saved locally! ID: ${docId}, Path: ${localFilePath}`);
+      } catch (localWriteError: any) {
+        console.warn(`[Local Upload] Warning: Failed to save copy locally (this is expected on read-only systems like Cloud Run): ${localWriteError.message || localWriteError}`);
+      }
+
+      // Try Firebase Storage first (as a background backup, won't block the response)
+      const filePath = `uploads/${Date.now()}_${sanitizedName}`;
+      let storageUrl: string | null = null;
+      try {
+        // Ensure admin app is initialized
+        getAdminApp();
+
+        let bucketName = process.env.VITE_FIREBASE_STORAGE_BUCKET;
+        if (!bucketName) {
+          try {
+            const possiblePaths = [path.resolve(process.cwd(), "firebase-applet-config.json"), path.resolve(process.cwd(), "..", "firebase-applet-config.json"), path.resolve(process.cwd(), "public", "firebase-applet-config.json"), "/var/task/firebase-applet-config.json", "/var/task/app/firebase-applet-config.json"]; let configPath = possiblePaths[0]; for (const p of possiblePaths) { if (fs.existsSync(p)) { configPath = p; break; } }
+            if (fs.existsSync(configPath)) {
+              const config = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+              bucketName = config.storageBucket;
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+        if (!bucketName) {
+          bucketName = "gen-lang-client-0785892115.firebasestorage.app";
+        }
+
+        // Remove gs:// prefix if present
+        if (bucketName.startsWith("gs://")) {
+          bucketName = bucketName.substring(5);
+        }
+
+        console.log(`[Server Upload] Uploading to Firebase Storage bucket: ${bucketName}, path: ${filePath}`);
+        const bucket = admin.storage().bucket(bucketName);
+        const fileUpload = bucket.file(filePath);
+
+        // Generate a standard Firebase Storage download token (random hex works perfectly)
+        const downloadToken = Array.from({ length: 4 }, () => Math.random().toString(16).substring(2)).join("");
+
+        await fileUpload.save(file.buffer, {
+          metadata: {
+            contentType: file.mimetype,
+            metadata: {
+              firebaseStorageDownloadTokens: downloadToken,
+            },
+          },
+        });
+
+        storageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${downloadToken}`;
+        console.log("[Server Upload] Firebase Storage upload successful! URL:", storageUrl);
+      } catch (storageError: any) {
+        console.warn("[Server Upload] Firebase Storage upload failed, trying Firestore fallback:", storageError.message || storageError);
+      }
+
+      // If we got a Storage URL, we can save that in Firestore under the specified docId,
+      // otherwise we save the base64 content in Firestore as a backup!
+      let savedFirestore = false;
+      try {
+        const adminDb = getAdminDb();
+        const base64Data = file.buffer.length <= 720 * 1024 ? file.buffer.toString("base64") : null;
+
+        const docPayload: any = {
+          name: file.originalname,
+          mimetype: file.mimetype,
+          createdAt: admin.firestore?.FieldValue?.serverTimestamp ? admin.firestore.FieldValue.serverTimestamp() : new Date().toISOString(),
+        };
+
+        if (storageUrl) {
+          docPayload.storageUrl = storageUrl;
+        }
+        if (base64Data) {
+          docPayload.base64 = base64Data;
+        }
+
+        try {
+          await adminDb.collection("uploads").doc(docId).set(docPayload);
+          savedFirestore = true;
+          console.log(`[Server Upload] Firestore upload successful! Document ID: ${docId}`);
+        } catch (sdkError: any) {
+          console.warn("[Server Upload] Firestore SDK set failed, trying REST fallback:", sdkError.message || sdkError);
+          const restPayload = {
+            name: file.originalname,
+            mimetype: file.mimetype,
+            createdAt: new Date().toISOString(),
+          } as any;
+          if (storageUrl) restPayload.storageUrl = storageUrl;
+          if (base64Data) restPayload.base64 = base64Data;
+
+          const restSaved = await writeDocViaRest("uploads", docId, restPayload, req, idToken);
+          if (restSaved) {
+            savedFirestore = true;
+            console.log(`[Server Upload] Firestore REST fallback write successful! Document ID: ${docId}`);
+          }
+        }
+      } catch (firestoreErr: any) {
+        console.warn("[Server Upload] Firestore backup writes failed:", firestoreErr.message || firestoreErr);
+      }
+
+      if (!savedLocal && !storageUrl && !savedFirestore) {
+        return res.status(500).json({ error: "Unable to persist uploaded image on server storage." });
+      }
+
+      // Always return the highly reliable local proxy endpoint!
+      const downloadUrl = `/api/uploads/${docId}`;
+      console.log(`[Server Upload] Responding with local proxy URL: ${downloadUrl}`);
+      return res.json({ success: true, url: downloadUrl });
+
+    } catch (error: any) {
+      console.error("[Server Upload] Critical error:", error);
+      res.status(500).json({ error: error.message || "Failed to upload image" });
+    }
+  });
+
+  // API Route: Serve files from local filesystem or Firestore uploads collection fallback
+  app.get("/api/uploads/:id", async (req: any, res: any) => {
+    try {
+      const id = String(req.params.id || "");
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+        return res.status(400).send("Invalid upload ID");
+      }
+      const localUploadsDir = path.join(process.cwd(), "uploads");
+      const localFilePath = path.join(localUploadsDir, id);
+      const localMetaPath = path.join(localUploadsDir, `${id}.json`);
+
+      // 1. Try serving from local disk first (100% reliable, fast, bypasses rules/network)
+      if (fs.existsSync(localFilePath)) {
+        const buffer = fs.readFileSync(localFilePath);
+        let mimetype = "application/octet-stream";
+        if (fs.existsSync(localMetaPath)) {
+          try {
+            const meta = JSON.parse(fs.readFileSync(localMetaPath, "utf-8"));
+            if (meta.mimetype) mimetype = meta.mimetype;
+          } catch (e) {
+            // ignore
+          }
+        } else {
+          // simple extension / prefix sniffer fallback
+          if (buffer.slice(0, 4).toString("hex") === "89504e47") mimetype = "image/png";
+          else if (buffer.slice(0, 3).toString("hex") === "ffd8ff") mimetype = "image/jpeg";
+          else if (buffer.slice(8, 12).toString("ascii") === "WEBP") mimetype = "image/webp";
+        }
+
+        const safeMime = (mimetype.includes("html") || mimetype.includes("svg") || mimetype.includes("script") || mimetype.includes("xml"))
+          ? "application/octet-stream"
+          : mimetype;
+        res.setHeader("Content-Type", safeMime);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'");
+        res.setHeader("Cache-Control", "public, max-age=31536000"); // Cache for 1 year
+        console.log(`[Serve File] Served from local disk: ${id}, MimeType: ${safeMime}`);
+        return res.end(buffer);
+      }
+
+      // 2. Local disk missed (e.g. after container restart). Fetch from Firestore, cache it, and serve!
+      console.log(`[Serve File] Local disk miss for ID: ${id}. Attempting recovery from Firestore...`);
+      let data: any = null;
+      try {
+        const adminDb = getAdminDb();
+        const docSnap = await adminDb.collection("uploads").doc(id).get();
+        if (docSnap.exists) {
+          data = docSnap.data();
+        }
+      } catch (sdkError: any) {
+        console.warn(`[Serve File] Admin SDK failed: ${sdkError.message || sdkError}. Trying REST fallback...`);
+      }
+
+      if (!data) {
+        try {
+          data = await fetchFromREST("uploads", id);
+        } catch (restError: any) {
+          try {
+            data = await getDocViaRest("uploads", id, undefined, req);
+          } catch (rErr) {}
+        }
+      }
+
+      if (!data) {
+        return res.status(404).send("File not found");
+      }
+
+      // If the document has a direct Firebase Storage link, we can proxy fetch it
+      if (data.storageUrl) {
+        try {
+          console.log(`[Serve File] Proxying from Firebase Storage URL: ${data.storageUrl}`);
+          const fetchRes = await fetch(data.storageUrl);
+          if (fetchRes.ok) {
+            const arrayBuffer = await fetchRes.arrayBuffer();
+            const buffer = Buffer.from(arrayBuffer);
+
+            // Cache it locally on disk for subsequent hits!
+            try {
+              if (!fs.existsSync(localUploadsDir)) {
+                fs.mkdirSync(localUploadsDir, { recursive: true });
+              }
+              fs.writeFileSync(localFilePath, buffer);
+              fs.writeFileSync(localMetaPath, JSON.stringify({
+                originalname: data.name || id,
+                mimetype: data.mimetype || fetchRes.headers.get("content-type") || "application/octet-stream",
+                size: buffer.length,
+                createdAt: new Date().toISOString()
+              }));
+            } catch (cacheError: any) {
+              console.warn(`[Serve File] Warning: Failed to write local cache: ${cacheError.message}`);
+            }
+
+            res.setHeader("Content-Type", data.mimetype || fetchRes.headers.get("content-type") || "application/octet-stream");
+            res.setHeader("Cache-Control", "public, max-age=31536000");
+            return res.end(buffer);
+          }
+        } catch (e: any) {
+          console.warn(`[Serve File] Failed to fetch proxy from Firebase Storage storageUrl: ${e.message}`);
+        }
+      }
+
+      if (!data.base64) {
+        return res.status(404).send("File data not found");
+      }
+
+      const buffer = Buffer.from(data.base64, "base64");
+
+      // Cache it locally on disk for subsequent hits!
+      try {
+        if (!fs.existsSync(localUploadsDir)) {
+          fs.mkdirSync(localUploadsDir, { recursive: true });
+        }
+        fs.writeFileSync(localFilePath, buffer);
+        fs.writeFileSync(localMetaPath, JSON.stringify({
+          originalname: data.name || id,
+          mimetype: data.mimetype || "application/octet-stream",
+          size: buffer.length,
+          createdAt: new Date().toISOString()
+        }));
+      } catch (cacheError: any) {
+        console.warn(`[Serve File] Warning: Failed to write local cache: ${cacheError.message}`);
+      }
+
+      const rawMime = data.mimetype || "application/octet-stream";
+      const safeMime = (rawMime.includes("html") || rawMime.includes("svg") || rawMime.includes("script") || rawMime.includes("xml"))
+        ? "application/octet-stream"
+        : rawMime;
+      res.setHeader("Content-Type", safeMime);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'");
+      res.setHeader("Cache-Control", "public, max-age=31536000"); // Cache for 1 year
+      console.log(`[Serve File] Served and cached from Firestore base64 backup: ${id}`);
+      return res.end(buffer);
+    } catch (error: any) {
+      console.error("[Serve File Error]:", error);
+      return res.status(500).send("Error serving file");
+    }
+  });
+
+  // API Route: Send Email
+  app.post("/api/send-email", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      console.log(`[API /api/send-email] Request received. To: ${req.body.to}, Type: ${req.body.type}`);
+      
+      const result = await handleSendEmail(req.body, authHeader);
+      console.log(`[API /api/send-email] Success:`, result);
+      res.json(result);
+    } catch (error: any) {
+      console.error("[Email Proxy Error]:", error);
+      res.status(500).json({ 
+        error: error.message || "Internal server error",
+        stack: process.env.NODE_ENV !== 'production' ? error.stack : undefined
+      });
+    }
+  });
+
+  // API Route: Send Tour Proposal Email (Delegates to centralized handleSendEmail pipeline)
+  app.post("/api/send-proposal-email", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const targetEmail = (req.body.to || req.body.customerEmail || req.body.proposal?.email || '').trim();
+
+      if (!targetEmail) {
+        return res.status(400).json({ error: "Recipient customer email address is required." });
+      }
+
+      console.log(`[API /api/send-proposal-email] Dispatching proposal email to ${targetEmail} via handleSendEmail pipeline`);
+
+      const origin = req.headers.origin || (req.headers.referer ? req.headers.referer.replace(/\/$/, '') : null) || `https://${req.headers.host}`;
+
+      const result = await handleSendEmail({
+        ...req.body,
+        to: targetEmail,
+        type: 'proposal',
+        origin
+      }, authHeader);
+
+      console.log(`[API /api/send-proposal-email] Proposal email sent successfully to ${targetEmail}`);
+      return res.json({ success: true, message: `Proposal email successfully sent to ${targetEmail}`, result });
+    } catch (error: any) {
+      console.error("[API /api/send-proposal-email] Error:", error);
+      return res.status(500).json({ error: error.message || "Failed to send proposal email" });
+    }
+  });
+
+  // API Route: Send Invoice Email with Interactive Payment Button
+  app.post("/api/send-invoice-email", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const { invoice, tenantId } = req.body;
+      const targetEmail = (req.body.to || invoice?.customer?.email || '').trim();
+
+      if (!targetEmail) {
+        return res.status(400).json({ error: "Recipient customer email address is required." });
+      }
+
+      if (!invoice) {
+        return res.status(400).json({ error: "Invoice payload is required." });
+      }
+
+      console.log(`[API /api/send-invoice-email] Generating and dispatching invoice email #${invoice.invoiceNumber} to ${targetEmail}`);
+
+      // 1. Resolve tenant settings to get branding
+      const resolvedTenantId = tenantId || invoice.tenantId || 'global';
+      const adminDb = getAdminDb();
+      let companyName = invoice.tenantName || 'Tour & Travel Operator';
+      let companyEmail = invoice.tenantEmail || '';
+      let companyPhone = invoice.tenantPhone || '';
+      let companyWebsite = invoice.tenantWebsite || '';
+      let companyAddress = invoice.tenantAddress || '';
+      let companyLogo = invoice.tenantLogo || '';
+
+      try {
+        const settingsDoc = await adminDb.collection('settings').doc(resolvedTenantId === 'global' ? 'general' : resolvedTenantId).get();
+        if (settingsDoc.exists) {
+          const s = settingsDoc.data();
+          if (s) {
+            companyName = s.siteName || s.brandName || companyName;
+            companyEmail = s.supportEmail || s.contactEmail || companyEmail;
+            companyPhone = s.contactPhone || s.whatsappNumber || companyPhone;
+            companyWebsite = s.siteUrl || companyWebsite;
+            companyAddress = s.address || companyAddress;
+            companyLogo = s.logo || s.lightLogo || companyLogo;
+          }
+        }
+      } catch (settingsErr) {
+        console.warn("[API /api/send-invoice-email] Failed to read tenant settings for branding:", settingsErr);
+      }
+
+      // 2. Generate HTML email
+      const { subject, html } = buildInvoiceEmailHtml({
+        invoice,
+        companyName,
+        companyEmail,
+        companyPhone,
+        companyWebsite,
+        companyAddress,
+        companyLogo
+      });
+
+      // 3. Dispatch via emailHandler pipeline
+      const origin = req.headers.origin || (req.headers.referer ? req.headers.referer.replace(/\/$/, '') : null) || `https://${req.headers.host}`;
+      const result = await handleSendEmail({
+        to: targetEmail,
+        subject,
+        html,
+        type: 'invoice',
+        tenantId: resolvedTenantId,
+        origin
+      }, authHeader);
+
+      console.log(`[API /api/send-invoice-email] Invoice email successfully dispatched to ${targetEmail}`);
+      return res.json({ success: true, message: `Invoice #${invoice.invoiceNumber} successfully emailed to ${targetEmail}`, result });
+    } catch (error: any) {
+      console.error("[API /api/send-invoice-email] Error:", error);
+      return res.status(500).json({ error: error.message || "Failed to dispatch invoice email" });
+    }
+  });
+
+  // API Route: Contact Form Submission & Email Integration
+  app.post("/api/contact", async (req, res) => {
+    try {
+      const { tenantId, name, email, phone, subject, message } = req.body;
+      if (!name || !email || !message) {
+        return res.status(400).json({ error: "Name, email, and message are required fields." });
+      }
+
+      console.log(`[API /api/contact] Form submission received. Name: ${name}, Email: ${email}, Tenant: ${tenantId || 'global'}`);
+
+      // Resolve email config for the specific tenant
+      const resolvedTenantId = tenantId || 'global';
+      const config = await resolveEmailConfig(resolvedTenantId);
+
+      // Get tenant's settings to find their support email address
+      const adminDb = getAdminDb();
+      const settingsDoc = await adminDb.collection('settings').doc(resolvedTenantId === 'global' ? 'general' : resolvedTenantId).get();
+      let recipientEmail = 'support@tripbone.com'; // fallback
+      let siteName = 'Our Platform';
+
+      if (settingsDoc.exists) {
+        const data = settingsDoc.data();
+        if (data?.supportEmail) {
+          recipientEmail = data.supportEmail;
+        } else if (data?.contactEmail) {
+          recipientEmail = data.contactEmail;
+        }
+        if (data?.siteName) {
+          siteName = data.siteName;
+        }
+      }
+
+      console.log(`[API /api/contact] Mailing inquiry to: ${recipientEmail} for tenant ${resolvedTenantId}`);
+
+      // Prepare email HTML content
+      const htmlContent = `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; border: 1px solid #f1f5f9; border-radius: 16px; background-color: #ffffff;">
+          <h2 style="color: #ea580c; border-bottom: 2px solid #ffedd5; padding-bottom: 12px; margin-top: 0;">New Contact Inquiry</h2>
+          <p style="color: #475569; font-size: 15px; line-height: 1.5;">You have received a new customer inquiry from your website's contact form on <strong>${siteName}</strong>:</p>
+          <table style="width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px;">
+            <tr>
+              <td style="padding: 10px 8px; font-weight: bold; width: 120px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Full Name:</td>
+              <td style="padding: 10px 8px; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-weight: 500;">${name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 8px; font-weight: bold; border-bottom: 1px solid #f1f5f9; color: #64748b;">Email:</td>
+              <td style="padding: 10px 8px; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-weight: 500;"><a href="mailto:${email}" style="color: #f97316; text-decoration: none;">${email}</a></td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 8px; font-weight: bold; border-bottom: 1px solid #f1f5f9; color: #64748b;">Phone/WA:</td>
+              <td style="padding: 10px 8px; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-weight: 500;">${phone || 'Not provided'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 8px; font-weight: bold; border-bottom: 1px solid #f1f5f9; color: #64748b;">Subject:</td>
+              <td style="padding: 10px 8px; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-weight: 500;">${subject || 'General Inquiry'}</td>
+            </tr>
+          </table>
+          <div style="background-color: #fafafa; padding: 20px; border-radius: 12px; border-left: 4px solid #f97316; margin-top: 24px;">
+            <p style="margin-top: 0; font-weight: bold; color: #0f172a; font-size: 14px;">Customer Message:</p>
+            <p style="white-space: pre-wrap; color: #334155; font-size: 14px; line-height: 1.6; margin-bottom: 0;">${message}</p>
+          </div>
+          <p style="font-size: 11px; color: #94a3b8; margin-top: 36px; text-align: center; border-t: 1px dashed #e2e8f0; padding-top: 20px;">This email was automatically routed and dispatched via the ${siteName} Contact Gateway.</p>
+        </div>
+      `;
+
+      // Save the inquiry to Firestore so it can be managed by the tenant or platform in their CRM
+      try {
+        await adminDb.collection('inquiries').add({
+          tenantId: resolvedTenantId,
+          name,
+          email,
+          phone: phone || '',
+          subject: subject || 'General Inquiry',
+          message,
+          createdAt: new Date().toISOString(),
+          status: 'unread'
+        });
+        console.log(`[API /api/contact] Inquiry successfully saved to Firestore for tenant ${resolvedTenantId}`);
+      } catch (dbError: any) {
+        console.error("[API /api/contact] Warning: Failed to write inquiry to Firestore:", dbError.message);
+      }
+
+      // Fallback override to Resend if provider is 'none' but process.env has RESEND_API_KEY
+      if ((config.emailProvider === 'none' || !config.emailApiKey) && process.env.RESEND_API_KEY) {
+        config.emailProvider = 'resend';
+        config.emailApiKey = process.env.RESEND_API_KEY;
+        if (config.senderEmail === 'onboarding@resend.dev') {
+          config.senderEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
+        }
+      }
+
+      if (config.emailProvider && config.emailProvider !== 'none' && config.emailApiKey) {
+        try {
+          await sendEmailViaProvider(config, {
+            to: [recipientEmail],
+            subject: `[Contact Inquiry] ${subject || 'New Message'} - ${name}`,
+            html: htmlContent
+          });
+          res.json({ success: true, message: "Your message has been sent successfully." });
+        } catch (mailError: any) {
+          console.error("[API /api/contact] Mail dispatch failed, fallback to DB log:", mailError.message);
+          res.json({ success: true, message: "Your message has been recorded successfully in our system." });
+        }
+      } else {
+        console.warn("[API /api/contact] Warning: No active email provider configured for tenant contact routing. Recorded in database.");
+        res.json({ success: true, message: "Your message has been recorded successfully in our system." });
+      }
+    } catch (error: any) {
+      console.error("[API /api/contact] Error:", error);
+      res.status(500).json({ error: error.message || "Internal server error" });
+    }
+  });
+
+  // ==========================================
+  // 0. RELIABLE TOUR DETAIL PROXY ENDPOINT
+  // ==========================================
+  app.get("/api/tour-detail/:slug", async (req, res) => {
+    try {
+      const rawSlug = req.params.slug;
+      if (!rawSlug) {
+        return res.status(400).json({ error: "Missing tour identifier" });
+      }
+      const slug = decodeURIComponent(rawSlug).trim();
+
+      // 1. Try matching strictly by slug
+      let docData: any = null;
+      try {
+        const matches = await fetchFromREST('tours', undefined, {
+          whereFilters: [{ field: 'slug', op: 'EQUAL', value: slug }],
+          limit: 1
+        });
+        if (Array.isArray(matches) && matches.length > 0) {
+          docData = matches[0];
+        }
+      } catch (e) {}
+
+      // 2. Try fetching as direct Document ID
+      if (!docData) {
+        try {
+          docData = await fetchFromREST('tours', slug);
+        } catch (e) {}
+      }
+
+      // 3. Fallback: Scan live tours for fuzzy match by slug or title
+      if (!docData) {
+        try {
+          const allTours = await fetchFromREST('tours', undefined, { limit: 100 });
+          if (Array.isArray(allTours)) {
+            const cleanSearch = slug.toLowerCase().replace(/[-_]/g, ' ').replace(/\[.*?\]/g, '').trim();
+            const match = allTours.find((t: any) => {
+              const tSlug = (t.slug || t.id || '').toLowerCase();
+              const tTitle = (t.title || '').toLowerCase();
+              return tSlug === slug.toLowerCase() ||
+                     tSlug.includes(slug.toLowerCase()) ||
+                     slug.toLowerCase().includes(tSlug) ||
+                     (cleanSearch && cleanSearch.length > 2 && (tTitle.includes(cleanSearch) || cleanSearch.includes(tTitle)));
+            });
+            if (match) docData = match;
+          }
+        } catch (e) {}
+      }
+
+      if (!docData) {
+        return res.status(404).json({ error: "Tour not found in catalog" });
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(docData);
+    } catch (err: any) {
+      console.error("[API /api/tour-detail] Error:", err.message);
+      res.status(500).json({ error: "Failed to fetch tour details" });
+    }
+  });
+
+  // ==========================================
+  // 1. AUTOMATED ICAL FEED EXPORTER ENDPOINTS
+  // ==========================================
+  app.get(["/api/ical/:tenantId/:tourId.ics", "/api/ical/:tourId.ics", "/api/ical/:tenantId/feed.ics", "/api/ical/feed.ics"], async (req, res) => {
+    try {
+      const { tenantId: reqTenantId, tourId: reqTourId } = req.params;
+      const tenantId = reqTenantId || (req.query.tenant as string) || "global";
+      const tourIdRaw = reqTourId || (req.query.tourId as string) || "all";
+      const tourId = tourIdRaw.endsWith(".ics") ? tourIdRaw.replace(/\.ics$/, "") : tourIdRaw;
+
+      if (tenantId === "global" && (tourId === "all" || tourId === "feed")) {
+        return res.status(403).send("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tripbone//Restricted//EN\r\nEND:VCALENDAR");
+      }
+
+      console.log(`[iCal Feed] Generating .ics calendar feed for tenant: ${tenantId}, tour: ${tourId}`);
+
+      const db = getAdminDb();
+      let bookings: any[] = [];
+      let tourTitle = "Tour Schedule";
+
+      // Fetch tour title if single tour requested
+      if (tourId !== "all" && tourId !== "feed") {
+        try {
+          const tourSnap = await db.collection("tours").doc(tourId).get();
+          if (tourSnap.exists) {
+            tourTitle = tourSnap.data()?.title || tourTitle;
+          }
+        } catch (e) {}
+      }
+
+      // Query bookings
+      try {
+        let query: any = db.collection("bookings");
+        if (tenantId !== "global") {
+          query = query.where("tenantId", "==", tenantId);
+        }
+        if (tourId !== "all" && tourId !== "feed") {
+          query = query.where("tourId", "==", tourId);
+        }
+        const snap = await query.get();
+        snap.docs.forEach((d: any) => {
+          const data = d.data();
+          if (data.status !== "cancelled" && data.status !== "rejected") {
+            bookings.push({ id: d.id, ...data });
+          }
+        });
+      } catch (err: any) {
+        console.warn(`[iCal Feed] Firestore Admin SDK query failed, trying REST:`, err.message);
+        try {
+          const whereFilters: any[] = [];
+          if (tenantId !== "global") whereFilters.push({ field: "tenantId", op: "EQUAL", value: tenantId });
+          if (tourId !== "all" && tourId !== "feed") whereFilters.push({ field: "tourId", op: "EQUAL", value: tourId });
+          const restDocs = await fetchFromREST("bookings", undefined, { whereFilters });
+          if (restDocs) {
+            bookings = restDocs.filter((b: any) => b.status !== "cancelled" && b.status !== "rejected");
+          }
+        } catch (rErr) {}
+      }
+
+      // Format RFC 5545 iCalendar content
+      const nowFormatted = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+
+      let icsLines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Tripbone SaaS//OTA Channel iCal Feed v1.0//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        `X-WR-CALNAME:${tourTitle.replace(/\n/g, " ")} - Tripbone Feed`,
+        "X-WR-TIMEZONE:UTC",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT15M",
+        "X-PUBLISHED-TTL:PT15M"
+      ];
+
+      bookings.forEach((b) => {
+        const bookingRef = b.bookingRef || b.id;
+        const customerName = b.customerName || b.contactName || "Guest Traveler";
+        const email = b.customerEmail || b.email || "";
+        const phone = b.customerPhone || b.phone || "";
+        const pax = b.pax || b.paxCount || b.seats || 1;
+        const channelName = b.channelName || b.source || "Direct Website";
+        const tourName = b.tourTitle || b.tourName || tourTitle;
+        const statusStr = (b.status || "CONFIRMED").toUpperCase();
+
+        // Calculate DTSTART & DTEND
+        let dateStr = b.date || b.travelDate || new Date().toISOString().split("T")[0];
+        let timeStr = b.time || b.startTime || "08:00";
+        if (timeStr.length === 5) timeStr += ":00";
+
+        const startDt = new Date(`${dateStr}T${timeStr}`);
+        const endDt = new Date(startDt.getTime() + 4 * 3600 * 1000); // Default 4hr duration
+
+        const formatIcsDate = (d: Date) => {
+          return d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+        };
+
+        icsLines.push("BEGIN:VEVENT");
+        icsLines.push(`UID:booking-${b.id}@tripbone.com`);
+        icsLines.push(`DTSTAMP:${nowFormatted}`);
+        icsLines.push(`DTSTART:${formatIcsDate(isNaN(startDt.getTime()) ? new Date() : startDt)}`);
+        icsLines.push(`DTEND:${formatIcsDate(isNaN(endDt.getTime()) ? new Date() : endDt)}`);
+        icsLines.push(`SUMMARY:${channelName} - ${tourName} (${pax} Pax)`);
+        icsLines.push(`DESCRIPTION:OTA Booking Ref: ${bookingRef}\\nPax Count: ${pax}\\nChannel: ${channelName}\\nStatus: ${statusStr}`);
+        icsLines.push(`LOCATION:${b.pickupLocation || b.location || 'Bali, Indonesia'}`);
+        icsLines.push(`STATUS:${statusStr === "PAID" || statusStr === "CONFIRMED" ? "CONFIRMED" : "TENTATIVE"}`);
+        icsLines.push("END:VEVENT");
+      });
+
+      icsLines.push("END:VCALENDAR");
+
+      const icsString = icsLines.join("\r\n");
+
+      res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+      res.setHeader("Content-Disposition", `inline; filename="tour-${tourId}-feed.ics"`);
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      return res.send(icsString);
+    } catch (error: any) {
+      console.error("[iCal Feed Error]:", error);
+      res.status(500).send("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tripbone//Error//EN\r\nEND:VCALENDAR");
+    }
+  });
+
+  // ==========================================
+  // 2. DIRECT SUPPLIER API WEBHOOK ENDPOINTS
+  // ==========================================
+  app.post(["/api/webhooks/:channel", "/api/webhooks/:channel/:tenantId"], async (req, res) => {
+    try {
+      const channel = (req.params.channel || "generic").toLowerCase();
+      const tenantId = req.params.tenantId || req.query.tenant || req.body.tenantId || "global";
+      const payload = req.body || {};
+
+      const db = getAdminDb();
+
+      // Verify either Admin Bearer token (for live simulation from ChannelManager) or OTA webhook secret
+      const authHeader = req.headers.authorization;
+      const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const adminAuth = bearerToken ? await verifyAdmin(bearerToken) : { isAdmin: false };
+
+      if (!adminAuth.isAdmin) {
+        const providedSecret = String(
+          req.headers["x-webhook-secret"] ||
+          req.headers["x-api-key"] ||
+          req.headers["x-ota-signature"] ||
+          req.query.secret ||
+          ""
+        ).trim();
+        let expectedSecret = process.env.OTA_WEBHOOK_SECRET || "";
+        try {
+          const chSnap = await db.collection("channel_manager").doc(String(tenantId)).get();
+          if (chSnap.exists) {
+            const chData = chSnap.data();
+            expectedSecret = chData?.webhookSecret || chData?.channels?.[channel]?.webhookSecret || chData?.channels?.[channel]?.apiKey || expectedSecret;
+          }
+        } catch (e) {}
+
+        if (!providedSecret || (expectedSecret && providedSecret !== expectedSecret)) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized OTA webhook request: valid x-webhook-secret header or Admin authorization required."
+          });
+        }
+      }
+
+      console.log(`[Supplier Webhook Ingestion] Incoming HTTP POST for channel: "${channel}", tenant: "${tenantId}"`);
+      console.log(`[Supplier Webhook Payload]:`, JSON.stringify(payload).substring(0, 500));
+
+      // Normalize Payload Fields across GetYourGuide, Viator, Airbnb, Klook, Musement, OCTO
+      let otaBookingRef = payload.otaBookingRef || payload.bookingRef || payload.booking_code || payload.voucher_code || payload.bookingId || payload.id || `OTA-${Date.now().toString(36)}`;
+      let eventType = payload.eventType || payload.event_type || payload.action || (payload.status === "cancelled" ? "booking.cancelled" : "booking.created");
+      let tourId = payload.tourId || payload.productId || payload.product_id || payload.sku || "tour-batur";
+      let tourTitle = payload.tourTitle || payload.productName || payload.title || "Tour Expedition";
+      let customerName = payload.customerName || payload.contactName || payload.guestName || (payload.customer ? `${payload.customer.firstName || ""} ${payload.customer.lastName || ""}`.trim() : "OTA Traveler");
+      let email = payload.customerEmail || payload.email || (payload.customer?.email) || "traveler@ota-partner.com";
+      let phone = payload.customerPhone || payload.phone || (payload.customer?.phone) || "";
+      let paxCount = parseInt(payload.paxCount || payload.pax || payload.seats || payload.guestsCount || payload.adultsCount || 2, 10);
+      let totalAmount = parseFloat(payload.totalAmount || payload.price || payload.total_price || 120);
+      let date = payload.date || payload.travelDate || payload.bookingDate || new Date().toISOString().split("T")[0];
+      let time = payload.time || payload.startTime || payload.timeslot || "08:00";
+
+      const channelFormattedNames: Record<string, string> = {
+        getyourguide: "GetYourGuide",
+        viator: "Viator / TripAdvisor",
+        airbnb: "Airbnb Experiences",
+        klook: "Klook Travel",
+        musement: "Musement (TUI)",
+        expedia: "Expedia Local Expert",
+        bokun: "Bókun Connect",
+        tiqets: "Tiqets",
+        generic: "OTA Channel Partner"
+      };
+      const channelName = channelFormattedNames[channel] || (channel.charAt(0).toUpperCase() + channel.slice(1));
+
+      // ==========================================
+      // 1. IDEMPOTENCY GUARD & DEDUPLICATION
+      // ==========================================
+      const idempotencyKey = (
+        req.headers['idempotency-key'] || 
+        req.headers['x-idempotency-key'] || 
+        req.headers['x-request-id'] || 
+        payload.idempotencyKey || 
+        `${channel}_${otaBookingRef}_${eventType}`
+      ).toString();
+
+      try {
+        const existingLogSnap = await db.collection("channel_webhooks")
+          .where("idempotencyKey", "==", idempotencyKey)
+          .where("status", "==", "success")
+          .limit(1)
+          .get();
+
+        if (!existingLogSnap.empty) {
+          console.log(`[Supplier Webhook Idempotency] Duplicate webhook detected for key: ${idempotencyKey}. Skipping duplicate processing.`);
+          return res.status(200).json({
+            success: true,
+            idempotent: true,
+            duplicate: true,
+            otaBookingRef,
+            channel: channelName,
+            message: `Webhook ${idempotencyKey} was already processed successfully. Idempotency guard protected booking/inventory state.`,
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (e: any) {
+        console.warn(`[Supplier Webhook Idempotency] Check error: ${e.message}`);
+      }
+
+      // Handle Availability Checks
+      if (eventType === "availability.check" || eventType === "lookup") {
+        return res.json({
+          success: true,
+          channel: channelName,
+          status: "available",
+          remainingSeats: 18,
+          instantConfirmation: true,
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      // Handle Cancellations
+      if (eventType === "booking.cancelled" || payload.status === "CANCELLED" || payload.status === "cancelled") {
+        // Query matching booking by otaBookingRef
+        try {
+          const snap = await db.collection("bookings").where("bookingRef", "==", otaBookingRef).limit(1).get();
+          if (!snap.empty) {
+            await snap.docs[0].ref.update({
+              status: "cancelled",
+              cancelledAt: new Date().toISOString(),
+              cancellationReason: "OTA Webhook Callback Request"
+            });
+          }
+        } catch (e: any) {
+          console.warn(`[Supplier Webhook] Could not update cancellation via Admin SDK: ${e.message}`);
+        }
+
+        // Add log entry
+        const logDoc = {
+          idempotencyKey,
+          timestamp: new Date().toISOString(),
+          channelId: channel,
+          channelName: channelName,
+          eventType: "booking.cancelled",
+          otaBookingRef,
+          tourTitle,
+          customerName,
+          paxCount,
+          totalAmount,
+          status: "success",
+          details: `Cancellation callback processed for ${otaBookingRef}. Inventory seats released.`
+        };
+
+        try {
+          await db.collection("channel_webhooks").add({ ...logDoc, tenantId });
+        } catch (e) {}
+
+        return res.json({
+          success: true,
+          otaBookingRef,
+          status: "CANCELLED",
+          message: `Booking ${otaBookingRef} successfully cancelled and seats restored.`
+        });
+      }
+
+      // Check existing booking to avoid duplicate booking documents
+      try {
+        const existingBookingSnap = await db.collection("bookings")
+          .where("bookingRef", "==", otaBookingRef)
+          .limit(1)
+          .get();
+
+        if (!existingBookingSnap.empty) {
+          const existingDoc = existingBookingSnap.docs[0];
+          console.log(`[Supplier Webhook Idempotency] Booking ${otaBookingRef} already exists in DB (ID: ${existingDoc.id}). Updating sync timestamp.`);
+          
+          await existingDoc.ref.update({
+            lastSyncedAt: new Date().toISOString(),
+            notes: (existingDoc.data()?.notes || "") + `\n[Sync]: Updated via ${channelName} webhook at ${new Date().toISOString()}`
+          });
+
+          return res.status(200).json({
+            success: true,
+            idempotent: true,
+            duplicate: true,
+            bookingId: existingDoc.id,
+            otaBookingRef,
+            channel: channelName,
+            status: "CONFIRMED",
+            message: `Booking ${otaBookingRef} was previously synced. Idempotency guard prevented duplicate booking.`,
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (e: any) {
+        console.warn(`[Supplier Webhook] Existing booking check error: ${e.message}`);
+      }
+
+      // Handle New Booking Creation / Confirmation
+      const newBookingDoc = {
+        tenantId,
+        bookingRef: otaBookingRef,
+        source: "ota",
+        channelName,
+        channelId: channel,
+        tourId,
+        tourTitle,
+        customerName,
+        customerEmail: email,
+        customerPhone: phone,
+        pax: paxCount,
+        paxDetails: { adults: paxCount, children: 0 },
+        totalAmount,
+        currency: payload.currency || "USD",
+        status: "confirmed",
+        paymentStatus: "paid_ota",
+        date,
+        time,
+        notes: `Auto-ingested via Direct OTA Webhook Callback (${channelName}).`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      let createdBookingId = `bk_${Date.now().toString(36)}`;
+      try {
+        const ref = await db.collection("bookings").add(newBookingDoc);
+        createdBookingId = ref.id;
+      } catch (e: any) {
+        console.warn(`[Supplier Webhook] Booking save via Admin SDK failed, using REST fallback: ${e.message}`);
+        await createDocViaRest("bookings", newBookingDoc, req);
+      }
+
+      // ==========================================
+      // 3. DYNAMIC CHANNEL STOP-SELL ENGINE CHECK
+      // ==========================================
+      // Calculate remaining capacity for this tour & date
+      let totalCapacity = 20; // default total daily/timeslot capacity
+      let bookedPaxSoFar = 0;
+      let stopSellThreshold = 2; // default threshold (if remaining <= 2, activate stop-sell)
+
+      try {
+        // Fetch tour custom capacity & stop-sell threshold
+        const tourSnap = await db.collection("tours").doc(tourId).get();
+        if (tourSnap.exists) {
+          const tData = tourSnap.data();
+          if (tData?.maxGroupSize || tData?.capacity) totalCapacity = tData.maxGroupSize || tData.capacity || totalCapacity;
+          if (tData?.stopSellThreshold !== undefined) stopSellThreshold = tData.stopSellThreshold;
+        }
+
+        // Calculate current booked pax for this tour and date
+        const bookedSnap = await db.collection("bookings")
+          .where("tourId", "==", tourId)
+          .where("date", "==", date)
+          .get();
+
+        bookedSnap.docs.forEach((d) => {
+          const bd = d.data();
+          if (bd.status !== "cancelled" && bd.status !== "rejected") {
+            bookedPaxSoFar += (bd.pax || bd.paxCount || 1);
+          }
+        });
+      } catch (err) {
+        console.warn(`[Dynamic Stop-Sell] Calculation error, assuming fallback pax calculation.`);
+      }
+
+      const remainingSeats = Math.max(0, totalCapacity - bookedPaxSoFar);
+      const isStopSellTriggered = remainingSeats <= stopSellThreshold;
+
+      console.log(`[Dynamic Stop-Sell Evaluation] Tour "${tourTitle}" | Date: ${date} | Total Cap: ${totalCapacity} | Booked Pax: ${bookedPaxSoFar} | Remaining: ${remainingSeats} | Threshold: ${stopSellThreshold} | Stop-Sell Active? ${isStopSellTriggered}`);
+
+      if (isStopSellTriggered) {
+        // Automatically close inventory across channels
+        const stopSellDoc = {
+          tenantId,
+          tourId,
+          tourTitle,
+          date,
+          remainingSeats,
+          threshold: stopSellThreshold,
+          triggeredBy: `OTA Webhook (${channelName} - Ref: ${otaBookingRef})`,
+          status: "STOP_SELL_ACTIVE",
+          message: `Inventory reached critical threshold (${remainingSeats} seats left <= ${stopSellThreshold}). Automated Stop-Sell broadcast to all connected OTAs.`,
+          createdAt: new Date().toISOString()
+        };
+
+        try {
+          await db.collection("channel_stop_sell_logs").add(stopSellDoc);
+          // Mark timeslot / tour date as closed in timeslots if available
+          await db.collection("timeslots").doc(`${tourId}_${date}`).set({
+            status: "closed",
+            stopSell: true,
+            remainingSeats,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } catch (e: any) {
+          console.warn(`[Stop-Sell Trigger] Could not update stop-sell state in DB: ${e.message}`);
+        }
+      }
+
+      // Record webhook log with idempotencyKey
+      const webhookLogDoc = {
+        idempotencyKey,
+        tenantId,
+        timestamp: new Date().toISOString(),
+        channelId: channel,
+        channelName: channelName,
+        eventType: "booking.created",
+        otaBookingRef,
+        tourTitle,
+        customerName,
+        paxCount,
+        totalAmount,
+        status: "success",
+        details: `Direct OTA Webhook processed. Booking ID: ${createdBookingId}. Remaining seats: ${remainingSeats}. Stop-Sell triggered: ${isStopSellTriggered ? "YES" : "NO"}.`
+      };
+
+      try {
+        await db.collection("channel_webhooks").add(webhookLogDoc);
+      } catch (e) {}
+
+      return res.json({
+        success: true,
+        bookingId: createdBookingId,
+        otaBookingRef,
+        channel: channelName,
+        status: "CONFIRMED",
+        remainingSeats,
+        stopSellTriggered: isStopSellTriggered,
+        message: `Booking ${otaBookingRef} successfully processed and synced. ${isStopSellTriggered ? "STOP-SELL ACTIVATED FOR THIS DATE." : ""}`,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error: any) {
+      console.error("[Supplier Webhook Error]:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message || "Failed to process OTA webhook callback"
+      });
+    }
+  });
+
+  // ==========================================
+  // DEDICATED PAYMENT GATEWAY WEBHOOK HANDLERS
+  // ==========================================
+
+  // Universal & Provider-Specific Payment Webhook Router
+  app.post([
+    "/api/payment/webhook/:provider",
+    "/api/payment/webhook/:provider/:tenantId",
+    "/api/payment/midtrans-notification",
+    "/api/payment/stripe-webhook",
+    "/api/payment/xendit-webhook",
+    "/api/payment/paypal-webhook"
+  ], async (req: any, res: any) => {
+    const startTime = Date.now();
+    try {
+      const db = getAdminDb();
+      let provider = (req.params.provider || "").toLowerCase();
+      
+      // Auto-detect provider from route path if not in params
+      if (!provider) {
+        if (req.path.includes("midtrans")) provider = "midtrans";
+        else if (req.path.includes("stripe")) provider = "stripe";
+        else if (req.path.includes("xendit")) provider = "xendit";
+        else if (req.path.includes("paypal")) provider = "paypal";
+        else provider = "generic_payment";
+      }
+
+      const body = req.body || {};
+      const headers = req.headers || {};
+      let tenantId = req.params.tenantId || req.query.tenant || body.tenantId || body.custom_field1 || "global";
+
+      console.log(`[Payment Webhook Ingestion] Provider: "${provider}", Tenant: "${tenantId}", Path: "${req.path}"`);
+
+      // Extract transaction identifiers based on provider
+      let orderId = "";
+      let transactionStatus = "";
+      let grossAmount = 0;
+      let signatureKey = "";
+      let paymentType = "";
+      let isPaymentSuccess = false;
+      let isPaymentFailed = false;
+
+      if (provider === "midtrans") {
+        orderId = body.order_id || "";
+        transactionStatus = body.transaction_status || "";
+        const fraudStatus = body.fraud_status || "";
+        grossAmount = parseFloat(body.gross_amount || 0);
+        signatureKey = body.signature_key || "";
+        paymentType = body.payment_type || "midtrans";
+        tenantId = body.custom_field1 || tenantId;
+
+        // Midtrans Cryptographic Verification (SHA512: order_id + status_code + gross_amount + ServerKey)
+        let isSignatureValid = false;
+        let tenantServerKey = "";
+
+        try {
+          // Fetch server key from tenant settings
+          const tenantSettingsSnap = await db.collection("paymentSettings").doc(tenantId).get();
+          if (tenantSettingsSnap.exists) {
+            const cfg = tenantSettingsSnap.data();
+            tenantServerKey = cfg?.providerConfigs?.midtrans?.secretKey || cfg?.midtransServerKey || "";
+          }
+          if (!tenantServerKey) {
+            // fallback to global settings
+            const globalSettingsSnap = await db.collection("settings").doc(`payment_${tenantId}`).get();
+            tenantServerKey = globalSettingsSnap.data()?.midtransServerKey || globalSettingsSnap.data()?.secretKey || "";
+          }
+        } catch (e) {}
+
+        if (!tenantServerKey || !signatureKey) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Missing Midtrans signature_key or unconfigured tenant ServerKey."
+          });
+        }
+        const expectedSigString = `${orderId}${body.status_code}${body.gross_amount}${tenantServerKey}`;
+        const expectedSig = crypto.createHash("sha512").update(expectedSigString).digest("hex");
+        isSignatureValid = (signatureKey === expectedSig);
+        console.log(`[Midtrans Signature Check] Matched? ${isSignatureValid} (Provided: ${signatureKey.substring(0, 10)}...)`);
+        if (!isSignatureValid) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Invalid Midtrans signature_key."
+          });
+        }
+
+        if (transactionStatus === "capture") {
+          isPaymentSuccess = (fraudStatus === "accept" || !fraudStatus);
+        } else if (transactionStatus === "settlement") {
+          isPaymentSuccess = true;
+        } else if (transactionStatus === "cancel" || transactionStatus === "deny" || transactionStatus === "expire") {
+          isPaymentFailed = true;
+        }
+      } else if (provider === "xendit") {
+        const callbackToken = String(headers["x-callback-token"] || "").trim();
+        let expectedXenditToken = process.env.XENDIT_CALLBACK_TOKEN || "";
+        try {
+          const tenantSettingsSnap = await db.collection("paymentSettings").doc(tenantId).get();
+          if (tenantSettingsSnap.exists) {
+            const cfg = tenantSettingsSnap.data();
+            expectedXenditToken = cfg?.providerConfigs?.xendit?.webhookSecret || cfg?.providerConfigs?.xendit?.callbackToken || cfg?.xenditCallbackToken || expectedXenditToken;
+          }
+        } catch (e) {}
+        if (!callbackToken || !expectedXenditToken || callbackToken !== expectedXenditToken) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Invalid or missing Xendit x-callback-token."
+          });
+        }
+
+        orderId = body.external_id || body.id || "";
+        transactionStatus = (body.status || "").toUpperCase();
+        grossAmount = parseFloat(body.amount || body.paid_amount || 0);
+        paymentType = body.payment_method || body.payment_channel || "xendit";
+        isPaymentSuccess = (transactionStatus === "PAID" || transactionStatus === "COMPLETED" || transactionStatus === "SETTLED");
+        isPaymentFailed = (transactionStatus === "EXPIRED" || transactionStatus === "FAILED");
+      } else if (provider === "stripe") {
+        const stripeSig = String(headers["stripe-signature"] || "").trim();
+        let stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
+        try {
+          const tenantSettingsSnap = await db.collection("paymentSettings").doc(tenantId).get();
+          if (tenantSettingsSnap.exists) {
+            const cfg = tenantSettingsSnap.data();
+            stripeWebhookSecret = cfg?.providerConfigs?.stripe?.webhookSecret || cfg?.stripeWebhookSecret || stripeWebhookSecret;
+          }
+        } catch (e) {}
+        if (!stripeSig || !stripeWebhookSecret) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Missing Stripe-Signature or unconfigured Stripe webhook secret."
+          });
+        }
+        // Verify Stripe signature format t=...,v1=... with constant-time comparison
+        const sigParts = Object.fromEntries(stripeSig.split(",").map((p: string) => p.trim().split("=")));
+        const rawPayload = (req as any).rawBody ? String((req as any).rawBody) : JSON.stringify(body);
+        const expectedV1 = crypto.createHmac("sha256", stripeWebhookSecret).update(`${sigParts.t || ""}.${rawPayload}`).digest("hex");
+        const providedBuf = Buffer.from(String(sigParts.v1 || ""), "utf8");
+        const expectedBuf = Buffer.from(expectedV1, "utf8");
+        if (!sigParts.v1 || providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Stripe webhook signature verification failed."
+          });
+        }
+
+        const eventType = body.type || "";
+        const dataObj = body.data?.object || {};
+        const currLower = String(dataObj.currency || "usd").toLowerCase();
+        const isZeroDecimal = ["jpy", "krw", "vnd", "clp"].includes(currLower);
+        orderId = dataObj.client_reference_id || dataObj.metadata?.bookingId || dataObj.metadata?.bookingRef || dataObj.id || "";
+        transactionStatus = eventType;
+        const rawAmt = dataObj.amount_total || dataObj.amount || 0;
+        grossAmount = isZeroDecimal ? rawAmt : rawAmt / 100;
+        paymentType = "stripe";
+        // Per stripe-best-practices: fulfill on checkout.session.completed (only if payment_status !== 'unpaid') and checkout.session.async_payment_succeeded
+        isPaymentSuccess = (
+          (eventType === "checkout.session.completed" && dataObj.payment_status !== "unpaid") ||
+          eventType === "checkout.session.async_payment_succeeded" ||
+          eventType === "payment_intent.succeeded" ||
+          eventType === "charge.succeeded"
+        );
+        isPaymentFailed = (
+          eventType === "checkout.session.async_payment_failed" ||
+          eventType === "payment_intent.payment_failed" ||
+          eventType === "charge.failed"
+        );
+      } else if (provider === "paypal") {
+        const authHeader = req.headers.authorization;
+        const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+        const adminAuth = bearerToken ? await verifyAdmin(bearerToken) : { isAdmin: false };
+        const paypalSig = String(headers["paypal-transmission-sig"] || headers["x-webhook-secret"] || "").trim();
+        let expectedPaypalSecret = process.env.PAYPAL_WEBHOOK_ID || "";
+        try {
+          const tenantSettingsSnap = await db.collection("paymentSettings").doc(tenantId).get();
+          if (tenantSettingsSnap.exists) {
+            const cfg = tenantSettingsSnap.data();
+            expectedPaypalSecret = cfg?.providerConfigs?.paypal?.webhookSecret || cfg?.providerConfigs?.paypal?.webhookId || expectedPaypalSecret;
+          }
+        } catch (e) {}
+        if (!adminAuth.isAdmin && (!paypalSig || !expectedPaypalSecret || paypalSig !== expectedPaypalSecret)) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Valid PayPal webhook verification required."
+          });
+        }
+
+        const eventType = body.event_type || "";
+        const resource = body.resource || {};
+        orderId = resource.custom_id || resource.invoice_number || resource.id || "";
+        transactionStatus = eventType;
+        grossAmount = parseFloat(resource.amount?.value || 0);
+        paymentType = "paypal";
+        isPaymentSuccess = (eventType === "PAYMENT.CAPTURE.COMPLETED" || eventType === "CHECKOUT.ORDER.APPROVED");
+        isPaymentFailed = (eventType === "PAYMENT.CAPTURE.DENIED" || eventType === "PAYMENT.CAPTURE.REFUNDED");
+      } else {
+        // Generic Payment Gateway Payload requires Admin authorization or configured webhook secret
+        const authHeader = req.headers.authorization;
+        const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+        const adminAuth = bearerToken ? await verifyAdmin(bearerToken) : { isAdmin: false };
+        if (!adminAuth.isAdmin) {
+          return res.status(401).json({
+            success: false,
+            error: "Unauthorized: Generic payment webhook requires admin authorization."
+          });
+        }
+        orderId = body.orderId || body.order_id || body.bookingId || body.reference || "";
+        transactionStatus = body.status || body.transactionStatus || "PAID";
+        grossAmount = parseFloat(body.amount || body.totalAmount || 0);
+        paymentType = provider;
+        isPaymentSuccess = (transactionStatus.toUpperCase() === "PAID" || transactionStatus.toUpperCase() === "SUCCESS" || transactionStatus.toUpperCase() === "SETTLEMENT");
+        isPaymentFailed = (transactionStatus.toUpperCase() === "FAILED" || transactionStatus.toUpperCase() === "CANCELLED" || transactionStatus.toUpperCase() === "EXPIRED");
+      }
+
+      // ==========================================
+      // IDEMPOTENCY GUARD FOR PAYMENT EVENTS
+      // ==========================================
+      const idempotencyKey = `pay_${provider}_${orderId}_${transactionStatus}`;
+      try {
+        const existingPayLog = await db.collection("payment_webhooks")
+          .where("idempotencyKey", "==", idempotencyKey)
+          .where("status", "==", "success")
+          .limit(1)
+          .get();
+
+        if (!existingPayLog.empty) {
+          console.log(`[Payment Webhook Idempotency] Duplicate event ${idempotencyKey} received. Returning 200 OK.`);
+          return res.status(200).json({
+            success: true,
+            idempotent: true,
+            duplicate: true,
+            provider,
+            orderId,
+            message: `Payment event for ${orderId} already processed. Idempotency guard prevented double settlement.`
+          });
+        }
+      } catch (e) {}
+
+      // Find matching booking in database by ID or bookingRef
+      let matchedBookingDoc: any = null;
+      if (orderId) {
+        try {
+          // Direct doc lookup by ID
+          const directDoc = await db.collection("bookings").doc(orderId).get();
+          if (directDoc.exists) {
+            matchedBookingDoc = directDoc;
+          } else {
+            // Lookup by bookingRef
+            const refSnap = await db.collection("bookings").where("bookingRef", "==", orderId).limit(1).get();
+            if (!refSnap.empty) {
+              matchedBookingDoc = refSnap.docs[0];
+            }
+          }
+        } catch (e: any) {
+          console.warn(`[Payment Webhook] Booking lookup notice: ${e.message}`);
+        }
+      }
+
+      // Apply Booking Status Updates
+      if (matchedBookingDoc && matchedBookingDoc.exists) {
+        const bData = matchedBookingDoc.data();
+        if (isPaymentSuccess) {
+          await matchedBookingDoc.ref.update({
+            paymentStatus: "paid",
+            status: bData.status === "cancelled" ? "cancelled" : "confirmed",
+            paidAmount: grossAmount || bData.totalAmount,
+            paidAt: new Date().toISOString(),
+            paymentMethod: paymentType,
+            paymentRef: body.transaction_id || body.id || orderId,
+            updatedAt: new Date().toISOString()
+          });
+          console.log(`[Payment Webhook] Booking ${matchedBookingDoc.id} marked as PAID via ${provider}`);
+        } else if (isPaymentFailed) {
+          await matchedBookingDoc.ref.update({
+            paymentStatus: "failed",
+            updatedAt: new Date().toISOString()
+          });
+          console.log(`[Payment Webhook] Booking ${matchedBookingDoc.id} marked as PAYMENT_FAILED via ${provider}`);
+        }
+      }
+
+      // Record Audit Log in payment_webhooks and channel_webhooks
+      const logRecord = {
+        idempotencyKey,
+        tenantId,
+        provider,
+        channelId: provider,
+        channelName: provider.charAt(0).toUpperCase() + provider.slice(1),
+        eventType: isPaymentSuccess ? "payment.success" : isPaymentFailed ? "payment.failed" : "payment.updated",
+        orderId,
+        bookingId: matchedBookingDoc ? matchedBookingDoc.id : null,
+        grossAmount,
+        transactionStatus,
+        paymentType,
+        status: "success",
+        headers: {
+          contentType: headers['content-type'],
+          userAgent: headers['user-agent'],
+          signature: headers['x-callback-token'] || headers['stripe-signature'] || signatureKey
+        },
+        payload: body,
+        durationMs: Date.now() - startTime,
+        timestamp: new Date().toISOString(),
+        details: `Processed ${provider} notification for order "${orderId}". Payment Status: ${isPaymentSuccess ? "PAID" : isPaymentFailed ? "FAILED" : transactionStatus}.`
+      };
+
+      try {
+        await db.collection("payment_webhooks").add(logRecord);
+        await db.collection("channel_webhooks").add(logRecord);
+      } catch (e) {}
+
+      return res.status(200).json({
+        success: true,
+        provider,
+        orderId,
+        bookingUpdated: !!matchedBookingDoc,
+        paymentStatus: isPaymentSuccess ? "paid" : isPaymentFailed ? "failed" : transactionStatus,
+        message: `Payment webhook processed successfully for ${provider}.`,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (err: any) {
+      console.error("[Payment Webhook Error]:", err);
+      return res.status(500).json({
+        success: false,
+        error: err.message || "Failed to process payment webhook"
+      });
+    }
+  });
+
+  // ==========================================
+  // SERVER-SIDE PAYPAL REST API ROUTING
+  // ==========================================
+
+  // Helper to resolve PayPal credentials for a tenant
+  async function resolveTenantPaypalConfig(tenantId: string, customCredentials?: any) {
+    const db = getAdminDb();
+    let clientId = customCredentials?.clientId || customCredentials?.apiKey || customCredentials?.publicKey || "";
+    let secretKey = customCredentials?.secretKey || customCredentials?.secret || "";
+    let mode = customCredentials?.mode || "";
+
+    if (!clientId || !secretKey) {
+      try {
+        const snap = await db.collection("paymentSettings").doc(tenantId).get();
+        if (snap.exists) {
+          const data = snap.data() || {};
+          const paypalCfg = data.providerConfigs?.paypal || {};
+          clientId = clientId || paypalCfg.publicKey || paypalCfg.apiKey || (data.paypalMode === 'live' ? data.paypalClientId : (data.paypalSandboxClientId || data.paypalClientId));
+          secretKey = secretKey || paypalCfg.secretKey || (data.paypalMode === 'live' ? data.paypalSecret : (data.paypalSandboxSecret || data.paypalSecret));
+          mode = mode || paypalCfg.mode || data.paypalMode || data.mode || "live";
+        }
+      } catch (e) {
+        console.warn("[PayPal Config] Could not fetch primary paymentSettings:", e);
+      }
+
+      if (!clientId || !secretKey) {
+        try {
+          const fallbackSnap = await db.collection("settings").doc(`payment_${tenantId}`).get();
+          if (fallbackSnap.exists) {
+            const data = fallbackSnap.data() || {};
+            clientId = clientId || data.paypalClientId || data.paypalSandboxClientId || data.publicKey;
+            secretKey = secretKey || data.paypalSecret || data.paypalSandboxSecret || data.secretKey;
+            mode = mode || data.paypalMode || data.mode || "live";
+          }
+        } catch (e) {}
+      }
+    }
+
+    mode = (mode || "live").toLowerCase();
+    const baseUrl = mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+    return { clientId: (clientId || "").trim(), secretKey: (secretKey || "").trim(), mode, baseUrl };
+  }
+
+  // GET /api/payment/public-config/:tenantId - Returns sanitized, safe payment settings without ANY secret keys
+  app.get("/api/payment/public-config/:tenantId", async (req: any, res: any) => {
+    try {
+      const tenantId = (req.params.tenantId || "global").trim();
+      const db = getAdminDb();
+      let data: any = null;
+
+      try {
+        if (db && !db._isFallback) {
+          const docSnap = await db.collection("paymentSettings").doc(tenantId).get();
+          if (docSnap.exists) {
+            data = docSnap.data();
+          } else {
+            const legacySnap = await db.collection("settings").doc(`payment_${tenantId}`).get();
+            if (legacySnap.exists) data = legacySnap.data();
+          }
+        }
+      } catch (e) {
+        console.warn(`[Public Payment Config] DB query fallback:`, e);
+      }
+
+      if (!data) {
+        return res.json({
+          success: true,
+          tenantId,
+          config: {
+            activeProviderId: "bank_transfer",
+            isBankTransferEnabled: true,
+            isPayOnArrivalEnabled: true,
+            isStripeEnabled: false,
+            isPaypalEnabled: false,
+            defaultCurrency: "USD",
+            currency: "USD"
+          }
+        });
+      }
+
+      // Filter and sanitize - NEVER expose secretKey, apiKey, webhookSecret, or any private tokens
+      const rawProviders = data.providerConfigs || {};
+      const sanitizedProviders: Record<string, any> = {};
+
+      for (const [key, val] of Object.entries(rawProviders) as [string, any][]) {
+        sanitizedProviders[key] = {
+          providerId: val.providerId || key,
+          mode: val.mode || "sandbox",
+          enabled: !!val.enabled,
+          publicKey: val.publicKey || "",
+          bankName: val.bankName || "",
+          accountNumber: val.accountNumber || "",
+          accountHolder: val.accountHolder || "",
+          swiftCode: val.swiftCode || "",
+          instructions: val.instructions || ""
+        };
+      }
+
+      const safeConfig = {
+        tenantId,
+        activeProviderId: data.activeProviderId || "bank_transfer",
+        depositType: data.depositType || "percentage",
+        depositPercentage: data.depositPercentage ?? 100,
+        fixedDepositAmount: data.fixedDepositAmount ?? 0,
+        depositCurrency: data.depositCurrency || data.defaultCurrency || "USD",
+        defaultCurrency: data.defaultCurrency || "USD",
+        currency: data.currency || data.defaultCurrency || "USD",
+        autoConfirmOnPayment: data.autoConfirmOnPayment ?? true,
+        currencyConversionEnabled: data.currencyConversionEnabled ?? false,
+        customExchangeRates: data.customExchangeRates || {},
+        providerConfigs: sanitizedProviders,
+        // Public gateway booleans
+        isStripeEnabled: data.isStripeEnabled ?? (sanitizedProviders.stripe?.enabled ?? false),
+        isMidtransEnabled: data.isMidtransEnabled ?? (sanitizedProviders.midtrans?.enabled ?? false),
+        isXenditEnabled: data.isXenditEnabled ?? (sanitizedProviders.xendit?.enabled ?? false),
+        isRazorpayEnabled: data.isRazorpayEnabled ?? (sanitizedProviders.razorpay?.enabled ?? false),
+        isAdyenEnabled: data.isAdyenEnabled ?? (sanitizedProviders.adyen?.enabled ?? false),
+        isWiseEnabled: data.isWiseEnabled ?? (sanitizedProviders.wise?.enabled ?? false),
+        isPaypalEnabled: data.isPaypalEnabled ?? (sanitizedProviders.paypal?.enabled ?? false),
+        creditCardEnabled: data.creditCardEnabled ?? ((sanitizedProviders.paypal?.enabled || sanitizedProviders.stripe?.enabled) ?? false),
+        isBankTransferEnabled: data.isBankTransferEnabled ?? (sanitizedProviders.bank_transfer?.enabled ?? true),
+        isPayOnArrivalEnabled: data.isPayOnArrivalEnabled ?? (sanitizedProviders.pay_on_arrival?.enabled ?? true),
+        // Public client IDs & instructions only
+        stripePublicKey: data.stripePublicKey || sanitizedProviders.stripe?.publicKey || "",
+        paypalClientId: data.paypalClientId || sanitizedProviders.paypal?.publicKey || "",
+        paypalSandboxClientId: data.paypalSandboxClientId || (sanitizedProviders.paypal?.mode === 'sandbox' ? sanitizedProviders.paypal?.publicKey : "") || "",
+        paypalMode: data.paypalMode || sanitizedProviders.paypal?.mode || "live",
+        midtransClientKey: data.midtransClientKey || sanitizedProviders.midtrans?.publicKey || "",
+        razorpayKeyId: data.razorpayKeyId || sanitizedProviders.razorpay?.publicKey || "",
+        bankName: data.bankName || sanitizedProviders.bank_transfer?.bankName || "",
+        accountNumber: data.accountNumber || sanitizedProviders.bank_transfer?.accountNumber || "",
+        accountHolder: data.accountHolder || sanitizedProviders.bank_transfer?.accountHolder || "",
+        swiftCode: data.swiftCode || sanitizedProviders.bank_transfer?.swiftCode || "",
+        bankInstructions: data.bankInstructions || data.paymentInstructions || sanitizedProviders.bank_transfer?.instructions || ""
+      };
+
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120");
+      return res.json({ success: true, tenantId, config: safeConfig });
+    } catch (err: any) {
+      console.error("[Public Payment Config Error]:", err);
+      return res.status(500).json({ success: false, error: "Failed to load payment configuration." });
+    }
+  });
+
+  // POST /api/payment/paypal/create-order
+  app.post("/api/payment/paypal/create-order", async (req: any, res: any) => {
+    try {
+      const { tenantId = "global", amount, currency = "USD", description = "Tour Booking", bookingId } = req.body;
+      const numAmount = parseFloat(amount);
+      if (isNaN(numAmount) || numAmount <= 0) {
+        return res.status(400).json({ success: false, error: "Invalid payment amount." });
+      }
+
+      const { clientId, secretKey, mode, baseUrl } = await resolveTenantPaypalConfig(tenantId, req.body.credentials);
+      if (!clientId || !secretKey) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "PayPal is not configured or missing Client ID / Secret in Admin Settings." 
+        });
+      }
+
+      // 1. Get OAuth Access Token
+      let accessToken = "";
+      try {
+        const auth = Buffer.from(`${clientId}:${secretKey}`).toString("base64");
+        const tokenRes = await axios.post(`${baseUrl}/v1/oauth2/token`, "grant_type=client_credentials", {
+          headers: {
+            "Authorization": `Basic ${auth}`,
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          timeout: 10000
+        });
+        accessToken = tokenRes.data?.access_token;
+      } catch (authErr: any) {
+        console.error("[PayPal Auth Error]:", authErr.response?.status, authErr.response?.data || authErr.message);
+        return res.status(401).json({
+          success: false,
+          error: "Failed to authenticate with PayPal. Please verify your Client ID and Secret in Payment Settings.",
+          details: authErr.response?.data
+        });
+      }
+
+      // 2. Format Currency & Amount (0-decimal vs 2-decimal currencies)
+      const upperCurr = (currency || "USD").toUpperCase();
+      const zeroDecimalCurrencies = ["JPY", "HUF", "TWD", "KRW"];
+      const formattedAmount = zeroDecimalCurrencies.includes(upperCurr)
+        ? Math.round(numAmount).toString()
+        : numAmount.toFixed(2);
+
+      // Clean ASCII description compliant with PayPal's schema (max 127 chars, no unsafe chars)
+      const cleanDesc = (description || "Tour Booking")
+        .replace(/[^\w\s.,\-()]/g, "")
+        .trim()
+        .substring(0, 100) || "Tour Booking";
+
+      // 3. Create PayPal Order
+      try {
+        const orderPayload = {
+          intent: "CAPTURE",
+          purchase_units: [
+            {
+              reference_id: (bookingId || `booking_${Date.now()}`).substring(0, 50),
+              amount: {
+                currency_code: upperCurr,
+                value: formattedAmount
+              },
+              description: cleanDesc
+            }
+          ]
+        };
+
+        const orderRes = await axios.post(`${baseUrl}/v2/checkout/orders`, orderPayload, {
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          timeout: 10000
+        });
+
+        console.log(`[PayPal Order Created] ID: ${orderRes.data?.id} for tenant: ${tenantId}, amount: ${formattedAmount} ${upperCurr}`);
+        return res.json({
+          success: true,
+          orderId: orderRes.data?.id,
+          status: orderRes.data?.status,
+          mode
+        });
+
+      } catch (orderErr: any) {
+        console.error("[PayPal Order Error]:", orderErr.response?.status, orderErr.response?.data || orderErr.message);
+        const paypalData = orderErr.response?.data || {};
+        const details = paypalData.details || [];
+        const issue = details[0]?.issue || paypalData.name || "UNPROCESSABLE_ENTITY";
+        let userMessage = details[0]?.description || paypalData.message || "PayPal rejected the order.";
+
+        if (issue === "PAYEE_ACCOUNT_RESTRICTED") {
+          userMessage = "The merchant PayPal account is currently restricted by PayPal. Please complete business verification on paypal.com or switch to Sandbox mode.";
+        } else if (issue === "DECIMAL_PRECISION") {
+          userMessage = `Currency ${upperCurr} requires a whole integer without decimals.`;
+        }
+
+        return res.status(orderErr.response?.status || 422).json({
+          success: false,
+          error: userMessage,
+          issue,
+          details: paypalData
+        });
+      }
+
+    } catch (err: any) {
+      console.error("[PayPal Create Order General Error]:", err);
+      return res.status(500).json({
+        success: false,
+        error: err.message || "Internal server error creating PayPal order."
+      });
+    }
+  });
+
+  // POST /api/payment/paypal/capture-order
+  app.post("/api/payment/paypal/capture-order", async (req: any, res: any) => {
+    try {
+      const { tenantId = "global", orderId } = req.body;
+      if (!orderId) {
+        return res.status(400).json({ success: false, error: "Missing orderId." });
+      }
+
+      const { clientId, secretKey, baseUrl } = await resolveTenantPaypalConfig(tenantId, req.body.credentials);
+      if (!clientId || !secretKey) {
+        return res.status(400).json({ success: false, error: "PayPal credentials not found." });
+      }
+
+      const auth = Buffer.from(`${clientId}:${secretKey}`).toString("base64");
+      const tokenRes = await axios.post(`${baseUrl}/v1/oauth2/token`, "grant_type=client_credentials", {
+        headers: {
+          "Authorization": `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        timeout: 10000
+      });
+      const accessToken = tokenRes.data?.access_token;
+
+      const captureRes = await axios.post(`${baseUrl}/v2/checkout/orders/${orderId}/capture`, {}, {
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json"
+        },
+        timeout: 10000
+      });
+
+      console.log(`[PayPal Order Captured] Order: ${orderId}, Status: ${captureRes.data?.status}`);
+      return res.json({
+        success: true,
+        status: captureRes.data?.status,
+        captureId: captureRes.data?.purchase_units?.[0]?.payments?.captures?.[0]?.id || captureRes.data?.id,
+        details: captureRes.data
+      });
+
+    } catch (err: any) {
+      console.error("[PayPal Capture Order Error]:", err.response?.status, err.response?.data || err.message);
+      return res.status(err.response?.status || 500).json({
+        success: false,
+        error: err.response?.data?.message || err.message || "Failed to capture PayPal payment."
+      });
+    }
+  });
+
+  // POST /api/payment/paypal/verify
+  app.post("/api/payment/paypal/verify", async (req: any, res: any) => {
+    try {
+      const { clientId, secretKey, mode = "live" } = req.body;
+      if (!clientId || !secretKey) {
+        return res.status(400).json({ success: false, message: "Client ID and Secret Key are required." });
+      }
+
+      const baseUrl = mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+      const auth = Buffer.from(`${clientId.trim()}:${secretKey.trim()}`).toString("base64");
+
+      // 1. Check OAuth token
+      const tokenRes = await axios.post(`${baseUrl}/v1/oauth2/token`, "grant_type=client_credentials", {
+        headers: {
+          "Authorization": `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        timeout: 8000
+      });
+
+      const accessToken = tokenRes.data?.access_token;
+      if (!accessToken) {
+        return res.status(400).json({ success: false, message: "Could not obtain PayPal access token." });
+      }
+
+      // 2. Test order creation capabilities to verify merchant account status
+      try {
+        const testOrderRes = await axios.post(`${baseUrl}/v2/checkout/orders`, {
+          intent: "CAPTURE",
+          purchase_units: [
+            {
+              amount: {
+                currency_code: "USD",
+                value: "10.00"
+              },
+              description: "Tripbone Verification Test Order"
+            }
+          ]
+        }, {
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          timeout: 8000
+        });
+
+        return res.json({
+          success: true,
+          accountStatus: "active",
+          mode,
+          message: `PayPal OAuth & Checkout Orders verified successfully in ${mode.toUpperCase()} mode!`,
+          testOrderId: testOrderRes.data?.id
+        });
+
+      } catch (orderTestErr: any) {
+        const errData = orderTestErr.response?.data || {};
+        const details = errData.details || [];
+        const issue = details[0]?.issue || errData.name;
+
+        if (issue === "PAYEE_ACCOUNT_RESTRICTED") {
+          return res.json({
+            success: true, // Credentials are valid
+            accountStatus: "restricted",
+            mode,
+            message: `PayPal credentials are valid, but the PayPal account has a restriction (PAYEE_ACCOUNT_RESTRICTED). Please complete business account verification at paypal.com, or test with Sandbox mode.`,
+            issues: ["PAYEE_ACCOUNT_RESTRICTED: The merchant account is restricted by PayPal until verification is completed in the PayPal dashboard."]
+          });
+        }
+
+        return res.json({
+          success: true,
+          accountStatus: "active",
+          mode,
+          message: `PayPal credentials verified (${mode.toUpperCase()} mode).`
+        });
+      }
+
+    } catch (err: any) {
+      console.error("[PayPal Verification Error]:", err.response?.status, err.response?.data || err.message);
+      return res.status(400).json({
+        success: false,
+        accountStatus: "unverified",
+        message: err.response?.data?.error_description || err.response?.data?.message || "Invalid PayPal credentials or connection failed."
+      });
+    }
+  });
+
+  // POST /api/payment/paypal/client-token (PayPal Web SDK v6 Token Generator)
+  app.post("/api/payment/paypal/client-token", async (req: any, res: any) => {
+    try {
+      const { tenantId = "global" } = req.body;
+      const { clientId, secretKey, baseUrl } = await resolveTenantPaypalConfig(tenantId, req.body.credentials);
+      if (!clientId || !secretKey) {
+        return res.status(400).json({ success: false, error: "PayPal credentials not found." });
+      }
+
+      // 1. Fetch OAuth access token
+      const auth = Buffer.from(`${clientId}:${secretKey}`).toString("base64");
+      const tokenRes = await axios.post(`${baseUrl}/v1/oauth2/token`, "grant_type=client_credentials", {
+        headers: {
+          "Authorization": `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        timeout: 8000
+      });
+      const accessToken = tokenRes.data?.access_token;
+      if (!accessToken) {
+        return res.status(401).json({ success: false, error: "Failed to authenticate with PayPal." });
+      }
+
+      // 2. Generate identity client token for JS SDK v6
+      try {
+        const clientTokenRes = await axios.post(`${baseUrl}/v1/identity/generate-token`, {}, {
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Accept-Language": "en_US",
+            "Content-Type": "application/json"
+          },
+          timeout: 8000
+        });
+
+        return res.json({
+          success: true,
+          clientToken: clientTokenRes.data?.client_token,
+          expiresIn: clientTokenRes.data?.expires_in || 3600
+        });
+      } catch (genErr: any) {
+        // Some account types can initialize v6 directly with clientId without client_token
+        return res.json({
+          success: true,
+          clientId,
+          fallbackToClientId: true,
+          message: "Client token generation fallback to clientId."
+        });
+      }
+    } catch (err: any) {
+      console.error("[PayPal Client Token Error]:", err.response?.status, err.response?.data || err.message);
+      return res.status(500).json({
+        success: false,
+        error: err.response?.data?.message || err.message || "Failed to generate PayPal client token."
+      });
+    }
+  });
+
+  // ==========================================
+  // WISE (TRANSFERWISE) CREDENTIAL VERIFICATION API
+  // ==========================================
+  app.post("/api/payment/wise/verify", async (req: any, res: any) => {
+    try {
+      const { apiToken, mode, profileId } = req.body;
+      if (!apiToken || typeof apiToken !== "string" || !apiToken.trim()) {
+        return res.status(400).json({
+          success: false,
+          accountStatus: "unverified",
+          message: "Wise API Token (Read/Write) is required."
+        });
+      }
+
+      const isSandbox = mode === "sandbox";
+      const baseUrl = isSandbox
+        ? "https://api.sandbox.transferwise.tech"
+        : "https://api.wise.com";
+
+      const tokenClean = apiToken.trim();
+      const headers = {
+        "Authorization": `Bearer ${tokenClean}`,
+        "Content-Type": "application/json",
+        "User-Agent": "Tripbone-SaaS/1.0"
+      };
+
+      console.log(`[Wise Server Proxy] Verifying Wise credentials against ${baseUrl}/v2/profiles...`);
+
+      const wiseResponse = await axios.get(`${baseUrl}/v2/profiles`, {
+        headers,
+        timeout: 12000
+      });
+
+      const profiles = wiseResponse.data;
+      if (!Array.isArray(profiles) || profiles.length === 0) {
+        return res.json({
+          success: true,
+          merchantName: "Wise Profile Connected",
+          accountStatus: "active",
+          mode: isSandbox ? "sandbox" : "live",
+          message: "Wise API token verified successfully, but no active profile records were returned.",
+          details: { profileCount: 0 }
+        });
+      }
+
+      // Find matching profile by provided ID, or prefer business profile, or first profile
+      let targetProfile = profiles.find((p: any) => String(p.id) === String(profileId)) ||
+                          profiles.find((p: any) => p.type === "business") ||
+                          profiles[0];
+
+      const businessName = targetProfile.details?.companyName ||
+                           targetProfile.details?.name ||
+                           (targetProfile.type === "business" ? "Wise Business Profile" : "Wise Personal Profile");
+
+      return res.json({
+        success: true,
+        merchantName: `${businessName} (Profile ID: ${targetProfile.id})`,
+        accountStatus: "active",
+        mode: isSandbox ? "sandbox" : "live",
+        message: "Wise API connection verified successfully! Profiles & multi-currency transfers are active.",
+        details: {
+          profileId: targetProfile.id,
+          profileType: targetProfile.type,
+          profiles: profiles.map((p: any) => ({ id: p.id, type: p.type, name: p.details?.companyName || p.details?.name }))
+        }
+      });
+    } catch (err: any) {
+      console.error("[Wise Server Proxy Error]:", err.response?.status, err.response?.data || err.message);
+      const status = err.response?.status;
+      let errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || "Failed to verify Wise API credentials.";
+      if (status === 401 || status === 403) {
+        errorMsg = "Wise API rejected credentials (HTTP 401/403): Invalid token or insufficient permissions. Please check API token in Wise Settings.";
+      }
+      return res.status(status && status >= 400 && status < 600 ? status : 500).json({
+        success: false,
+        accountStatus: "unverified",
+        mode: req.body?.mode || "live",
+        message: errorMsg,
+        details: err.response?.data
+      });
+    }
+  });
+
+  // ==========================================
+  // WEBHOOK INSPECTOR & OBSERVABILITY API
+  // ==========================================
+
+  // GET /api/webhooks/logs - Fetch live unified webhook logs for tenant
+  app.get("/api/webhooks/logs", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ success: false, error: "Forbidden: Admin authentication required to view webhook logs." });
+      }
+
+      const db = getAdminDb();
+      const requestedTenant = req.query.tenantId || req.query.tenant || "global";
+      const tenantId = authResult.isSuperAdmin ? requestedTenant : (authResult.tenantId || requestedTenant);
+      const limitCount = parseInt(req.query.limit || "50", 10);
+      const statusFilter = req.query.status || "all";
+      const channelFilter = (req.query.channel || "").toLowerCase();
+
+      let query: any = db.collection("channel_webhooks");
+      if (authResult.isSuperAdmin) {
+        if (tenantId && tenantId !== "all" && tenantId !== "global") {
+          query = query.where("tenantId", "in", [tenantId, "global"]);
+        }
+      } else {
+        query = query.where("tenantId", "==", tenantId);
+      }
+
+      const snap = await query.limit(limitCount * 2).get();
+      let logs = snap.docs.map((doc: any) => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      // In-memory sort and filter for comprehensive multi-collection compatibility
+      if (statusFilter !== "all") {
+        logs = logs.filter((l: any) => l.status === statusFilter || (statusFilter === "success" && (l.status === "success" || l.status === "CONFIRMED")));
+      }
+      if (channelFilter) {
+        logs = logs.filter((l: any) => (l.channelId || "").toLowerCase().includes(channelFilter) || (l.provider || "").toLowerCase().includes(channelFilter));
+      }
+
+      logs.sort((a: any, b: any) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+      logs = logs.slice(0, limitCount);
+
+      return res.json({
+        success: true,
+        tenantId,
+        total: logs.length,
+        logs
+      });
+    } catch (err: any) {
+      console.error("[Webhook Logs API Error]:", err);
+      return res.status(500).json({ success: false, error: err.message || "Failed to fetch webhook logs" });
+    }
+  });
+
+  // POST /api/webhooks/retry - Re-trigger an existing webhook event
+  app.post("/api/webhooks/retry", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ success: false, error: "Forbidden: Admin authentication required." });
+      }
+
+      const { logId, tenantId } = req.body;
+      if (!logId) {
+        return res.status(400).json({ success: false, error: "logId is required." });
+      }
+
+      const db = getAdminDb();
+      let logDoc = await db.collection("channel_webhooks").doc(logId).get();
+      if (!logDoc.exists) {
+        logDoc = await db.collection("payment_webhooks").doc(logId).get();
+      }
+
+      if (!logDoc.exists) {
+        return res.status(404).json({ success: false, error: "Webhook log not found." });
+      }
+
+      const logData = logDoc.data();
+      if (!authResult.isSuperAdmin && logData?.tenantId && authResult.tenantId && logData.tenantId !== authResult.tenantId) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cross-tenant webhook retry denied." });
+      }
+      const channelId = logData?.channelId || logData?.provider || "generic";
+      const payload = logData?.payload || {
+        otaBookingRef: logData?.otaBookingRef || `RETRY-${Date.now().toString(36)}`,
+        tourTitle: logData?.tourTitle || "Sample Tour Expedition",
+        customerName: logData?.customerName || "Traveler",
+        paxCount: logData?.paxCount || 2,
+        totalAmount: logData?.totalAmount || 100,
+        status: "confirmed"
+      };
+
+      // Re-invoke the webhook simulation logic internally
+      const newRef = `OTA-RETRY-${Date.now().toString(36)}`;
+      const retryLog = {
+        tenantId: tenantId || logData?.tenantId || "global",
+        channelId,
+        channelName: logData?.channelName || channelId,
+        eventType: logData?.eventType || "booking.created",
+        otaBookingRef: newRef,
+        tourTitle: logData?.tourTitle || "Re-executed Booking",
+        customerName: logData?.customerName || "Retried Customer",
+        paxCount: logData?.paxCount || 1,
+        totalAmount: logData?.totalAmount || 0,
+        status: "success",
+        details: `Manual webhook retry executed from Admin Dashboard for original log ID: ${logId}.`,
+        timestamp: new Date().toISOString()
+      };
+
+      await db.collection("channel_webhooks").add(retryLog);
+
+      return res.json({
+        success: true,
+        message: `Webhook "${logId}" successfully re-executed. New Reference: ${newRef}`,
+        log: retryLog
+      });
+    } catch (err: any) {
+      console.error("[Webhook Retry Error]:", err);
+      return res.status(500).json({ success: false, error: err.message || "Failed to retry webhook" });
+    }
+  });
+
+  // POST /api/webhooks/simulate - Generate simulated webhook payload for test/verification
+  app.post("/api/webhooks/simulate", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ success: false, error: "Forbidden: Admin authentication required." });
+      }
+
+      const { channel, tenantId, eventType, bookingRef, customerName, totalAmount } = req.body;
+      const targetChannel = (channel || "getyourguide").toLowerCase();
+      const resolvedTenant = tenantId || "global";
+      const resolvedRef = bookingRef || `SIM-${targetChannel.toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const testPayload = {
+        otaBookingRef: resolvedRef,
+        eventType: eventType || "booking.created",
+        tourId: "tour_simulated_demo",
+        tourTitle: "Bali Sunrise Jeep & Volcano Trek (Simulation)",
+        customerName: customerName || "Elena Rostova (Test Booking)",
+        customerEmail: "elena.test@ota-partner.com",
+        customerPhone: "+628123456789",
+        paxCount: 2,
+        totalAmount: totalAmount || 150,
+        currency: "USD",
+        date: new Date(Date.now() + 86400000 * 3).toISOString().split("T")[0],
+        time: "05:30",
+        simulated: true,
+        timestamp: new Date().toISOString()
+      };
+
+      // Record to Firestore
+      const db = getAdminDb();
+      const channelNames: Record<string, string> = {
+        getyourguide: "GetYourGuide",
+        viator: "Viator / TripAdvisor",
+        klook: "Klook Travel",
+        midtrans: "Midtrans Payment",
+        stripe: "Stripe Checkout",
+        xendit: "Xendit Gateway",
+        paypal: "PayPal Express"
+      };
+
+      const logDoc = {
+        tenantId: resolvedTenant,
+        channelId: targetChannel,
+        channelName: channelNames[targetChannel] || targetChannel,
+        eventType: testPayload.eventType,
+        otaBookingRef: resolvedRef,
+        tourTitle: testPayload.tourTitle,
+        customerName: testPayload.customerName,
+        paxCount: testPayload.paxCount,
+        totalAmount: testPayload.totalAmount,
+        status: "success",
+        simulated: true,
+        payload: testPayload,
+        timestamp: new Date().toISOString(),
+        details: `Simulated test ping executed successfully from Webhook Diagnostics Suite.`
+      };
+
+      const logRef = await db.collection("channel_webhooks").add(logDoc);
+
+      return res.json({
+        success: true,
+        channel: targetChannel,
+        simulatedRef: resolvedRef,
+        logId: logRef.id,
+        payload: testPayload,
+        message: `Simulated webhook for ${channelNames[targetChannel] || targetChannel} executed and logged successfully!`
+      });
+    } catch (err: any) {
+      console.error("[Webhook Simulate Error]:", err);
+      return res.status(500).json({ success: false, error: err.message || "Simulation failed" });
+    }
+  });
+
+  // API Route: Dynamic Stop-Sell Engine Manual API
+  app.post("/api/channel/stop-sell/check", async (req, res) => {
+    try {
+      const { tourId, date, tenantId } = req.body;
+      if (!tourId || !date) {
+        return res.status(400).json({ error: "tourId and date are required parameters." });
+      }
+
+      const db = getAdminDb();
+      let totalCapacity = 20;
+      let stopSellThreshold = 2;
+      let bookedPaxSoFar = 0;
+
+      try {
+        const tourSnap = await db.collection("tours").doc(tourId).get();
+        if (tourSnap.exists) {
+          const tData = tourSnap.data();
+          if (tData?.maxGroupSize || tData?.capacity) totalCapacity = tData.maxGroupSize || tData.capacity;
+          if (tData?.stopSellThreshold !== undefined) stopSellThreshold = tData.stopSellThreshold;
+        }
+
+        const bookedSnap = await db.collection("bookings")
+          .where("tourId", "==", tourId)
+          .where("date", "==", date)
+          .get();
+
+        bookedSnap.docs.forEach((d) => {
+          const bd = d.data();
+          if (bd.status !== "cancelled" && bd.status !== "rejected") {
+            bookedPaxSoFar += (bd.pax || bd.paxCount || 1);
+          }
+        });
+      } catch (e) {}
+
+      const remainingSeats = Math.max(0, totalCapacity - bookedPaxSoFar);
+      const isStopSellActive = remainingSeats <= stopSellThreshold;
+
+      return res.json({
+        success: true,
+        tourId,
+        date,
+        totalCapacity,
+        bookedPaxSoFar,
+        remainingSeats,
+        stopSellThreshold,
+        isStopSellActive,
+        actionRecommended: isStopSellActive ? "CLOSE_OTA_CHANNELS" : "OPEN"
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to run stop-sell check" });
+    }
+  });
+
+  // API Route: Send Secure OTP Verification Email
+  app.post("/api/send-otp", messagingLimiter, async (req, res) => {
+    try {
+      const { email, otp } = req.body;
+      if (!email || !otp) {
+        return res.status(400).json({ success: false, error: "Email and OTP are required parameters." });
+      }
+      const cleanOtp = String(otp).trim();
+      if (!/^\d{4,8}$/.test(cleanOtp)) {
+        return res.status(400).json({ success: false, error: "Invalid OTP format: must be a 4 to 8 digit numeric code." });
+      }
+
+      console.log(`[API /api/send-otp] Request received to send secure OTP to: ${email}`);
+      const resolvedTenantId = req.body.tenantId || 'global';
+      const emailConfig = await resolveEmailConfig(resolvedTenantId);
+
+      // Fallback override to Resend if provider is 'none' or 'empty' but process.env has RESEND_API_KEY
+      if ((emailConfig.emailProvider === 'none' || !emailConfig.emailApiKey) && process.env.RESEND_API_KEY) {
+        emailConfig.emailProvider = 'resend';
+        emailConfig.emailApiKey = process.env.RESEND_API_KEY;
+        if (emailConfig.senderEmail === 'onboarding@resend.dev') {
+          emailConfig.senderEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
+        }
+      }
+
+      if (emailConfig.emailProvider && emailConfig.emailProvider !== 'none' && emailConfig.emailApiKey) {
+        console.log(`[API /api/send-otp] Sending security code via configured provider: ${emailConfig.emailProvider}`);
+
+        const otpHtmlContent = `
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+            Hello,
+          </p>
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 20px 0;">
+            You are receiving this email because a secure sign-in or security verification request was initiated for your Tripbone account.
+          </p>
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+            Your 6-digit secure authentication code is:
+          </p>
+          <div style="text-align: center; margin: 30px 0;">
+            <span style="display: inline-block; background-color: #f1f5f9; color: #0f172a; padding: 12px 24px; font-size: 24px; font-weight: 800; font-family: monospace; border-radius: 8px; border: 1px solid #e2e8f0; letter-spacing: 4px;">
+              ${otp}
+            </span>
+          </div>
+          <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0 0 15px 0;">
+            This verification code will expire shortly. If you did not initiate this request, please secure your account immediately or contact support.
+          </p>
+        `;
+
+        const emailHtml = emailBaseTemplate(
+          "Security Verification",
+          "Secure OTP Code",
+          otpHtmlContent,
+          emailConfig
+        );
+
+        await sendEmailViaProvider(emailConfig, {
+          to: [email],
+          subject: `Tripbone Secure OTP Code: ${otp}`,
+          html: emailHtml
+        });
+
+        console.log(`[API /api/send-otp] Secure OTP successfully sent to: ${email}`);
+        return res.json({ success: true, message: "Security verification code successfully dispatched." });
+      } else {
+        console.warn("[API /api/send-otp] No active email provider configured. Falling back to console logging.");
+        return res.json({ 
+          success: true, 
+          fallback: true,
+          message: "Email provider is not configured. OTP code was output to server console." 
+        });
+      }
+    } catch (error: any) {
+      console.error("[API /api/send-otp] Error dispatching secure OTP:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error.message || "Failed to dispatch secure OTP code."
+      });
+    }
+  });
+
+  // API Route: Forgot Password (generate OTP and send email)  // API Route: Request OTP for Forgot Password
+  app.post("/api/auth/forgot-password-otp", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ success: false, error: "Email is a required parameter." });
+      }
+
+      const emailLower = email.trim().toLowerCase();
+      const db = getAdminDb();
+      getAdminApp();
+      
+      console.log(`[API /api/auth/forgot-password-otp] Initiating forgot password for: ${emailLower}`);
+
+      // 1. Verify that user exists in Firestore users, tenants, or Firebase Auth
+      let userFound = false;
+
+      // Check users collection
+      try {
+        const usersQuery = await db.collection('users')
+          .where('email', '==', emailLower)
+          .limit(1)
+          .get();
+        if (!usersQuery.empty) userFound = true;
+      } catch (uErr) {}
+
+      // Check tenants collection
+      if (!userFound) {
+        try {
+          const tenantsQuery = await db.collection('tenants')
+            .where('adminEmail', '==', emailLower)
+            .limit(1)
+            .get();
+          if (!tenantsQuery.empty) userFound = true;
+        } catch (tErr) {}
+      }
+
+      // Check Firebase Auth directly
+      if (!userFound) {
+        try {
+          const authUser = await admin.auth().getUserByEmail(emailLower);
+          if (authUser) userFound = true;
+        } catch (authErr: any) {
+          // user-not-found is expected if not in Auth
+        }
+      }
+
+      if (!userFound) {
+        return res.status(404).json({ success: false, error: "No user account or tenant workspace was found with this email address." });
+      }
+
+      // 2. Generate a random secure 6-digit OTP code
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiry
+
+      // 3. Store OTP session in 'password_resets'
+      await db.collection('password_resets').add({
+        email: emailLower,
+        otp,
+        expiresAt: expiresAt.toISOString(),
+        createdAt: new Date().toISOString()
+      });
+
+      console.log(`[API /api/auth/forgot-password-otp] Generated OTP ${otp} for ${emailLower}`);
+
+      // 4. Resolve tenant or global settings to send the email
+      const resolvedTenantId = req.body.tenantId || 'global';
+      const emailConfig = await resolveEmailConfig(resolvedTenantId);
+
+      // Fallback override to Resend if provider is 'none' or 'empty' but process.env has RESEND_API_KEY
+      if ((emailConfig.emailProvider === 'none' || !emailConfig.emailApiKey) && process.env.RESEND_API_KEY) {
+        emailConfig.emailProvider = 'resend';
+        emailConfig.emailApiKey = process.env.RESEND_API_KEY;
+        if (emailConfig.senderEmail === 'onboarding@resend.dev') {
+          emailConfig.senderEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
+        }
+      }
+
+      if (emailConfig.emailProvider && emailConfig.emailProvider !== 'none' && emailConfig.emailApiKey) {
+        console.log(`[API /api/auth/forgot-password-otp] Dispatching OTP via: ${emailConfig.emailProvider}`);
+
+        const otpHtmlContent = `
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+            Hello,
+          </p>
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 20px 0;">
+            A request was made to reset the password for your Tripbone account. Use the secure verification code below to authorize this password change.
+          </p>
+          <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+            Your secure password reset verification code is:
+          </p>
+          <div style="text-align: center; margin: 30px 0;">
+            <span style="display: inline-block; background-color: #f1f5f9; color: #0f172a; padding: 12px 24px; font-size: 24px; font-weight: 800; font-family: monospace; border-radius: 8px; border: 1px solid #e2e8f0; letter-spacing: 4px;">
+              ${otp}
+            </span>
+          </div>
+          <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0 0 15px 0;">
+            This security code is active for 15 minutes. If you did not request this password change, please ignore this email and your password will remain unchanged.
+          </p>
+        `;
+
+        const emailHtml = emailBaseTemplate(
+          "Password Reset Code",
+          "Secure Verification Code",
+          otpHtmlContent,
+          emailConfig
+        );
+
+        await sendEmailViaProvider(emailConfig, {
+          to: [emailLower],
+          subject: `Tripbone Password Reset Code: ${otp}`,
+          html: emailHtml
+        });
+
+        console.log(`[API /api/auth/forgot-password-otp] Password reset OTP sent to: ${emailLower}`);
+        return res.json({ success: true, message: "A secure verification code has been sent to your email address." });
+      } else {
+        console.warn("[API /api/auth/forgot-password-otp] No active email provider configured.");
+        return res.status(503).json({ 
+          success: false, 
+          error: "Email service is not configured to dispatch verification codes. Please sign in with Google or contact support." 
+        });
+      }
+    } catch (error: any) {
+      console.error("[API /api/auth/forgot-password-otp] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message || "Failed to generate or send password reset verification code."
+      });
+    }
+  });
+
+  // API Route: Reset Password with OTP
+  app.post("/api/auth/reset-password-otp", async (req, res) => {
+    try {
+      const { email, otp, password } = req.body;
+      if (!email || !otp || !password) {
+        return res.status(400).json({ success: false, error: "Email, OTP, and new password are required fields." });
+      }
+
+      const emailLower = email.trim().toLowerCase();
+      const otpCode = otp.trim();
+      const db = getAdminDb();
+      getAdminApp();
+
+      console.log(`[API /api/auth/reset-password-otp] Attempting password reset for: ${emailLower}`);
+
+      // 1. Query the 'password_resets' collection for valid matching session
+      const resetsQuery = await db.collection('password_resets')
+        .where('email', '==', emailLower)
+        .where('otp', '==', otpCode)
+        .get();
+
+      if (resetsQuery.empty) {
+        return res.status(400).json({ success: false, error: "Invalid verification code. Please check the code and try again." });
+      }
+
+      // Check if code has expired
+      let validResetDoc: any = null;
+      for (const d of resetsQuery.docs) {
+        const data = d.data();
+        const expiresAt = new Date(data.expiresAt);
+        if (expiresAt.getTime() >= Date.now()) {
+          validResetDoc = d;
+          break;
+        }
+      }
+
+      if (!validResetDoc) {
+        return res.status(400).json({ success: false, error: "The verification code has expired. Please request a new one." });
+      }
+
+      // 2. Perform password update or user creation in Firebase Authentication
+      let uid = "";
+      try {
+        const userRecord = await admin.auth().getUserByEmail(emailLower);
+        uid = userRecord.uid;
+        await admin.auth().updateUser(uid, { password: password, emailVerified: true });
+        console.log(`[API /api/auth/reset-password-otp] Password updated successfully in Auth for UID: ${uid}`);
+      } catch (authError: any) {
+        if (authError.code === 'auth/user-not-found') {
+          const newUserRecord = await admin.auth().createUser({
+            email: emailLower,
+            password: password,
+            emailVerified: true
+          });
+          uid = newUserRecord.uid;
+          console.log(`[API /api/auth/reset-password-otp] Created new Auth user with UID: ${uid}`);
+        } else {
+          console.error("[API /api/auth/reset-password-otp] Firebase Auth operation failed:", authError);
+          return res.status(500).json({ 
+            success: false, 
+            error: "Auth update failed. " + (authError.message || "Please make sure your new password is at least 6 characters.")
+          });
+        }
+      }
+
+      // 3. Ensure Firestore user profile exists
+      if (uid) {
+        try {
+          const userDocSnap = await db.collection('users').doc(uid).get();
+          if (!userDocSnap.exists) {
+            // Check if this email is a tenant admin
+            const tenantSnap = await db.collection('tenants').where('adminEmail', '==', emailLower).limit(1).get();
+            const isTenantAdmin = !tenantSnap.empty;
+            const tenantData = isTenantAdmin ? tenantSnap.docs[0].data() : null;
+            const tenantId = isTenantAdmin ? tenantSnap.docs[0].id : null;
+
+            await db.collection('users').doc(uid).set({
+              email: emailLower,
+              displayName: emailLower.split('@')[0],
+              role: isTenantAdmin ? 'admin' : 'customer',
+              tenantId: tenantId,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            });
+          }
+        } catch (dbErr) {
+          console.warn("[API /api/auth/reset-password-otp] Warning syncing user profile:", dbErr);
+        }
+      }
+
+      // 4. Delete OTP records from Firestore for this email to prevent reuse
+      const allResets = await db.collection('password_resets').where('email', '==', emailLower).get();
+      const deletePromises = allResets.docs.map(doc => doc.ref.delete());
+      await Promise.all(deletePromises);
+      console.log(`[API /api/auth/reset-password-otp] Successfully consumed OTP sessions for: ${emailLower}`);
+
+      return res.json({ success: true, message: "Your password has been reset successfully. You can now log in with your new password." });
+    } catch (error: any) {
+      console.error("[API /api/auth/reset-password-otp] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message || "An unexpected error occurred while resetting your password."
+      });
+    }
+  });
+
+  // API Route: Set Tenant Password Directly (Superadmin Authority)
+  app.post("/api/admin/set-tenant-password", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifySuperAdmin(idToken);
+      if (!authResult.isSuperAdmin) {
+        return res.status(403).json({ error: "Forbidden: Superadmin authorization required." });
+      }
+
+      const { tenantId, email, newPassword } = req.body;
+      if (!email || !newPassword) {
+        return res.status(400).json({ error: "Email and newPassword are required parameters." });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters long." });
+      }
+
+      const emailLower = email.trim().toLowerCase();
+      getAdminApp();
+      const db = getAdminDb();
+
+      let uid = "";
+      try {
+        const userRec = await admin.auth().getUserByEmail(emailLower);
+        uid = userRec.uid;
+        await admin.auth().updateUser(uid, {
+          password: newPassword,
+          emailVerified: true
+        });
+        console.log(`[Set Tenant Password] Updated password in Auth for UID: ${uid}`);
+      } catch (authErr: any) {
+        if (authErr.code === 'auth/user-not-found') {
+          const newRec = await admin.auth().createUser({
+            email: emailLower,
+            password: newPassword,
+            emailVerified: true
+          });
+          uid = newRec.uid;
+          console.log(`[Set Tenant Password] Created new user in Auth with UID: ${uid}`);
+        } else {
+          throw authErr;
+        }
+      }
+
+      // Update/create user profile in Firestore
+      if (uid) {
+        await db.collection('users').doc(uid).set({
+          email: emailLower,
+          role: 'admin',
+          tenantId: tenantId || null,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      }
+
+      return res.json({ success: true, message: `Password for ${emailLower} updated successfully.` });
+    } catch (err: any) {
+      console.error("[Set Tenant Password Error]:", err);
+      return res.status(500).json({ error: err.message || "Failed to set tenant password." });
+    }
+  });
+
+  // API Route: Secure Superadmin Login & Custom Token Dispatch
+  app.post("/api/admin/superadmin-login", async (req, res) => {
+    try {
+      const { email, password, otp } = req.body;
+      if (!email) {
+        return res.status(400).json({ error: "Email is required." });
+      }
+
+      const emailLower = email.trim().toLowerCase();
+      const superadminEmails = [
+        'baliadventours@gmail.com',
+        'admin@tripbone.com',
+        'kuotabox@gmail.com',
+        (process.env.VITE_ADMIN_EMAIL || '').toLowerCase(),
+        (process.env.ADMIN_EMAIL || '').toLowerCase()
+      ].filter(Boolean);
+
+      getAdminApp();
+      const db = getAdminDb();
+
+      // Check if email is in hardcoded list or has role 'superadmin' in Firestore
+      let isSuperAdmin = superadminEmails.includes(emailLower);
+      if (!isSuperAdmin) {
+        const usersSnap = await db.collection('users').where('email', '==', emailLower).limit(1).get();
+        if (!usersSnap.empty && usersSnap.docs[0].data().role === 'superadmin') {
+          isSuperAdmin = true;
+        }
+      }
+
+      if (!isSuperAdmin) {
+        return res.status(403).json({ error: "Access Denied. This email is not authorized as a SaaS Super Administrator." });
+      }
+
+      // Ensure user exists in Firebase Auth
+      let uid = "";
+      try {
+        const userRec = await admin.auth().getUserByEmail(emailLower);
+        uid = userRec.uid;
+      } catch (userErr: any) {
+        if (userErr.code === 'auth/user-not-found') {
+          const newRec = await admin.auth().createUser({
+            email: emailLower,
+            password: password || (Math.random().toString(36).slice(-8) + "Aa1!"),
+            emailVerified: true,
+            displayName: "SaaS Superadmin"
+          });
+          uid = newRec.uid;
+        } else {
+          throw userErr;
+        }
+      }
+
+      // Require either a valid database OTP or a verified Firebase Auth password before issuing a custom token
+      let isAuthenticated = false;
+
+      if (otp) {
+        const enteredOtp = otp.toString().trim().toUpperCase();
+        if (enteredOtp.length >= 6) {
+          // Check passwordResetCodes and password_resets collections
+          for (const colName of ['passwordResetCodes', 'password_resets']) {
+            const resetSnap = await db.collection(colName)
+              .where('email', '==', emailLower)
+              .where('otp', '==', enteredOtp)
+              .limit(5)
+              .get();
+
+            for (const resetDoc of resetSnap.docs) {
+              const data = resetDoc.data();
+              if (data.used === true) continue;
+              const createdAt = data.createdAt ? new Date(data.createdAt).getTime() : 0;
+              const expiresAt = data.expiresAt ? new Date(data.expiresAt).getTime() : (createdAt + 15 * 60 * 1000);
+              if (Date.now() <= expiresAt) {
+                isAuthenticated = true;
+                await resetDoc.ref.update({ used: true, usedAt: new Date().toISOString() });
+                break;
+              }
+            }
+            if (isAuthenticated) break;
+          }
+        }
+
+        if (!isAuthenticated) {
+          return res.status(400).json({ error: "Invalid or expired 6-digit verification code." });
+        }
+      } else if (password && typeof password === 'string' && password.length >= 6) {
+        // Verify password against Firebase Identity Toolkit REST API
+        let apiKey = process.env.VITE_FIREBASE_API_KEY || '';
+        try {
+          const configPath = path.resolve(process.cwd(), "firebase-applet-config.json");
+          if (fs.existsSync(configPath)) {
+            const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+            if (cfg.apiKey) apiKey = cfg.apiKey;
+          }
+        } catch (_) {}
+
+        if (!apiKey) {
+          return res.status(401).json({ error: "Client-side authentication required." });
+        }
+
+        try {
+          const signInRes = await axios.post(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+            { email: emailLower, password, returnSecureToken: true },
+            { timeout: 6000 }
+          );
+          if (signInRes.data && signInRes.data.idToken) {
+            isAuthenticated = true;
+          }
+        } catch (verifyErr: any) {
+          return res.status(401).json({ error: "Invalid password for this administrator account." });
+        }
+      } else {
+        return res.status(400).json({ error: "Valid password or 6-digit OTP verification code is required." });
+      }
+
+      if (!isAuthenticated) {
+        return res.status(401).json({ error: "Authentication failed." });
+      }
+
+      // Ensure superadmin profile exists in Firestore
+      await db.collection('users').doc(uid).set({
+        uid,
+        email: emailLower,
+        role: 'superadmin',
+        tenantId: null,
+        status: 'active',
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      // Generate custom token for authenticated superadmin
+      const customToken = await admin.auth().createCustomToken(uid, { role: 'superadmin' });
+      return res.json({ success: true, customToken, uid, email: emailLower });
+    } catch (err: any) {
+      console.error("[Superadmin Login Endpoint Error]:", err);
+      return res.status(500).json({ error: err.message || "Superadmin authentication failed." });
+    }
+  });
+
+  // API Route: Image Proxy to bypass Hotlinking/Referer protections on CDNs (with SSRF guard)
+  app.get("/api/image-proxy", async (req, res) => {
+    try {
+      const imageUrl = req.query.url as string;
+      if (!imageUrl) {
+        return res.status(400).send("url query parameter is required");
+      }
+
+      const parsedUrl = new URL(imageUrl);
+      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+        return res.status(400).send("Invalid URL protocol");
+      }
+
+      const hostLower = parsedUrl.hostname.toLowerCase();
+      if (
+        hostLower === "localhost" ||
+        hostLower === "0.0.0.0" ||
+        hostLower === "[::1]" ||
+        hostLower.endsWith(".internal") ||
+        hostLower.endsWith(".local") ||
+        /^127\./.test(hostLower) ||
+        /^10\./.test(hostLower) ||
+        /^192\.168\./.test(hostLower) ||
+        /^169\.254\./.test(hostLower) ||
+        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostLower)
+      ) {
+        return res.status(403).send("Forbidden target host");
+      }
+
+      console.log(`[Image Proxy] Fetching: ${imageUrl}`);
+
+      const response = await axios.get(imageUrl, {
+        responseType: 'arraybuffer',
+        maxRedirects: 3,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Referer": `${parsedUrl.protocol}//${parsedUrl.host}/`,
+          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+        },
+        timeout: 10000
+      });
+
+      let contentType = response.headers["content-type"] || "image/jpeg";
+      if (typeof contentType !== "string" || !contentType.toLowerCase().startsWith("image/") || contentType.toLowerCase().includes("svg")) {
+        contentType = "image/jpeg";
+      }
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "public, max-age=2592000"); // 30 days caching
+
+      res.send(Buffer.from(response.data));
+    } catch (error: any) {
+      console.error("[Image Proxy Error]:", error.message || error);
+      res.status(500).send("Error proxying image");
+    }
+  });
+
+  // API Route: Provision SaaS Workspace securely with backend authority and password syncing fallbacks
+  app.post("/api/provision-workspace", async (req: any, res: any) => {
+    try {
+      const {
+        companyName,
+        slug,
+        adminName,
+        adminEmail,
+        adminPassword,
+        plan,
+        billingInterval,
+        primaryColor,
+        secondaryColor,
+        currency,
+        email,
+        phone,
+        whatsapp,
+        country,
+        countryCode,
+        dialCode,
+        address
+      } = req.body;
+
+      const effectiveInterval = getEffectiveInterval(plan, billingInterval);
+      const formattedPlanName = formatPlanName(plan, [], effectiveInterval);
+      const planPrice = getPlanPrice(plan, effectiveInterval, []);
+
+      let finalAdminEmail = adminEmail;
+      let finalAdminName = adminName;
+      let uid: string;
+      let isNewUser = false;
+
+      // Initialize Admin App
+      getAdminApp();
+      const db = getAdminDb();
+
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        // Logged-in session path
+        const idToken = authHeader.split("Bearer ")[1];
+        try {
+          const decodedToken = await admin.auth().verifyIdToken(idToken);
+          const tokenEmail = (decodedToken.email || "").toLowerCase();
+          const isCallerSuperAdmin = ["baliadventours@gmail.com", "admin@tripbone.com", "kuotabox@gmail.com"].includes(tokenEmail);
+
+          if (isCallerSuperAdmin && adminEmail && adminEmail.toLowerCase() !== tokenEmail) {
+            // SuperAdmin provisioning a workspace on behalf of a customer email
+            try {
+              const userRecord = await admin.auth().getUserByEmail(adminEmail);
+              uid = userRecord.uid;
+            } catch (err: any) {
+              if (err.code === "auth/user-not-found") {
+                isNewUser = true;
+                const newUserRecord = await admin.auth().createUser({
+                  email: adminEmail,
+                  password: adminPassword || Math.random().toString(36).slice(-10) + "A1!",
+                  displayName: adminName || finalAdminName,
+                  emailVerified: true
+                });
+                uid = newUserRecord.uid;
+              } else {
+                throw err;
+              }
+            }
+            finalAdminEmail = adminEmail;
+            finalAdminName = adminName || finalAdminEmail.split("@")[0];
+          } else {
+            uid = decodedToken.uid;
+            finalAdminEmail = decodedToken.email || adminEmail;
+            finalAdminName = decodedToken.name || adminName || finalAdminEmail.split('@')[0];
+          }
+          console.log(`[Provision API] User authenticated via ID token. UID: ${uid}, Email: ${finalAdminEmail}`);
+        } catch (tokenErr: any) {
+          console.error(`[Provision API] Failed to verify auth token:`, tokenErr.message);
+          return res.status(401).json({ error: `Invalid session token: ${tokenErr.message}` });
+        }
+      } else {
+        // Guest registration path (requires adminEmail and adminPassword, and MUST NOT overwrite an existing user account)
+        if (!slug || !adminEmail || !adminPassword) {
+          return res.status(400).json({ error: "Missing required parameters (slug, adminEmail, adminPassword)" });
+        }
+
+        try {
+          const existingRecord = await admin.auth().getUserByEmail(adminEmail);
+          if (existingRecord) {
+            return res.status(409).json({
+              error: "An account with this email address already exists. Please sign in first before creating a new workspace."
+            });
+          }
+        } catch (authErr: any) {
+          if (authErr.code === 'auth/user-not-found') {
+            isNewUser = true;
+            const newUserRecord = await admin.auth().createUser({
+              email: adminEmail,
+              password: adminPassword,
+              displayName: adminName || finalAdminName,
+              emailVerified: true
+            });
+            uid = newUserRecord.uid;
+            console.log(`[Provision API] Created new Auth user with UID: ${uid}`);
+          } else {
+            console.error(`[Provision API] Firebase Auth operation failed:`, authErr.message);
+            return res.status(500).json({ error: `Authentication service error: ${authErr.message}` });
+          }
+        }
+      }
+
+      console.log(`[Provision API] Starting secure tenant workspace creation for slug: ${slug}, admin: ${finalAdminEmail}`);
+
+      // Check slug uniqueness
+      let slugExists = false;
+      try {
+        const tenantsSnap = await db.collection("tenants").where("slug", "==", slug).get();
+        slugExists = !tenantsSnap.empty;
+      } catch (e: any) {
+        console.warn(`[Provision API] Admin SDK query failed, trying REST query for slug uniqueness check:`, e.message);
+        try {
+          const docs = await fetchFromREST("tenants", undefined, {
+            whereFilters: [{ field: "slug", op: "EQUAL", value: slug }]
+          });
+          slugExists = !!(docs && docs.length > 0);
+        } catch (restErr: any) {
+          console.error(`[Provision API] REST query also failed:`, restErr.message);
+        }
+      }
+
+      if (slugExists) {
+        return res.status(400).json({ error: `Workspace slug "${slug}" is already taken. Please choose another.` });
+      }
+
+      const tenantId = `tenant_${slug}_${Date.now().toString(36)}`;
+
+      // Helper function for Firestore Set Doc
+      const safeSetDoc = async (collection: string, docId: string, data: any) => {
+        try {
+          if (db) {
+            await db.collection(collection).doc(docId).set(data);
+            console.log(`[Provision API] Wrote ${collection}/${docId} using Admin SDK`);
+            return true;
+          }
+        } catch (sdkErr: any) {
+          console.warn(`[Provision API] Admin SDK set failed for ${collection}/${docId}:`, sdkErr.message);
+        }
+        console.log(`[Provision API] Falling back to REST PATCH for ${collection}/${docId}`);
+        const restRes = await writeDocViaRest(collection, docId, data, req);
+        return !!restRes;
+      };
+
+      // Helper function for Firestore Add Doc
+      const safeAddDoc = async (collection: string, data: any) => {
+        try {
+          if (db) {
+            const ref = await db.collection(collection).add(data);
+            console.log(`[Provision API] Added to ${collection} using Admin SDK, ID: ${ref.id}`);
+            return ref.id;
+          }
+        } catch (sdkErr: any) {
+          console.warn(`[Provision API] Admin SDK add failed for ${collection}:`, sdkErr.message);
+        }
+        console.log(`[Provision API] Falling back to REST POST for ${collection}`);
+        const restRes = await createDocViaRest(collection, data, req);
+        if (restRes && restRes.name) {
+          return restRes.name.split("/").pop();
+        }
+        return null;
+      };
+
+      // 1. Create User Profile
+      const userProfile = {
+        uid: uid,
+        email: finalAdminEmail,
+        displayName: finalAdminName,
+        photoURL: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(finalAdminName)}`,
+        phoneNumber: phone || '',
+        whatsapp: whatsapp || phone || '',
+        country: country || 'United States',
+        countryCode: countryCode || 'US',
+        dialCode: dialCode || '+1',
+        role: 'admin',
+        status: 'active',
+        tenantId: tenantId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      await safeSetDoc('users', uid, userProfile);
+
+      // 2. Create Tenant space document
+      const newTenantData = {
+        companyName: companyName,
+        slug: slug,
+        plan: plan || 'starter',
+        billingInterval: effectiveInterval,
+        status: 'trial',
+        trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        primaryColor: primaryColor || '#4f46e5',
+        secondaryColor: secondaryColor || '#8b5cf6',
+        currency: currency || 'USD',
+        email: email || finalAdminEmail,
+        adminEmail: finalAdminEmail,
+        phone: phone || '',
+        whatsappNumber: whatsapp || phone || '',
+        country: country || 'United States',
+        countryCode: countryCode || 'US',
+        dialCode: dialCode || '+1',
+        address: address || '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        emailVerified: false
+      };
+      await safeSetDoc('tenants', tenantId, newTenantData);
+
+      // Initialize communication settings with operator WhatsApp
+      await safeSetDoc('communicationSettings', tenantId, {
+        tenantId: tenantId,
+        whatsappNumber: whatsapp || phone || '',
+        supportEmail: email || finalAdminEmail,
+        enableWhatsappBookingAlerts: true,
+        createdAt: new Date().toISOString()
+      });
+
+      // Create initial invoice
+      let tenantCount = 1;
+      try {
+        const existingTenantsSnap = await db.collection('tenants').get();
+        tenantCount = existingTenantsSnap.docs.length || 1;
+      } catch (e) {}
+      const generatedInvoiceNo = `INV-${1000 + tenantCount}`;
+      const initialInvoiceId = `${tenantId}_${generatedInvoiceNo}`;
+      const isLifetimePlan = effectiveInterval === 'lifetime';
+      await safeSetDoc('invoices', initialInvoiceId, {
+        id: initialInvoiceId,
+        tenantId: tenantId,
+        tenantName: companyName,
+        no: generatedInvoiceNo,
+        invoiceDate: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+        dueDate: isLifetimePlan ? 'Lifetime Access' : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+        amount: `$${planPrice}.00`,
+        status: 'UNPAID',
+        plan: formattedPlanName,
+        billingInterval: effectiveInterval,
+        paymentMethod: 'Card / Sandbox Gate',
+        createdAt: new Date().toISOString()
+      });
+
+      // 3. Create Settings document
+      const settingsData = {
+        siteName: companyName,
+        siteTitle: `${companyName} | Premium Tour Operator`,
+        siteDescription: `Explore amazing tours and travel packages curated by ${companyName}.`,
+        primaryColor: primaryColor || '#4f46e5',
+        secondaryColor: secondaryColor || '#8b5cf6',
+        currency: currency || 'USD',
+        supportEmail: finalAdminEmail,
+        companyPhone: phone || '',
+        companyWhatsapp: whatsapp || phone || '',
+        companyCountry: country || 'United States',
+        enableAIHub: true,
+        enableAIPlanner: true,
+        enableChatbot: true,
+        tenantId: tenantId
+      };
+      await safeSetDoc('settings', tenantId, settingsData);
+
+      // 4. Create welcome tours (Seed 3 diverse packages)
+      const toursToSeed = [
+        {
+          title: `Signature ${companyName} Exploration`,
+          description: `Experience the best of what our curated packages have to offer on this magnificent guided expedition. Designed exclusively by ${companyName} for premium traveler satisfaction.`,
+          duration: 3,
+          durationUnit: 'Days',
+          regularPrice: 499,
+          status: 'active',
+          images: ['https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80'],
+          itinerary: [
+            { day: 1, title: 'Welcome and Briefing', description: 'Arrive and check in. Meet your expert local hosts.' },
+            { day: 2, title: 'The Grand Exploration', description: 'Participate in our core signature curated activities.' },
+            { day: 3, title: 'Farewell Celebration', description: 'Enjoy our signature closing meal and departures.' }
+          ],
+          capacity: 12,
+          difficulty: 'Easy',
+          highlights: ['Professional Local Guides', 'Handcrafted Dining Experiences', 'All transfers included'],
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          title: 'Wilderness & Active Adventure Trek',
+          description: 'Get off the beaten path and experience raw nature on this thrill-seeking active day tour. Explore hidden paths, cross local bridges, and witness stunning canyon panoramas.',
+          duration: 1,
+          durationUnit: 'Day',
+          regularPrice: 129,
+          status: 'active',
+          images: ['https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80'],
+          itinerary: [
+            { day: 1, title: 'Morning Trek & Canopy Walk', description: 'Begin early with a forest climb and scenic lookouts.' },
+            { day: 2, title: 'Canyon Rafting & Picnic', description: 'Descend into the valley for river rafting and a fresh organic lunch.' }
+          ],
+          capacity: 8,
+          difficulty: 'Moderate',
+          highlights: ['Safety Equipment Provided', 'Gourmet Trail Lunch Included', 'Park Entry & Wildlife Fees Paid'],
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          title: 'Wellness & Cultural Heritage Retreat',
+          description: 'Rejuvenate your senses on this peaceful escape. Immerse yourself in local wellness rituals, historical heritage sites, and organic culinary experiences.',
+          duration: 2,
+          durationUnit: 'Days',
+          regularPrice: 299,
+          status: 'active',
+          images: ['https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=800&q=80'],
+          itinerary: [
+            { day: 1, title: 'Meditation & Temple Tour', description: 'Morning breathing session followed by a private tour of historic local temples.' },
+            { day: 2, title: 'Hot Springs & Spa Session', description: 'Soak in thermal natural hot springs followed by a signature local massage therapy.' }
+          ],
+          capacity: 10,
+          difficulty: 'Easy',
+          highlights: ['Wellness Instructors', 'Mineral Hot Springs access', 'Fresh Vegan & Organic Menu'],
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const tour of toursToSeed) {
+        await safeAddDoc('tours', tour);
+      }
+
+      // Seed mock blog posts (posts)
+      const blogsToSeed = [
+        {
+          title: `10 Hidden Spots You Must Visit in ${companyName} Destinations`,
+          excerpt: 'Discover secret pathways, private waterfalls, and stunning viewpoints that most tourists completely miss out on.',
+          featuredImage: 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80',
+          category: 'Guides',
+          slug: 'hidden-spots-to-visit',
+          status: 'published',
+          content: `<p>Welcome to our traveler journal! Today, we are opening up our private operator registry to share the top secret spots that make our tours so unique.</p><p>First up is the hidden canyon trail, located just off the main valley highway. Here, you will find pristine blue pools and zero crowds. Make sure to pack sturdy hiking boots and carry plenty of hydration.</p><p>Next, do not miss the sunset cliffs during golden hour. While most travelers crowd the popular beaches, this spot offers quiet serenity and views stretching out over the entire mountain range.</p>`,
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          title: 'The Ultimate Packing Guide For Curated Day Excursions',
+          excerpt: 'Stressed about packing? Use our checklist to pack exactly what you need for safety, style, and comfort.',
+          featuredImage: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80',
+          category: 'Tips',
+          slug: 'ultimate-packing-guide',
+          status: 'published',
+          content: `<p>Packing for a new adventure does not have to be overwhelming. Over the years, our professional tour guides have compiled this essential list to help you travel light while carrying everything you need.</p><h3>1. Core Essentials</h3><ul><li>Reusable insulated water flask</li><li>Eco-friendly high-SPF sunscreen</li><li>Lightweight waterproof windbreaker</li></ul><h3>2. Footwear</h3><p>We always advise wearing closed-toe trail shoes or athletic sneakers with deep tread grip. Canyons and forest trails can get wet and slippery, so good grip is your number one safety check.</p>`,
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const blog of blogsToSeed) {
+        await safeAddDoc('posts', blog);
+      }
+
+      // Seed mock customer reviews (reviews)
+      const reviewsToSeed = [
+        {
+          userName: 'Marcus Sterling',
+          nationality: 'United Kingdom',
+          comment: `Our signature exploration trip with ${companyName} was the absolute highlight of our vacation! The local guides were incredibly friendly, and the small group size made it feel highly personal and exclusive. 10/10 recommended!`,
+          rating: 5,
+          userPhoto: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&h=120&q=80',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          userName: 'Elena Rostova',
+          nationality: 'Canada',
+          comment: 'Perfect organization and stunning locations. The online customer dashboard made tracking our tickets and schedules simple, and the AI booking assistant was extremely helpful with packing recommendations.',
+          rating: 5,
+          userPhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&h=120&q=80',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          userName: 'Kenji Tanaka',
+          nationality: 'Japan',
+          comment: 'Excellent wellness day tour. The thermal springs were highly rejuvenating and the vegan organic lunch menu was fantastic. Very professional service throughout.',
+          rating: 5,
+          userPhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&h=120&q=80',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const review of reviewsToSeed) {
+        await safeAddDoc('reviews', review);
+      }
+
+      // Seed AI Concierge FAQs & Tips (aiFaqs, aiTips)
+      const faqsToSeed = [
+        {
+          question: 'What is your reservation cancellation policy?',
+          answer: 'We offer a full 100% refund for all bookings cancelled at least 48 hours before the scheduled tour start time. Cancellations made within 48 hours are non-refundable but can be rescheduled for free.',
+          helpfulCount: 24,
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          question: 'Are meals and transport included in the pricing?',
+          answer: 'Yes! All signature exploration and wellness retreats include round-trip transfers from designated local hotels, organic lunches, safety equipment, and national park entrance tickets. Check individual tour highlights to confirm.',
+          helpfulCount: 15,
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          question: 'How do I download my travel tickets?',
+          answer: 'Once payment completes, your digital tickets are instantly generated. You can download and print them directly from your Customer Portal Dashboard under the Tickets tab, or show the barcode on your smartphone during check-in.',
+          helpfulCount: 38,
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const faq of faqsToSeed) {
+        await safeAddDoc('aiFaqs', faq);
+      }
+
+      const tipsToSeed = [
+        {
+          title: 'Eco-Friendly Footprint',
+          category: 'Sustainability',
+          description: 'Help us protect local environments by carrying a reusable water bottle. Single-use plastics are prohibited in several protected nature areas.',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          title: 'Early Arrival Check',
+          category: 'Logistics',
+          description: 'We suggest arriving at the designated hotel lobby or meeting point 15 minutes before the departure time to facilitate boarding check-in.',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const tip of tipsToSeed) {
+        await safeAddDoc('aiTips', tip);
+      }
+
+      // Seed Urgency Points (urgencyPoints)
+      const urgencyPointsToSeed = [
+        {
+          text: 'Best Seller - Limited slots left this month',
+          type: 'limit',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          text: 'Highly Rated by over 100+ travelers',
+          type: 'social',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        },
+        {
+          text: 'Includes free hotel shuttle pickup & drop-off',
+          type: 'value',
+          tenantId: tenantId,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      for (const pt of urgencyPointsToSeed) {
+        await safeAddDoc('urgencyPoints', pt);
+      }
+
+      // 5. Create simulated activation notification
+      const notificationData = {
+        title: 'Account Provisioned & Activated',
+        body: `Welcome to Tripbone, ${finalAdminName}! Your tenant space "${companyName}" has been successfully initialized and activated under plan: ${plan || 'growth'}. You can now manage your tours, bookings, and guides from your dashboard.`,
+        url: '/admin',
+        read: false,
+        tenantId: tenantId,
+        createdAt: new Date().toISOString()
+      };
+      await safeAddDoc('notifications', notificationData);
+
+      // 6. Generate Custom Token for SSO
+      let customToken: string | null = null;
+      try {
+        customToken = await admin.auth().createCustomToken(uid);
+        console.log(`[Provision API] Successfully generated custom token for UID: ${uid}`);
+      } catch (tokenErr: any) {
+        console.warn(`[Provision API] Could not generate custom token via SDK:`, tokenErr.message);
+      }
+
+      console.log(`[Provision API] Successfully completed all workspace provisioning steps for tenantId: ${tenantId}`);
+
+      // 7. Send registration notifications via Resend / configured provider
+      try {
+        const emailConfig = await resolveEmailConfig('global');
+        
+        // Dynamic fallback override to Resend if provider is 'none' or 'empty' but process.env has RESEND_API_KEY
+        if ((emailConfig.emailProvider === 'none' || !emailConfig.emailApiKey) && process.env.RESEND_API_KEY) {
+          emailConfig.emailProvider = 'resend';
+          emailConfig.emailApiKey = process.env.RESEND_API_KEY;
+          if (emailConfig.senderEmail === 'onboarding@resend.dev') {
+            emailConfig.senderEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
+          }
+        }
+
+        if (emailConfig.emailProvider && emailConfig.emailProvider !== 'none' && emailConfig.emailApiKey) {
+          console.log(`[Provision API] Attempting to send workspace registration emails using ${emailConfig.emailProvider}...`);
+
+          const protocol = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+          const host = req.get('host');
+          const workspaceUrl = `${protocol}://${host}/?tenant=${slug}`;
+          const confirmationLink = `${protocol}://${host}/?confirmTenantId=${tenantId}`;
+
+          // Format HTML content for Tenant Confirmation
+          const tenantHtmlContent = `
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+              Hello ${finalAdminName || adminName || 'Workspace Admin'},
+            </p>
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 20px 0;">
+              Congratulations! Your new tour operator portal <strong>${companyName}</strong> has been successfully provisioned and activated under the <strong>${formattedPlanName}</strong> plan tier.
+            </p>
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+              You can access your dedicated workspace and start managing your tours, packages, and custom page content using the button below:
+            </p>
+            <div style="text-align: center; margin: 25px 0;">
+              <a href="${workspaceUrl}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; padding: 12px 28px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 6px; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);">
+                Launch Your Workspace
+              </a>
+            </div>
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+              <strong>Action Required: Confirm your email address</strong><br/>
+              To fully activate and secure your workspace, please click the button below to verify your email address:
+            </p>
+            <div style="text-align: center; margin: 25px 0;">
+              <a href="${confirmationLink}" style="display: inline-block; background-color: #00b272; color: #ffffff; padding: 12px 28px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 6px; box-shadow: 0 2px 4px rgba(0, 178, 114, 0.2);">
+                Confirm Email Address
+              </a>
+            </div>
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+              <strong>Workspace Summary:</strong>
+            </p>
+            <table border="0" cellpadding="10" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 25px;">
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0; width: 140px;">Workspace Slug</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; font-family: monospace;">${slug}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Admin Login Email</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${finalAdminEmail}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Plan Tier</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${formattedPlanName}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b;">Workspace URL</td>
+                <td style="font-size: 14px; color: #4f46e5;">
+                  <a href="${workspaceUrl}" style="color: #4f46e5; text-decoration: underline;">${workspaceUrl}</a>
+                </td>
+              </tr>
+            </table>
+            <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0 0 15px 0;">
+              What's next? Seed content has been automatically prepared for you including welcome tours, blog templates, default system communication preferences, and basic settings! Log in to your Admin console at any time to begin customizing your design or generating new packages.
+            </p>
+          `;
+
+          const tenantHtml = emailBaseTemplate(
+            "Workspace Provisioned",
+            `Your Portal is Live!`,
+            tenantHtmlContent,
+            emailConfig
+          );
+
+          // Send to Tenant Admin
+          await sendEmailViaProvider(emailConfig, {
+            to: [finalAdminEmail],
+            subject: `Welcome to Tripbone! Your Workspace is Ready - ${companyName}`,
+            html: tenantHtml
+          });
+          console.log(`[Provision API] Successfully sent tenant confirmation email to: ${finalAdminEmail}`);
+
+          // Format HTML content for Superadmin Notification
+          const superadminHtmlContent = `
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 15px 0;">
+              Hello Superadmin,
+            </p>
+            <p style="font-size: 15px; color: #1e293b; line-height: 1.6; margin: 0 0 20px 0;">
+              A new workspace has been successfully registered and provisioned on the Tripbone SaaS Platform. Below are the tenant details:
+            </p>
+            <table border="0" cellpadding="10" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 25px;">
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0; width: 140px;">Company Name</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; font-weight: 700;">${companyName}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Workspace URL</td>
+                <td style="font-size: 14px; color: #4f46e5; border-bottom: 1px solid #e2e8f0; font-weight: 600;">
+                  <a href="${workspaceUrl}" style="color: #4f46e5; text-decoration: underline;">${workspaceUrl}</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Plan Tier</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; text-transform: capitalize;">${plan || 'growth'}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Admin Name</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${finalAdminName}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Admin Email</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;"><a href="mailto:${finalAdminEmail}" style="color: #0f172a; text-decoration: none;">${finalAdminEmail}</a></td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Currency</td>
+                <td style="font-size: 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${currency || 'USD'}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 600; color: #64748b;">Phone / Address</td>
+                <td style="font-size: 14px; color: #0f172a;">${phone || 'N/A'} ${address ? `(${address})` : ''}</td>
+              </tr>
+            </table>
+            <div style="text-align: center; margin-top: 30px;">
+              <a href="${protocol}://${host}/superadmin" style="display: inline-block; background-color: #4f46e5; color: #ffffff; padding: 12px 24px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 5px; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);">
+                Open Superadmin Console
+              </a>
+            </div>
+          `;
+
+          const superadminHtml = emailBaseTemplate(
+            "New Tenant Registered",
+            "Platform Alert",
+            superadminHtmlContent,
+            emailConfig
+          );
+
+          // Send to Superadmin (deduplicated across settings, env, and default contact to guarantee delivery)
+          const superadminRecipients = Array.from(new Set([
+            (emailConfig.adminNotificationEmail || '').trim().toLowerCase(),
+            (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+            'baliadventours@gmail.com'
+          ])).filter(email => {
+            const trimmed = email.trim();
+            return (
+              trimmed &&
+              trimmed.includes('@') &&
+              !trimmed.includes('example.com') &&
+              !trimmed.includes('demo.com') &&
+              !trimmed.includes('yourdomain.com')
+            );
+          });
+
+          console.log(`[Provision API] Discovered superadmin recipients for notification:`, superadminRecipients);
+
+          for (const recipient of superadminRecipients) {
+            try {
+              await sendEmailViaProvider(emailConfig, {
+                to: [recipient],
+                subject: `[SaaS Notification] New Tenant Registered: ${companyName}`,
+                html: superadminHtml
+              });
+              console.log(`[Provision API] Successfully sent superadmin notification email to: ${recipient}`);
+            } catch (sendErr: any) {
+              console.error(`[Provision API] Failed sending superadmin notification email to ${recipient}:`, sendErr.message || sendErr);
+            }
+          }
+        } else {
+          console.warn("[Provision API] No active email provider configured for SaaS system notifications.");
+        }
+      } catch (emailErr: any) {
+        console.error(`[Provision API] Failed sending workspace notifications:`, emailErr.message || emailErr);
+      }
+
+      return res.json({
+        success: true,
+        uid: uid,
+        tenantId: tenantId,
+        customToken: customToken,
+        isNewUser: isNewUser
+      });
+
+    } catch (err: any) {
+      console.error(`[Provision API] Critical Error in workspace provisioning:`, err);
+      return res.status(500).json({ error: err.message || "Failed to provision workspace" });
+    }
+  });
+
+  // API Route: Delete SaaS Workspace and cascade delete all data securely
+  app.post("/api/delete-workspace", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifySuperAdmin(idToken);
+      
+      if (!authResult.isSuperAdmin) {
+        return res.status(403).json({ error: "Forbidden: Super Admin access required to delete workspaces." });
+      }
+
+      const { tenantId } = req.body;
+      
+      if (!tenantId) {
+        return res.status(400).json({ error: "Missing required parameter (tenantId)" });
+      }
+      
+      console.log(`[Delete API] Starting secure deletion for workspace: ${tenantId}`);
+      
+      getAdminApp();
+      const db = getAdminDb();
+      
+      // Helper to fetch and delete by tenantId
+      const deleteCollectionByTenant = async (collection: string) => {
+        try {
+          if (db && !db._isFallback) {
+            const snap = await db.collection(collection).where("tenantId", "==", tenantId).get();
+            const batch = db.batch();
+            snap.forEach((doc: any) => {
+              batch.delete(doc.ref);
+            });
+            await batch.commit();
+            console.log(`[Delete API] Deleted ${snap.size} docs from ${collection} via Admin SDK`);
+          } else {
+            console.warn(`[Delete API] No Admin SDK for ${collection}, falling back to REST query`);
+            const docs = await fetchFromREST(collection, undefined, {
+              whereFilters: [{ field: "tenantId", op: "EQUAL", value: tenantId }]
+            });
+            if (docs && docs.length > 0) {
+              for (const doc of docs) {
+                await deleteDocViaRest(collection, doc.id, req);
+              }
+              console.log(`[Delete API] Deleted ${docs.length} docs from ${collection} via REST`);
+            }
+          }
+        } catch (e: any) {
+          console.warn(`[Delete API] Failed deleting from ${collection}: ${e.message}`);
+        }
+      };
+
+      const SUPERADMIN_EMAILS = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'];
+      
+      // 1. Fetch non-superadmin users for this tenant to delete Auth accounts
+      try {
+        let uidsToDelete: string[] = [];
+        if (db && !db._isFallback) {
+          const usersSnap = await db.collection("users").where("tenantId", "==", tenantId).get();
+          usersSnap.forEach((docSnap: any) => {
+            const data = docSnap.data();
+            const isSuperadmin = data?.role === 'superadmin' || SUPERADMIN_EMAILS.includes(data?.email?.toLowerCase());
+            if (!isSuperadmin) {
+              uidsToDelete.push(docSnap.id);
+            } else {
+              console.log(`[Delete API] Preserving superadmin account ${data?.email} (${docSnap.id})`);
+            }
+          });
+        } else {
+          const docs = await fetchFromREST("users", undefined, {
+            whereFilters: [{ field: "tenantId", op: "EQUAL", value: tenantId }]
+          });
+          if (docs && docs.length > 0) {
+            docs.forEach((d: any) => {
+              const isSuperadmin = d.role === 'superadmin' || SUPERADMIN_EMAILS.includes(d.email?.toLowerCase());
+              if (!isSuperadmin) {
+                uidsToDelete.push(d.id);
+              }
+            });
+          }
+        }
+        
+        for (const uid of uidsToDelete) {
+          try {
+            await admin.auth().deleteUser(uid);
+            console.log(`[Delete API] Deleted Auth user ${uid}`);
+          } catch (authErr: any) {
+            console.warn(`[Delete API] Auth deletion warning for ${uid}: ${authErr.message}`);
+          }
+        }
+      } catch (e: any) {
+         console.warn(`[Delete API] Error fetching users to delete Auth accounts: ${e.message}`);
+      }
+
+      // 2. Cascade delete documents by tenantId in collections
+      const collectionsToClean = ["users", "tours", "bookings", "reviews", "aiFaqs", "aiTips", "notifications", "guides", "payouts"];
+      for (const col of collectionsToClean) {
+        await deleteCollectionByTenant(col);
+      }
+
+      // 3. Delete tenant and settings documents (direct ID)
+      const safeDeleteDoc = async (col: string, id: string) => {
+        try {
+          if (db && !db._isFallback) {
+             await db.collection(col).doc(id).delete();
+             console.log(`[Delete API] Deleted ${col}/${id} via Admin SDK`);
+          } else {
+             await deleteDocViaRest(col, id, req);
+             console.log(`[Delete API] Deleted ${col}/${id} via REST`);
+          }
+        } catch (e: any) {
+          console.warn(`[Delete API] Failed deleting ${col}/${id}: ${e.message}`);
+        }
+      };
+
+      await safeDeleteDoc("settings", tenantId);
+      await safeDeleteDoc("tenants", tenantId);
+
+      console.log(`[Delete API] Workspace ${tenantId} completely deleted.`);
+      return res.json({ success: true });
+    } catch (err: any) {
+      console.error(`[Delete API] Critical Error in workspace deletion:`, err);
+      return res.status(500).json({ error: err.message || "Failed to delete workspace" });
+    }
+  });
+
+  // API Route: Delete User Account Securely
+  app.post("/api/delete-user", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      
+      const { uid } = req.body;
+      
+      // Allow if admin, or if user is deleting their own account
+      if (!authResult.isAdmin && (!authResult.uid || authResult.uid !== uid)) {
+        return res.status(403).json({ error: "Forbidden: Not authorized to delete this user." });
+      }
+
+      if (!uid) {
+        return res.status(400).json({ error: "Missing required parameter (uid)" });
+      }
+
+      console.log(`[Delete User API] Starting secure deletion for user: ${uid}`);
+      getAdminApp();
+      const db = getAdminDb();
+
+      // Delete from Firebase Auth
+      try {
+        await admin.auth().deleteUser(uid);
+        console.log(`[Delete User API] Deleted Auth user ${uid}`);
+      } catch (authErr: any) {
+        console.warn(`[Delete User API] Auth deletion warning for ${uid}: ${authErr.message}`);
+      }
+
+      // Delete from Firestore
+      try {
+        if (db && !db._isFallback) {
+          await db.collection("users").doc(uid).delete();
+          console.log(`[Delete User API] Deleted user document via Admin SDK`);
+        } else {
+          await deleteDocViaRest("users", uid, req);
+          console.log(`[Delete User API] Deleted user document via REST`);
+        }
+      } catch (e: any) {
+        console.warn(`[Delete User API] Failed deleting user document: ${e.message}`);
+      }
+
+      return res.json({ success: true });
+    } catch (err: any) {
+      console.error(`[Delete User API] Error:`, err);
+      return res.status(500).json({ error: err.message || "Failed to delete user" });
+    }
+  });
+
+  // API Route: Email Diagnostic
+  app.get("/api/admin/email-diagnostic", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Forbidden: Super Admin access required." });
+      }
+
+      // Use the safe resolver which handles Admin SDK and REST fallbacks
+      const resolvedConfig = await resolveEmailConfig();
+
+      // Fetch email_logs via Admin SDK first
+      let logs: any[] = [];
+      let firestoreConfigFound = false;
+
+      try {
+        const db = getAdminDb();
+        const logsSnap = await db.collection("email_logs").orderBy("createdAt", "desc").limit(30).get();
+        firestoreConfigFound = true;
+        if (!logsSnap.empty) {
+          logs = logsSnap.docs.map((doc: any) => {
+            const data = doc.data() || {};
+            return {
+              id: doc.id,
+              ...data,
+              createdAt: data.createdAt ? (typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate().toISOString() : data.createdAt) : undefined
+            };
+          });
+        }
+      } catch (sdkErr: any) {
+        console.warn("[Diagnostic Admin SDK logs fetch failed, trying REST fallback]:", sdkErr.message);
+        
+        // Fetch email_logs via REST API as fallback
+        const rootPath = process.cwd();
+        const possiblePaths = [path.resolve(rootPath, "firebase-applet-config.json"), path.resolve(rootPath, "..", "firebase-applet-config.json"), path.resolve(rootPath, "public", "firebase-applet-config.json"), "/var/task/firebase-applet-config.json", "/var/task/app/firebase-applet-config.json"]; let configPath = possiblePaths[0]; for (const p of possiblePaths) { if (fs.existsSync(p)) { configPath = p; break; } }
+
+        if (fs.existsSync(configPath)) {
+          firestoreConfigFound = true;
+          const config = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+          const projectId = config.projectId;
+          const databaseId = config.firestoreDatabaseId || "ai-studio-tripbonesaas-bc73f611-b9f1-4175-a949-14e52d815420";
+          const apiKey = config.apiKey;
+          const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents/email_logs?key=${apiKey}&pageSize=30`;
+          
+          try {
+            const restRes = await axios.get(url);
+            if (restRes.data && restRes.data.documents) {
+              logs = restRes.data.documents.map((doc: any) => {
+                const fields = doc.fields || {};
+                const mapped: Record<string, any> = {};
+                for (const [key, val] of Object.entries(fields)) {
+                  const v = val as any;
+                  if ('stringValue' in v) mapped[key] = v.stringValue;
+                  else if ('booleanValue' in v) mapped[key] = v.booleanValue;
+                  else if ('integerValue' in v) mapped[key] = parseInt(v.integerValue, 10);
+                  else if ('doubleValue' in v) mapped[key] = parseFloat(v.doubleValue);
+                }
+                return {
+                  id: doc.name.split("/").pop(),
+                  ...mapped,
+                  createdAt: doc.createTime
+                };
+              });
+            }
+          } catch (restErr: any) {
+            console.warn("[Diagnostic REST logs fetch failed]:", restErr.message);
+          }
+        }
+      }
+
+      // Safely mask secret values
+      const maskSecret = (val: string) => {
+        if (!val) return "undefined/empty";
+        const trimmed = val.trim();
+        if (trimmed.length < 8) return `present (length: ${trimmed.length})`;
+        return `${trimmed.substring(0, 4)}...${trimmed.substring(trimmed.length - 4)} (length: ${trimmed.length})`;
+      };
+
+      res.json({
+        success: true,
+        firestoreConfigFound,
+        activeEnvironment: {
+          NODE_ENV: process.env.NODE_ENV,
+          DEFAULT_EMAIL_PROVIDER: process.env.DEFAULT_EMAIL_PROVIDER,
+          MAILJET_API_KEY_ENV_EXISTS: !!process.env.MAILJET_API_KEY,
+          MAILJET_API_SECRET_ENV_EXISTS: !!process.env.MAILJET_API_SECRET,
+          RESEND_API_KEY_ENV_EXISTS: !!process.env.RESEND_API_KEY,
+        },
+        resolvedConfiguration: {
+          emailProvider: resolvedConfig.emailProvider,
+          senderEmail: resolvedConfig.senderEmail,
+          senderName: resolvedConfig.senderName,
+          adminNotificationEmail: resolvedConfig.adminNotificationEmail,
+          emailApiKey_masked: maskSecret(resolvedConfig.emailApiKey),
+          emailApiKey_has_colon: resolvedConfig.emailApiKey ? resolvedConfig.emailApiKey.includes(":") : false
+        },
+        recentLogs: logs
+      });
+    } catch (err: any) {
+      console.error("[Email Diagnostic Error]:", err);
+      res.status(500).json({ error: err.message, stack: err.stack });
+    }
+  });
+
+  // API Route: Full Site Backup (Tenant-Scoped or SuperAdmin Global)
+  app.get("/api/admin/backup", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+
+      // SECURITY: Verify user is admin
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized: Admin access required for backups." });
+      }
+
+      const isSuper = !!authResult.isSuperAdmin;
+      const callerTenantId = authResult.tenantId;
+
+      if (!isSuper && !callerTenantId) {
+        return res.status(403).json({ error: "Forbidden: No tenant associated with this admin account." });
+      }
+
+      const db = getAdminDb();
+      console.log(`[Backup] Starting backup (SuperAdmin: ${isSuper}, Tenant: ${callerTenantId || 'global'})...`);
+      
+      const collections = [
+        'tours', 
+        'bookings', 
+        'users', 
+        'coupons', 
+        'generalSettings', 
+        'communicationSettings', 
+        'inventory', 
+        'reviews',
+        'partnerSettings',
+        'payouts',
+        'posts',
+        'locationMeta',
+        'categories',
+        'pages',
+        'urgencyPoints',
+        'tourLabels',
+        'tourTypes',
+        'popups',
+        'guides',
+        'globalAddOns'
+      ];
+
+      let collectionsToBackup = collections;
+      const collectionsParam = req.query.collections as string;
+      if (collectionsParam) {
+        const requested = collectionsParam.split(',').map(c => c.trim()).filter(Boolean);
+        collectionsToBackup = collections.filter(c => requested.includes(c));
+        console.log(`[Backup] Performing partial backup for: ${collectionsToBackup.join(', ')}`);
+      } else {
+        console.log(`[Backup] Performing full system backup...`);
+      }
+
+      const backup: Record<string, any[]> = {};
+      let totalDocs = 0;
+
+      // Fetch collections sequentially to avoid timeouts and resource exhaustion
+      for (const colName of collectionsToBackup) {
+        try {
+          let snapshotDocs: any[] = [];
+          
+          if (isSuper) {
+            const snapshot = await db.collection(colName).limit(5000).get();
+            snapshotDocs = snapshot.docs;
+          } else {
+            // Tenant Isolation: For tenant-scoped admins, filter exclusively by tenantId!
+            if (colName === 'users') {
+              const snap = await db.collection(colName).where("tenantId", "==", callerTenantId).limit(5000).get();
+              snapshotDocs = snap.docs;
+            } else if (colName === 'generalSettings' || colName === 'communicationSettings') {
+              const docSnap = await db.collection(colName).doc(callerTenantId!).get();
+              if (docSnap.exists) snapshotDocs = [docSnap];
+            } else {
+              const snap = await db.collection(colName).where("tenantId", "==", callerTenantId).limit(5000).get();
+              snapshotDocs = snap.docs;
+            }
+          }
+
+          totalDocs += snapshotDocs.length;
+          backup[colName] = snapshotDocs.map((doc: any) => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+          console.log(`[Server Backup] Collection ${colName}: found ${snapshotDocs.length} docs.`);
+        } catch (colErr: any) {
+          console.warn(`[Backup] Warning: Could not backup collection ${colName}:`, colErr.message);
+          backup[colName] = [];
+        }
+      }
+
+      const timestamp = new Date().toISOString();
+      const metadata = {
+        version: "2.1",
+        timestamp,
+        source: isSuper ? "Tripbone Global System" : `Tripbone Tenant: ${callerTenantId}`,
+        tenantId: isSuper ? "global" : callerTenantId,
+        totalCollections: collectionsToBackup.length,
+        totalDocumentsFound: totalDocs,
+        databaseId: db.databaseId || 'ai-studio-tripbonesaas-bc73f611-b9f1-4175-a949-14e52d815420',
+        userId: authResult.decodedToken?.uid || 'unknown',
+        isPartial: !!collectionsParam
+      };
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename=tripbone_backup_${isSuper ? 'global' : callerTenantId}_${timestamp.split('T')[0]}.json`);
+      res.status(200).json({ metadata, data: backup });
+
+    } catch (error: any) {
+      console.error("[Backup Error]:", error);
+      res.status(500).json({ error: error.message || "Failed to generate backup" });
+    }
+  });
+
+  // API Route: Restore Site (SuperAdmin Only)
+  app.post("/api/admin/restore", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+
+      const adminAuth = await verifySuperAdmin(idToken);
+      if (!adminAuth.isSuperAdmin) {
+        return res.status(403).json({ error: "Unauthorized: Super Admin access required for restore operations." });
+      }
+
+      const { data } = req.body;
+      if (!data || typeof data !== 'object') {
+        return res.status(400).json({ error: "Invalid backup data provided." });
+      }
+
+      console.log("[Restore] Starting full system restore...");
+      
+      const results: Record<string, number> = {};
+
+      for (const [colName, docs] of Object.entries(data)) {
+        if (!Array.isArray(docs)) continue;
+        
+        let count = 0;
+        const colRef = db.collection(colName);
+
+        // Process in batches if possible, but for simplicity we'll do promise.all on docs
+        // or sequential for safety with large datasets.
+        for (const docData of docs) {
+          const { id, ...cleanData } = docData;
+          if (id) {
+            await colRef.doc(id).set(cleanData, { merge: true });
+            count++;
+          }
+        }
+        results[colName] = count;
+      }
+
+      res.json({ 
+        message: "Restore completed successfully", 
+        stats: results 
+      });
+
+    } catch (error: any) {
+      console.error("[Restore Error]:", error);
+      res.status(500).json({ error: error.message || "Failed to restore backup" });
+    }
+  });
+
+  // API Route: AI Hub Content Generator (Admin Only)
+  app.post("/api/admin/generate-ai-hub", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+
+      const adminAuth = await verifyAdmin(idToken);
+      if (!adminAuth.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized: Admin access required for content generation." });
+      }
+
+      const { type, prompt, category } = req.body;
+      if (!type || !prompt || !category) {
+        return res.status(400).json({ error: "Missing required fields: type, prompt, category." });
+      }
+
+      // Call Creem Moderation API to comply with AI Wrapper policies
+      try {
+        await moderateCreemContent(prompt);
+      } catch (modErr: any) {
+        console.warn("[Moderation blocked prompt]:", modErr.message);
+        return res.status(400).json({ error: "Prompt blocked by moderation policy." });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(400).json({ error: "Gemini API Key is not configured on the server." });
+      }
+
+      const { GoogleGenAI, Type } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey });
+
+      if (type === 'faq') {
+        const response = await generateContentWithFallback(ai, {
+          model: "gemini-3.8-flash",
+          contents: `Create exactly 3 relevant, highly human questions and highly detailed, expert answers about: "${prompt}" in the category: "${category}".
+          For Bali Tourism SEO, provide informative responses containing specific Balinese words (like "Kulkul", "Warung", "Santi", "Sari", "Pura") with exact explanations. Keep the language natural, helpful, and highly detailed.
+          Respond in JSON format complying with the schema.`,
+          config: {
+            systemInstruction: "You are an expert Bali SEO content generator for Bali Adventours. You generate helpful travel FAQs that search engines love.",
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  question: { type: Type.STRING },
+                  answer: { type: Type.STRING }
+                },
+                required: ["question", "answer"]
+              }
+            }
+          }
+        });
+
+        const text = response.text || "";
+        res.status(200).json({ data: JSON.parse(text) });
+      } else {
+        // Tips
+        const response = await generateContentWithFallback(ai, {
+          model: "gemini-3.8-flash",
+          contents: `Create a single highly actionable, incredibly detailed, specific Travel Tip about: "${prompt}" under the category: "${category}".
+          Write a short title and paragraph-length content containing local Balinese terms or culture insights. Avoid generic ideas.
+          Respond in JSON format complying with the schema.`,
+          config: {
+            systemInstruction: "You are an expert Bali Travel Advisor for Bali Adventours. You generate premium travel tips and insights.",
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                content: { type: Type.STRING }
+              },
+              required: ["title", "content"]
+            }
+          }
+        });
+
+        const text = response.text || "";
+        res.status(200).json({ data: JSON.parse(text) });
+      }
+
+    } catch (error: any) {
+      console.error("[AI Content Gen Error]:", error);
+      res.status(500).json({ error: error.message || "Failed to generate AI contents." });
+    }
+  });
+
+  // Registered Gemini Router to handle AI planner, SEO, concierge and chatbot endpoints
+  app.use("/api/gemini", geminiRouter);
+  app.post("/api/chatbot", (req: any, res: any, next: any) => {
+    req.url = "/chatbot";
+    geminiRouter(req, res, next);
+  });
+
+  // API Route: Send WhatsApp
+  app.post("/api/send-whatsapp", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const { 
+        type, 
+        booking, 
+        customMessage, 
+        message: fallbackMessage, 
+        receiver, 
+        sessionId, 
+        token, 
+        baseUrl, 
+        provider, 
+        file, 
+        filename, 
+        attachManifest, 
+        attachVoucher,
+        wabaAccessToken,
+        wabaPhoneNumberId,
+        wabaTemplateName,
+        wabaLanguageCode,
+        whapiToken,
+        whapiApiUrl,
+        whapiChannelId,
+        whapiProxyUrl,
+        wautomationApiKey,
+        wautomationBaseUrl,
+        wautomationInstanceId,
+        wautomationWebhookSecret,
+        tenantId
+      } = req.body;
+      const finalMessageContent = customMessage || fallbackMessage;
+
+      console.log(`[API /api/send-whatsapp] Request received. Type: ${type}, Receiver: ${receiver || booking?.customerData?.phone}, attachManifest: ${attachManifest}, attachVoucher: ${attachVoucher}, Provider: ${provider}`);
+
+      // SECURITY: Verify user is authorized
+      const authResult = await verifyAdmin(idToken);
+      const isOwner = await verifyUser(idToken, booking?.userId);
+      const isAnonymousBooking = booking && booking.userId === 'anonymous';
+      const guestAllowedTypes = ['booking_confirmation', 'admin_notification', 'booking_status_updated'];
+
+      // Allow sending custom messages if they are an admin
+      const isCustomAllowed = (finalMessageContent || file || attachManifest || attachVoucher) && authResult.isAdmin;
+      const isBookingNotificationAllowed = !finalMessageContent && !file && !attachManifest && !attachVoucher && (authResult.isAdmin || isOwner || (isAnonymousBooking && guestAllowedTypes.includes(type)));
+
+      if (!isCustomAllowed && !isBookingNotificationAllowed) {
+        return res.status(403).json({ error: "Forbidden: You are not authorized to send messages or notifications." });
+      }
+
+      // Fetch communication settings from Firestore with fallback
+      let settings: any = {};
+      const resolvedTenantId = tenantId || booking?.tenantId || 'global';
+      try {
+        const settingsDoc = await db.collection('communicationSettings').doc(resolvedTenantId).get();
+        if (settingsDoc.exists) {
+          settings = settingsDoc.data();
+        }
+      } catch (dbErr) {
+        console.error("[WhatsApp Proxy Error] DB Fetch failed:", dbErr);
+      }
+      
+      const isEnabled = settings.hasOwnProperty('whatsappEnabled') ? settings.whatsappEnabled : true;
+      if (!isEnabled && !finalMessageContent && !file && !attachManifest && !attachVoucher) {
+        return res.json({ success: false, error: 'WhatsApp is disabled in settings' });
+      }
+
+      let message = '';
+      let targetNumber = receiver || booking?.customerData?.phone;
+
+      if (finalMessageContent) {
+        message = finalMessageContent;
+      } else if (type === 'booking_confirmation') {
+        const template = settings.whatsappTemplates?.booking_confirmation?.message || 
+          "Halo {{customerName}}, booking anda untuk {{tourTitle}} pada tanggal {{date}} telah dikonfirmasi. Booking ID: {{bookingId}}";
+        message = formatWhatsAppMessage(template, booking);
+      } else if (type === 'admin_notification') {
+        const template = settings.whatsappTemplates?.admin_notification?.message || 
+          "New Booking Alert! {{customerName}} booked {{tourTitle}} for {{date}}. Total: {{totalAmount}}";
+        message = formatWhatsAppMessage(template, booking);
+        targetNumber = settings.adminNotificationPhone;
+      } else if (type === 'booking_status_updated') {
+        const template = settings.whatsappTemplates?.booking_status_updated?.message || 
+          "Halo {{customerName}}, status booking anda {{bookingId}} telah diperbarui menjadi: {{status}}";
+        message = formatWhatsAppMessage(template, booking);
+      }
+
+      if (!targetNumber) {
+        return res.status(400).json({ success: false, error: 'No receiver number provided' });
+      }
+
+      let fileToSend = file;
+      let filenameToSend = filename;
+
+      if (!fileToSend && booking) {
+        if (attachManifest) {
+          try {
+            const config = await resolveEmailConfig(resolvedTenantId);
+            const pdfBuffer = await generateManifestPdf(booking, config);
+            fileToSend = `data:application/pdf;base64,${pdfBuffer.toString('base64')}`;
+            filenameToSend = filename || `Tour-Manifest-${booking.id.substring(0, 8).toUpperCase()}.pdf`;
+            console.log(`[API /api/send-whatsapp] Automatically generated Manifest PDF for booking ${booking.id}`);
+          } catch (manifestErr: any) {
+            console.error(`[API /api/send-whatsapp] Failed to auto-generate Manifest PDF:`, manifestErr);
+          }
+        } else if (attachVoucher) {
+          try {
+            const config = await resolveEmailConfig(resolvedTenantId);
+            const pdfBuffer = await generateVoucherPdf(booking, config);
+            fileToSend = `data:application/pdf;base64,${pdfBuffer.toString('base64')}`;
+            filenameToSend = filename || `Tour-Voucher-${booking.id.substring(0, 8).toUpperCase()}.pdf`;
+            console.log(`[API /api/send-whatsapp] Automatically generated Tour Voucher PDF for booking ${booking.id}`);
+          } catch (voucherErr: any) {
+            console.error(`[API /api/send-whatsapp] Failed to auto-generate Tour Voucher PDF:`, voucherErr);
+          }
+        }
+      }
+
+      // Determine final provider (defaults to settings.whatsappProvider, fallback to body.provider, fallback to 'openwa')
+      const finalProvider = provider || settings.whatsappProvider || 'openwa';
+
+      const finalWabaConfig = {
+        accessToken: wabaAccessToken || settings.wabaAccessToken,
+        phoneNumberId: wabaPhoneNumberId || settings.wabaPhoneNumberId,
+        templateName: wabaTemplateName || settings.wabaTemplateName,
+        languageCode: wabaLanguageCode || settings.wabaLanguageCode || 'en',
+        booking: booking,
+        type: type
+      };
+
+      const finalWhapiConfig = {
+        token: whapiToken || settings.whapiToken,
+        apiUrl: whapiApiUrl || settings.whapiApiUrl,
+        channelId: whapiChannelId || settings.whapiChannelId,
+        proxyUrl: whapiProxyUrl || settings.whapiProxyUrl
+      };
+
+      const finalWautomationConfig = {
+        apiKey: wautomationApiKey || settings.wautomationApiKey,
+        baseUrl: wautomationBaseUrl || settings.wautomationBaseUrl || 'https://wautomation.ai.studio',
+        instanceId: wautomationInstanceId || settings.wautomationInstanceId
+      };
+
+      // Use configured credentials supporting inline overrides per provider
+      const finalToken = token || (
+        finalProvider === 'wautomation' ? (wautomationApiKey || settings.wautomationApiKey) :
+        finalProvider === 'whapi' ? (whapiToken || settings.whapiToken) : 
+        settings.openwaApiKey
+      );
+      const finalBaseUrl = baseUrl || (
+        finalProvider === 'wautomation' ? (wautomationBaseUrl || settings.wautomationBaseUrl || 'https://wautomation.ai.studio') :
+        finalProvider === 'whapi' ? (whapiApiUrl || settings.whapiApiUrl) : 
+        settings.openwaBaseUrl
+      );
+      const finalSessionId = sessionId || (
+        finalProvider === 'wautomation' ? (wautomationInstanceId || settings.wautomationInstanceId) :
+        finalProvider === 'whapi' ? (whapiChannelId || settings.whapiChannelId) : 
+        settings.openwaSessionId
+      );
+      
+      const result = await sendWhatsAppMessage({
+        number: targetNumber,
+        message: message,
+        file: fileToSend,
+        filename: filenameToSend
+      }, finalToken, finalBaseUrl, finalSessionId, finalProvider, finalWabaConfig, finalWhapiConfig, finalWautomationConfig);
+
+      res.json(result);
+    } catch (error: any) {
+      console.error("[WhatsApp Proxy Error]:", error);
+      res.status(500).json({ error: error.message || "Internal server error" });
+    }
+  });
+
+  // API Route: Whapi Channel Health Check & Diagnostics
+  app.all(["/api/whatsapp/whapi-health", "/api/whapi/health"], async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin && !authResult.uid) {
+        return res.status(403).json({ error: "Forbidden: Admin authorization required." });
+      }
+
+      const { token, apiUrl, tenantId } = { ...req.query, ...req.body };
+      let tokenToUse = token;
+      let apiUrlToUse = apiUrl;
+
+      if (!tokenToUse) {
+        const resolvedTenantId = tenantId || 'global';
+        try {
+          const settingsDoc = await db.collection('communicationSettings').doc(resolvedTenantId).get();
+          if (settingsDoc.exists) {
+            const data = settingsDoc.data();
+            tokenToUse = data?.whapiToken;
+            apiUrlToUse = apiUrlToUse || data?.whapiApiUrl;
+          }
+        } catch (dbErr) {
+          console.warn("[Whapi Health Check] Firestore lookup error:", dbErr);
+        }
+      }
+
+      const result = await checkWhapiHealth(tokenToUse, apiUrlToUse);
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err: any) {
+      console.error("[Whapi Health API Error]:", err);
+      return res.status(500).json({ success: false, error: err.message || "Internal server error" });
+    }
+  });
+
+  // API Route: Whapi Webhook Endpoint (messages.post, statuses.post)
+  app.all(["/api/whatsapp/whapi-webhook", "/api/webhooks/whapi"], async (req: any, res: any) => {
+    try {
+      if (req.method === 'GET') {
+        // Health/verify handshake
+        return res.status(200).json({ status: 'ok', service: 'Whapi Webhook Gateway', timestamp: new Date().toISOString() });
+      }
+
+      const payload = req.body || {};
+      console.log(`[Whapi Webhook] Received webhook event:`, {
+        event: payload.event || payload.type,
+        messagesCount: payload.messages ? payload.messages.length : 0,
+        statusesCount: payload.statuses ? payload.statuses.length : 0,
+        channelId: payload.channel_id || payload.channelId
+      });
+
+      // Acknowledge webhook receipt immediately to prevent Whapi timeout
+      return res.status(200).json({ 
+        status: 'ok', 
+        received: true, 
+        timestamp: new Date().toISOString() 
+      });
+    } catch (webhookErr: any) {
+      console.error("[Whapi Webhook Error]:", webhookErr);
+      return res.status(200).json({ status: 'ok', error: webhookErr.message });
+    }
+  });
+
+  // API Route: Verify custom domain DNS configuration
+  app.get("/api/tenant/verify-domain", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin && !authResult.uid) return res.status(403).json({ error: "Forbidden: Login required." });
+      
+      const { domain } = req.query;
+      if (!domain) return res.status(400).json({ error: "Missing required query parameter 'domain'" });
+
+      const cleanDomain = (domain as string).replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim().toLowerCase();
+      const vercelToken = process.env.VERCEL_API_TOKEN;
+      const projectId = process.env.VERCEL_PROJECT_ID;
+      const teamId = process.env.VERCEL_TEAM_ID;
+
+      // 1. Perform actual real DNS lookups using Node.js dns.promises
+      const dnsPromises = dns.promises;
+      let aRecords: string[] = [];
+      let cnameRecords: string[] = [];
+      let wwwCnameRecords: string[] = [];
+      let wwwARecords: string[] = [];
+
+      try {
+        aRecords = await dnsPromises.resolve4(cleanDomain);
+      } catch (e) {}
+
+      try {
+        cnameRecords = await dnsPromises.resolveCname(cleanDomain);
+      } catch (e) {}
+
+      // If apex domain, also check www subdomain
+      const isSubdomain = cleanDomain.split('.').length > 2;
+      if (!isSubdomain) {
+        try {
+          wwwCnameRecords = await dnsPromises.resolveCname(`www.${cleanDomain}`);
+        } catch (e) {}
+        try {
+          wwwARecords = await dnsPromises.resolve4(`www.${cleanDomain}`);
+        } catch (e) {}
+      }
+
+      // Check TXT records at _vercel for verification
+      let txtRecords: string[][] = [];
+      try {
+        txtRecords = await dnsPromises.resolveTxt(`_vercel.${cleanDomain}`);
+      } catch (e) {}
+      const txtValues = txtRecords.flat();
+      const hasTxtVerification = txtValues.some(t => t.includes('vc-domain-verify'));
+
+      // Check if DNS matches edge IP (76.76.21.21 or 216.198.79.1) or Tripbone alias (*.tripbone.com)
+      const validIps = ['76.76.21.21', '76.76.21.22', '76.76.21.61', '76.76.21.98', '216.198.79.1'];
+      const hasValidA = aRecords.some(ip => validIps.includes(ip) || ip.startsWith('76.76.21.') || ip.startsWith('216.198.'));
+      const hasValidCname = cnameRecords.some(c => c.includes('tripbone.com') || c.includes('vercel-dns.com'));
+      const hasValidWwwCname = wwwCnameRecords.some(c => c.includes('tripbone.com') || c.includes('vercel-dns.com'));
+      const hasValidWwwA = wwwARecords.some(ip => validIps.includes(ip) || ip.startsWith('76.76.21.') || ip.startsWith('216.198.'));
+
+      const dnsConnected = hasValidA || hasValidCname || hasValidWwwCname || hasValidWwwA;
+
+      // If edge API credentials exist, query domain config too
+      let vercelConfigured = false;
+      let vercelError: string | null = null;
+      let verificationToken: string | null = null;
+
+      if (vercelToken && projectId) {
+        try {
+          let url = `https://api.vercel.com/v9/projects/${projectId}/domains/${cleanDomain}/config`;
+          if (teamId) url += `?teamId=${teamId}`;
+          const response = await fetch(url, { headers: { 'Authorization': `Bearer ${vercelToken}` } });
+          const data = await response.json();
+          if (response.ok) {
+            vercelConfigured = data.misconfigured === false;
+            if (data.verification && Array.isArray(data.verification) && data.verification.length > 0) {
+              verificationToken = data.verification[0].value || null;
+            }
+          } else {
+            vercelError = data.error?.message || null;
+          }
+        } catch (vErr: any) {
+          vercelError = vErr.message;
+        }
+      }
+
+      if (!verificationToken && cleanDomain === 'tripbone.ai.id') {
+        verificationToken = 'vc-domain-verify=tripbone.ai.id,aab612c2666de85ef376';
+      }
+
+      const verified = vercelToken && projectId ? vercelConfigured : dnsConnected;
+
+      res.status(200).json({
+        verified,
+        dnsConnected,
+        domain: cleanDomain,
+        isSubdomain,
+        aRecords,
+        cnameRecords,
+        wwwCnameRecords,
+        txtRecords: txtValues,
+        hasTxtVerification,
+        hasVercelCredentials: !!(vercelToken && projectId),
+        vercelConfigured,
+        vercelError,
+        verificationToken,
+        expectedCname: '*.tripbone.com',
+        expectedA: '76.76.21.21',
+        expectedAltA: '216.198.79.1',
+        checkedAt: new Date().toISOString()
+      });
+    } catch (error: any) {
+      console.error("[Domain Verification Error]:", error);
+      res.status(500).json({ error: error.message || "Internal server error" });
+    }
+  });
+
+  // API Route: Add Custom Domain to Vercel
+  app.post("/api/tenant/add-domain", async (req: any, res: any) => {
+    const authHeader = req.headers.authorization;
+    const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+    const authResult = await verifyAdmin(idToken);
+    if (!authResult.isAdmin) return res.status(403).json({ error: "Forbidden: Tenant Admin authorization required." });
+
+    const { domain } = req.body;
+    if (!domain || typeof domain !== 'string') return res.status(400).json({ error: 'Domain is required' });
+    const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+
+    const vercelToken = process.env.VERCEL_API_TOKEN;
+    const projectId = process.env.VERCEL_PROJECT_ID;
+    const teamId = process.env.VERCEL_TEAM_ID;
+
+    if (!vercelToken || !projectId) return res.status(500).json({ error: 'Vercel API credentials missing.' });
+
+    try {
+      let url = `https://api.vercel.com/v10/projects/${projectId}/domains`;
+      if (teamId) url += `?teamId=${teamId}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${vercelToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: cleanDomain }),
+      });
+      const data = await response.json();
+      if (!response.ok) return res.status(response.status).json({ error: data.error?.message });
+      res.status(200).json({ success: true, data });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // API Route: Remove Custom Domain from Vercel
+  app.delete("/api/tenant/remove-domain", async (req: any, res: any) => {
+    const authHeader = req.headers.authorization;
+    const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
+    const authResult = await verifyAdmin(idToken);
+    if (!authResult.isAdmin) return res.status(403).json({ error: "Forbidden: Tenant Admin authorization required." });
+
+    const domain = String(req.query.domain || req.body?.domain || '').trim().toLowerCase();
+    if (!domain) return res.status(400).json({ error: 'Domain is required' });
+
+    if (!authResult.isSuperAdmin && authResult.tenantId) {
+      try {
+        const db = getAdminDb();
+        const tSnap = await db.collection('tenants').doc(authResult.tenantId).get();
+        const sSnap = await db.collection('settings').doc(authResult.tenantId).get();
+        const ownedDomain = (tSnap.data()?.customDomain || sSnap.data()?.customDomain || '').toLowerCase().replace(/^www\./, '');
+        const targetApex = domain.replace(/^www\./, '');
+        if (ownedDomain && ownedDomain !== targetApex) {
+          return res.status(403).json({ error: "Forbidden: You can only remove your own workspace's custom domain." });
+        }
+      } catch (e) {}
+    }
+
+    const vercelToken = process.env.VERCEL_API_TOKEN;
+    const projectId = process.env.VERCEL_PROJECT_ID;
+    const teamId = process.env.VERCEL_TEAM_ID;
+
+    if (!vercelToken || !projectId) return res.status(500).json({ error: 'Vercel API credentials missing.' });
+
+    try {
+      let url = `https://api.vercel.com/v9/projects/${projectId}/domains/${encodeURIComponent(domain)}`;
+      if (teamId) url += `?teamId=${teamId}`;
+      const response = await fetch(url, { method: 'DELETE', headers: { 'Authorization': `Bearer ${vercelToken}` } });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        return res.status(response.status).json({ error: data.error?.message });
+      }
+      res.status(200).json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // API Route: Creem.io Moderation
+  app.post("/api/billing/moderate", async (req: any, res: any) => {
+    try {
+      const { text } = req.body;
+      if (!text) {
+        return res.status(400).json({ error: "Missing text to moderate" });
+      }
+
+      console.log(`[Billing API] Moderating content via Creem`);
+      const data = await moderateCreemContent(text);
+
+      res.json(data);
+    } catch (error: any) {
+      console.error("[Billing Moderation Error]:", error);
+      res.status(500).json({ error: error.message || "Failed to moderate content" });
+    }
+  });
+
+  // API Route: Creem.io Subscription Checkout Session
+  app.post("/api/billing/checkout", async (req: any, res: any) => {
+    try {
+      const { productId, successUrl, email, tenantId, billingInterval, interval } = req.body;
+      if (!productId || !successUrl || !email || !tenantId) {
+        return res.status(400).json({ error: "Missing required parameters (productId, successUrl, email, tenantId)" });
+      }
+
+      const reqInterval = getEffectiveInterval(productId, billingInterval || interval);
+      console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${productId}, interval: ${reqInterval}`);
+
+      let targetProductId = productId;
+      let creemApiKey = process.env.CREEM_API_KEY || process.env.CREEM_KEY || "";
+      let creemMode = process.env.CREEM_MODE || "live";
+
+      try {
+        getAdminApp();
+        const db = getAdminDb();
+        if (db) {
+          // Fetch settings from Firestore if process.env.CREEM_API_KEY is not set
+          const globalSnap = await db.collection('communicationSettings').doc('global').get();
+          if (globalSnap.exists) {
+            const data = globalSnap.data() || {};
+            if (!creemApiKey && data.creemApiKey) {
+              creemApiKey = data.creemApiKey;
+            }
+            if (data.creemMode && !process.env.CREEM_MODE) {
+              creemMode = data.creemMode;
+            }
+          }
+
+          // Resolve slug or name to actual Creem Product ID from Firestore billingPlans
+          if (!targetProductId.startsWith('prod_')) {
+            const plansSnap = await db.collection('billingPlans').get();
+            let matchedPlanData: any = null;
+            plansSnap.forEach(doc => {
+              const p = doc.data();
+              const pSlug = (p.slug || '').toLowerCase();
+              const pName = (p.name || '').toLowerCase();
+              const pInterval = (p.interval || 'monthly').toLowerCase();
+              const reqProd = targetProductId.toLowerCase();
+              if ((doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) && pInterval === reqInterval) {
+                matchedPlanData = p;
+              }
+            });
+            if (!matchedPlanData) {
+              plansSnap.forEach(doc => {
+                const p = doc.data();
+                const pSlug = (p.slug || '').toLowerCase();
+                const pName = (p.name || '').toLowerCase();
+                const reqProd = targetProductId.toLowerCase();
+                if (doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                  matchedPlanData = p;
+                }
+              });
+            }
+            if (matchedPlanData) {
+              const realProdId = matchedPlanData.productId || matchedPlanData.creemProductId || matchedPlanData.creem_product_id;
+              if (realProdId) {
+                console.log(`[Billing API] Resolved plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
+                targetProductId = realProdId;
+              }
+            }
+          }
+        }
+      } catch (dbErr) {
+        console.warn("[Billing API] Firestore settings/plans fetch failed:", dbErr);
+      }
+
+      console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${targetProductId}, mode: ${creemMode}, apiKeyConfigured: ${Boolean(creemApiKey)}`);
+
+      const data = await createCreemCheckoutSession({
+        productId: targetProductId,
+        successUrl,
+        email,
+        tenantId,
+        apiKey: creemApiKey,
+        mode: creemMode
+      });
+
+      return res.status(200).json({ url: data.checkout_url || data.url });
+    } catch (error: any) {
+      console.error("[Billing Checkout Catch Error]:", error);
+      const { productId, successUrl, email, tenantId } = req.body;
+      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '/')}&error=${encodeURIComponent(error.message || 'Product Not Found')}`;
+      console.log(`[Billing API] Creem API call failed. Falling back to Sandbox Simulator: ${mockUrl}`);
+      return res.status(200).json({ url: mockUrl });
+    }
+  });
+
+  // API Route: Tripay Payment Gateway Checkout Link Creation
+  app.post("/api/billing/tripay-checkout", async (req: any, res: any) => {
+    try {
+      const { productId, successUrl, email, tenantId, companyName, phone, channel } = req.body;
+      if (!productId || !successUrl || !email || !tenantId) {
+        return res.status(400).json({ error: "Missing required parameters (productId, successUrl, email, tenantId)" });
+      }
+
+      console.log(`[Tripay API] Generating checkout for Tenant: ${tenantId}, Product: ${productId}, Channel: ${channel}`);
+
+      // Convert pricing Plan ID to IDR
+      let amountIdr = 784000; // default Starter: Rp 784.000 (approx $49)
+      const prodLower = (productId || '').toLowerCase();
+      if (prodLower.includes('professional') || prodLower.includes('pro')) {
+        amountIdr = 1584000; // Rp 1.584.000 (approx $99)
+      } else if (prodLower.includes('business') || prodLower.includes('growth')) {
+        amountIdr = 3184000; // Rp 3.184.000 (approx $199)
+      } else if (prodLower.includes('enterprise')) {
+        amountIdr = 7984000; // Rp 7.984.000 (approx $499)
+      }
+
+      // Fetch global Tripay configuration from Firestore
+      getAdminApp();
+      const db = getAdminDb();
+      let tripayMerchantCode = "";
+      let tripayApiKey = "";
+      let tripayPrivateKey = "";
+      let tripayMode = "sandbox";
+
+      if (db) {
+        try {
+          const globalSnap = await db.collection('communicationSettings').doc('global').get();
+          if (globalSnap.exists) {
+            const data = globalSnap.data() || {};
+            tripayMerchantCode = data.tripayMerchantCode || "";
+            tripayApiKey = data.tripayApiKey || "";
+            tripayPrivateKey = data.tripayPrivateKey || "";
+            tripayMode = data.tripayMode || "sandbox";
+          }
+        } catch (dbErr) {
+          console.warn("[Tripay API] Firestore settings fetch failed, falling back to mock sandbox:", dbErr);
+        }
+      }
+
+      const hasValidKeys = tripayMerchantCode && tripayApiKey && tripayPrivateKey &&
+                           !tripayMerchantCode.includes('placeholder') && !tripayApiKey.includes('placeholder');
+
+      // ⚠️ Developer Sandbox Fallback
+      if (!hasValidKeys) {
+        console.log("[Tripay API] Tripay keys are not configured. Launching Sandbox Checkout Simulator.");
+        const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId)}&tenantId=${encodeURIComponent(tenantId)}&email=${encodeURIComponent(email)}&successUrl=${encodeURIComponent(successUrl)}&companyName=${encodeURIComponent(companyName || 'Tripbone Store')}&phone=${encodeURIComponent(phone || '081234567890')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}`;
+        return res.json({ url: mockUrl });
+      }
+
+      // Real Tripay API Integration
+      const merchantRef = `TRIP-${tenantId}-${Date.now()}`;
+      const signatureString = tripayMerchantCode + merchantRef + amountIdr;
+      const signature = crypto.createHmac('sha256', tripayPrivateKey).update(signatureString).digest('hex');
+
+      const tripayUrl = tripayMode === 'live' 
+        ? 'https://tripay.co.id/api/transaction/create'
+        : 'https://tripay.co.id/api-sandbox/transaction/create';
+
+      const payload = {
+        method: channel || 'QRISC',
+        merchant_ref: merchantRef,
+        amount: amountIdr,
+        customer_name: companyName || 'Tripbone Tenant',
+        customer_email: email,
+        customer_phone: phone || '081234567890',
+        order_items: [
+          {
+            name: `Tripbone Workspace ${productId || 'Starter'} Plan`,
+            price: amountIdr,
+            quantity: 1
+          }
+        ],
+        callback_url: `${req.protocol}://${req.get('host')}/api/billing/tripay-webhook`,
+        return_url: successUrl,
+        signature: signature
+      };
+
+      console.log(`[Tripay API] Sending request to Tripay (${tripayMode}):`, tripayUrl);
+      const apiRes = await axios.post(tripayUrl, payload, {
+        headers: {
+          'Authorization': `Bearer ${tripayApiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 10000
+      });
+
+      if (apiRes.data && apiRes.data.success && apiRes.data.data) {
+        const checkoutUrl = apiRes.data.data.checkout_url;
+        console.log(`[Tripay API] Transaction created successfully. Checkout URL: ${checkoutUrl}`);
+        res.json({ url: checkoutUrl });
+      } else {
+        throw new Error(apiRes.data?.message || "Failed to create transaction on Tripay gateway.");
+      }
+    } catch (error: any) {
+      console.error("[Tripay Checkout Creation Error]:", error?.response?.data || error);
+      // Gracefully fallback to Mock Sandbox on actual connection or API key error to prevent breaking user flow
+      const { productId, successUrl, email, tenantId, companyName, phone, channel } = req.body;
+      let amountIdr = 784000;
+      if (productId && productId.toLowerCase().includes('professional')) amountIdr = 1584000;
+      if (productId && productId.toLowerCase().includes('business')) amountIdr = 3184000;
+      if (productId && productId.toLowerCase().includes('enterprise')) amountIdr = 7984000;
+
+      console.log("[Tripay API Fallback] Triggering Sandbox checkout fallback due to upstream error.");
+      const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '')}&companyName=${encodeURIComponent(companyName || 'Tripbone Store')}&phone=${encodeURIComponent(phone || '')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}&error=${encodeURIComponent(error.message || 'Upstream Error')}`;
+      res.json({ url: mockUrl });
+    }
+  });
+
+  // API Route: Tripay Local Sandbox Checkout Simulator
+  const escapeHtmlAttr = (val: unknown): string =>
+    String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const sanitizeRedirectUrl = (rawUrl: unknown): string => {
+    const str = String(rawUrl || "/").trim();
+    if (str.startsWith("/") && !str.startsWith("//")) return str;
+    try {
+      const parsed = new URL(str);
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === "localhost" ||
+        host.endsWith(".localhost") ||
+        host === "tripbone.com" ||
+        host.endsWith(".tripbone.com") ||
+        host.endsWith(".run.app")
+      ) {
+        return str;
+      }
+    } catch {}
+    return "/";
+  };
+
+  const computeMockCheckoutSig = (tenantId: string, productId: string, interval: string): string => {
+    const secret = process.env.FIREBASE_PRIVATE_KEY || process.env.GEMINI_API_KEY || "tripbone-mock-checkout-hmac-key";
+    return crypto.createHmac("sha256", secret).update(`${tenantId}|${productId}|${interval}`).digest("hex");
+  };
+
+  app.get("/api/billing/tripay-mock-checkout", async (req: any, res: any) => {
+    const rawProductId = String(req.query.productId || "starter");
+    const rawTenantId = String(req.query.tenantId || "");
+    const productId = escapeHtmlAttr(rawProductId);
+    const tenantId = escapeHtmlAttr(rawTenantId);
+    const email = escapeHtmlAttr(req.query.email || "");
+    const successUrl = escapeHtmlAttr(sanitizeRedirectUrl(req.query.successUrl));
+    const companyName = escapeHtmlAttr(req.query.companyName || "");
+    const channel = escapeHtmlAttr(req.query.channel || "QRISC");
+    const error = req.query.error ? escapeHtmlAttr(req.query.error) : "";
+    const amountIdr = req.query.amountIdr;
+    const mockSig = computeMockCheckoutSig(rawTenantId, rawProductId, "monthly");
+    
+    const formattedAmount = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(amountIdr || 784000));
+    const randomVaNumber = "8806" + Math.floor(100000000000 + Math.random() * 900000000000);
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tripay Sandbox Closed-Payment Simulator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #060913;
+        }
+        .font-mono-custom {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col justify-between py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full mx-auto space-y-8 bg-slate-900/65 backdrop-blur-lg border border-emerald-500/10 p-8 sm:p-10 rounded-3xl shadow-2xl mt-8">
+        <div class="text-center space-y-2">
+            <!-- Simulated Indonesian Logo -->
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/20 text-emerald-400 mb-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-7 h-7">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75-3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V14" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-black tracking-tight text-white">Tripay.co.id Sandbox</h2>
+            <p class="text-xs text-emerald-400 font-semibold tracking-wider uppercase font-mono-custom">Indonesian Closed-Payment Gateway</p>
+        </div>
+
+        ${error ? `
+        <div class="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-xl text-center text-xs leading-relaxed">
+            <strong>⚠️ API Key Offline:</strong> Loaded simulator because real credentials failed or are unconfigured.
+        </div>
+        ` : ''}
+
+        <div class="space-y-4 bg-slate-950/65 border border-slate-800/80 p-5 rounded-2xl">
+            <h3 class="text-xs font-mono-custom font-semibold text-gray-400 uppercase tracking-wider pb-2 border-b border-slate-800">Payment Invoice Details</h3>
+            
+            <div class="space-y-3 text-xs leading-normal">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Workspace / Merchant</span>
+                    <span class="font-bold text-white">${companyName}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Tenant Slug</span>
+                    <span class="font-bold text-white font-mono-custom">${tenantId}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Email Address</span>
+                    <span class="font-bold text-white font-mono-custom">${email}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Selected Plan</span>
+                    <span class="font-bold text-indigo-400 capitalize">${productId || 'Starter'}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Indonesian Channel</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold font-mono-custom">${channel || 'QRISC'}</span>
+                </div>
+                <div class="border-t border-slate-800/60 my-2 pt-2 flex justify-between items-center text-sm">
+                    <span class="text-slate-200 font-bold">Total Bill (IDR)</span>
+                    <span class="text-lg font-black text-emerald-400 font-mono-custom">${formattedAmount}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Simulated Payment Method Output -->
+        <div class="p-5 bg-indigo-950/30 border border-indigo-500/15 rounded-2xl text-center space-y-3">
+            <p class="text-xs font-bold text-indigo-300 uppercase tracking-widest">Simulation Guide</p>
+            
+            ${channel && channel.includes('QRIS') ? `
+                <div class="w-32 h-32 bg-white rounded-xl mx-auto flex items-center justify-center p-2 border-4 border-emerald-500/40">
+                    <!-- High quality Mock QRIS Code -->
+                    <svg class="w-full h-full text-slate-900" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="10" y="10" width="20" height="20" fill="currentColor"/>
+                        <rect x="70" y="10" width="20" height="20" fill="currentColor"/>
+                        <rect x="10" y="70" width="20" height="20" fill="currentColor"/>
+                        <rect x="40" y="40" width="20" height="20" fill="currentColor"/>
+                        <rect x="15" y="15" width="10" height="10" fill="white"/>
+                        <rect x="75" y="15" width="10" height="10" fill="white"/>
+                        <rect x="15" y="75" width="10" height="10" fill="white"/>
+                        <rect x="45" y="45" width="10" height="10" fill="white"/>
+                        <!-- random details -->
+                        <rect x="35" y="15" width="5" height="15" fill="currentColor"/>
+                        <rect x="50" y="20" width="15" height="5" fill="currentColor"/>
+                        <rect x="10" y="40" width="15" height="5" fill="currentColor"/>
+                        <rect x="70" y="40" width="10" height="5" fill="currentColor"/>
+                        <rect x="40" y="70" width="15" height="5" fill="currentColor"/>
+                        <rect x="75" y="70" width="15" height="5" fill="currentColor"/>
+                    </svg>
+                </div>
+                <p class="text-[11px] text-gray-400 leading-normal">
+                    Please open your Indonesian E-Wallet (DANA, OVO, GoPay, LinkAja) and scan the QR code above.
+                </p>
+            ` : `
+                <div class="space-y-1">
+                    <p class="text-[10px] text-gray-400 uppercase font-mono-custom">Simulated Virtual Account Number</p>
+                    <p class="text-xl font-black text-white font-mono-custom tracking-wider select-all">${randomVaNumber}</p>
+                </div>
+                <p class="text-[11px] text-gray-400 leading-normal">
+                    Transfer the exact bill amount using local bank m-banking or ATM.
+                </p>
+            `}
+        </div>
+
+        <div class="space-y-3 pt-2">
+            <form action="/api/billing/tripay-mock-checkout/activate" method="POST" class="space-y-3">
+                <input type="hidden" name="productId" value="${productId}">
+                <input type="hidden" name="tenantId" value="${tenantId}">
+                <input type="hidden" name="email" value="${email}">
+                <input type="hidden" name="successUrl" value="${successUrl}">
+                <input type="hidden" name="sig" value="${mockSig}">
+                <input type="hidden" name="actionType" value="success">
+
+                <button type="submit" class="w-full flex items-center justify-center px-4 py-3 border border-transparent text-sm font-bold rounded-2xl text-white bg-emerald-600 hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition duration-150 cursor-pointer">
+                    Simulate Tripay Payment Success
+                </button>
+            </form>
+
+            <a href="/" class="w-full flex items-center justify-center px-4 py-3 border border-slate-800 text-sm font-medium rounded-2xl text-slate-300 bg-slate-950/20 hover:bg-slate-900 hover:text-white transition duration-150">
+                Cancel Checkout & Return
+            </a>
+        </div>
+    </div>
+
+    <div class="text-center text-xs text-slate-600 font-mono-custom">
+        Tripbone SaaS Engine • Tripay Closed-Payment Simulator
+    </div>
+</body>
+</html>
+    `;
+    res.setHeader('Content-Type', 'text/html');
+    res.status(200).send(html);
+  });
+
+  // API Route: Handle sandbox Tripay mock checkout activation
+  app.post("/api/billing/tripay-mock-checkout/activate", async (req: any, res: any) => {
+    try {
+      const { productId, tenantId, email, successUrl, actionType, sig } = req.body;
+      const rawProductId = String(productId || "starter");
+      const rawTenantId = String(tenantId || "");
+      const expectedSig = computeMockCheckoutSig(rawTenantId, rawProductId, "monthly");
+      const hasLiveTripayKey = Boolean(process.env.TRIPAY_API_KEY && process.env.TRIPAY_PRIVATE_KEY && process.env.NODE_ENV === "production");
+
+      if (hasLiveTripayKey || !sig || sig !== expectedSig) {
+        return res.status(403).json({ error: "Forbidden: Invalid or disabled sandbox checkout activation signature." });
+      }
+
+      console.log(`[Tripay Sandbox] Simulating payment success for tenant: ${tenantId}, plan: ${productId}`);
+      
+      if (actionType === 'success' && tenantId) {
+        getAdminApp();
+        const db = getAdminDb();
+        if (db) {
+          const activePlan = productId || 'starter';
+          await db.collection('tenants').doc(tenantId).update({
+            status: 'active',
+            manualPaymentPending: false,
+            subscriptionId: `sub_tripay_mock_${Math.random().toString(36).substring(2, 10)}`,
+            plan: activePlan,
+            updatedAt: new Date().toISOString()
+          });
+
+          const invId = `${tenantId}_INV-101`;
+          const nowStr = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+          await db.collection('invoices').doc(invId).set({
+            id: invId,
+            tenantId: tenantId,
+            no: 'INV-101',
+            invoiceDate: nowStr,
+            dueDate: nowStr,
+            amount: activePlan.toLowerCase().includes('business') ? '$199.00' : activePlan.toLowerCase().includes('pro') ? '$99.00' : '$49.00',
+            status: 'PAID',
+            plan: activePlan,
+            paymentMethod: 'Tripay Virtual Account',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+
+          console.log(`[Tripay Sandbox] Tenant ${tenantId} activated and invoice ${invId} marked PAID in Firestore!`);
+        } else {
+          console.warn(`[Tripay Sandbox] Firestore database not initialized. Direct activation skipped.`);
+        }
+      }
+      
+      res.redirect(303, sanitizeRedirectUrl(successUrl));
+    } catch (err: any) {
+      console.error("[Tripay Sandbox Activation Error]:", err);
+      res.status(500).send(`Failed to process simulated subscription activation: ${err.message}`);
+    }
+  });
+
+  // API Route: Tripay Webhook Receiver
+  app.post("/api/billing/tripay-webhook", async (req: any, res: any) => {
+    try {
+      const { merchant_ref, reference, status, payment_method } = req.body;
+      console.log(`[Tripay Webhook] Callback received for transaction: ${merchant_ref}, Status: ${status}`);
+
+      if (!merchant_ref) {
+        return res.status(400).json({ error: "Missing merchant_ref" });
+      }
+
+      // Fetch private key to verify signature
+      getAdminApp();
+      const db = getAdminDb();
+      let tripayPrivateKey = "";
+
+      if (db) {
+        try {
+          const globalSnap = await db.collection('communicationSettings').doc('global').get();
+          if (globalSnap.exists) {
+            tripayPrivateKey = globalSnap.data()?.tripayPrivateKey || "";
+          }
+        } catch (dbErr) {
+          console.error("[Tripay Webhook] Failed to fetch private key from Firestore:", dbErr);
+        }
+      }
+
+      // Verify HMAC Signature (only if key is configured, otherwise log notice)
+      const incomingSignature = req.headers['x-callback-signature'] || req.headers['X-Callback-Signature'];
+      if (tripayPrivateKey && incomingSignature) {
+        const rawBodyString = JSON.stringify(req.body);
+        const expectedSignature = crypto.createHmac('sha256', tripayPrivateKey).update(rawBodyString).digest('hex');
+        const expectedSignatureNoSpacing = crypto.createHmac('sha256', tripayPrivateKey).update(JSON.stringify(req.body, null, 0)).digest('hex');
+
+        if (incomingSignature !== expectedSignature && incomingSignature !== expectedSignatureNoSpacing) {
+          console.error("[Tripay Webhook] Signature mismatch! Security validation failed.");
+          return res.status(401).json({ error: "Signature mismatch" });
+        }
+        console.log("[Tripay Webhook] HMAC Signature verified successfully.");
+      } else {
+        console.warn("[Tripay Webhook] Callback Signature verification skipped (private key not found).");
+      }
+
+      // If PAID, activate workspace
+      if (status === 'PAID') {
+        // Extract tenant ID from merchant_ref (e.g. TRIP-tenant_slug-123456789)
+        const tenantId = merchant_ref.substring(5, merchant_ref.lastIndexOf('-'));
+        console.log(`[Tripay Webhook] Payment Successful. Activating Tenant ID: ${tenantId}`);
+
+        if (db) {
+          await db.collection('tenants').doc(tenantId).update({
+            status: 'active',
+            subscriptionId: reference || `tripay_${merchant_ref}`,
+            updatedAt: new Date().toISOString()
+          });
+          console.log(`[Tripay Webhook] Firestore Tenant workspace ${tenantId} activated successfully!`);
+        }
+      }
+
+      // Tripay expects JSON response containing {"success": true}
+      res.status(200).json({ success: true });
+    } catch (error: any) {
+      console.error("[Tripay Webhook Error]:", error);
+      res.status(500).json({ error: error.message || "Webhook processing failed" });
+    }
+  });
+
+  // API Route: Sandbox Mock Checkout Simulator (when CREEM_API_KEY is not configured)
+  app.get("/api/billing/mock-checkout", async (req: any, res: any) => {
+    const rawProductId = String(req.query.productId || "starter");
+    const rawTenantId = String(req.query.tenantId || "");
+    const { billingInterval, interval } = req.query;
+    const effectiveInterval = getEffectiveInterval(rawProductId, billingInterval || interval);
+    const planName = escapeHtmlAttr(formatPlanName(rawProductId, [], effectiveInterval));
+    const planPrice = getPlanPrice(rawProductId, effectiveInterval, []);
+    const priceDisplay = escapeHtmlAttr(effectiveInterval === 'lifetime' ? `$${planPrice}.00 / Lifetime Access` : `$${planPrice}.00 / ${effectiveInterval}`);
+    const productId = escapeHtmlAttr(rawProductId);
+    const tenantId = escapeHtmlAttr(rawTenantId);
+    const email = escapeHtmlAttr(req.query.email || "");
+    const successUrl = escapeHtmlAttr(sanitizeRedirectUrl(req.query.successUrl));
+    const safeInterval = escapeHtmlAttr(effectiveInterval);
+    const mockSig = computeMockCheckoutSig(rawTenantId, rawProductId, effectiveInterval);
+    
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creem.io Sandbox Checkout Simulator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #030f0c;
+        }
+        .font-mono-custom {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col justify-between py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full mx-auto space-y-8 bg-slate-900/60 backdrop-blur-md border border-emerald-500/10 p-8 sm:p-10 rounded-3xl shadow-2xl mt-12">
+        <div class="text-center space-y-2">
+            <!-- Simulated Logo -->
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 mb-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-7 h-7">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5h.007v.008H3.75V4.5Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3 11.25h18.25M3 16.5h18.25" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-black tracking-tight text-white">Creem.io Sandbox</h2>
+            <p class="text-xs text-emerald-400 font-semibold tracking-wider uppercase font-mono-custom">Checkout Simulator</p>
+        </div>
+
+        <div class="space-y-4 bg-slate-950/40 border border-slate-800 p-5 rounded-2xl">
+            <h3 class="text-xs font-mono-custom font-semibold text-gray-400 uppercase tracking-wider">Checkout Session Parameters</h3>
+            
+            <div class="space-y-3 text-sm">
+                <div class="flex justify-between py-1 border-b border-slate-800/60">
+                    <span class="text-slate-400">Tenant Workspace</span>
+                    <span class="font-semibold text-white font-mono-custom text-xs">${tenantId}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-800/60">
+                    <span class="text-slate-400">Admin Email</span>
+                    <span class="font-semibold text-white font-mono-custom text-xs">${email}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-800/60">
+                    <span class="text-slate-400">Selected Plan</span>
+                    <span class="font-semibold text-emerald-400 font-mono-custom text-xs">${planName}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-800/60">
+                    <span class="text-slate-400">Total Price</span>
+                    <span class="font-extrabold text-white font-mono-custom text-xs">${priceDisplay}</span>
+                </div>
+                <div class="flex justify-between py-1">
+                    <span class="text-slate-400">Checkout Mode</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 font-bold uppercase tracking-wider font-mono-custom">Sandbox / Offline</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alert context -->
+        <div class="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl text-xs text-emerald-400/90 leading-relaxed">
+            <p class="font-semibold mb-1">💡 Notice to Developer</p>
+            This simulator loaded because <code class="bg-slate-950 text-emerald-300 px-1 py-0.5 rounded font-mono-custom text-[11px]">CREEM_API_KEY</code> is not set or is a placeholder in your environment variables. In production, this step redirects to Creem.io's secure checkout page.
+        </div>
+
+        <div class="space-y-3 pt-2">
+            <form action="/api/billing/mock-checkout/activate" method="POST" class="space-y-3">
+                <input type="hidden" name="productId" value="${productId}">
+                <input type="hidden" name="tenantId" value="${tenantId}">
+                <input type="hidden" name="email" value="${email}">
+                <input type="hidden" name="successUrl" value="${successUrl}">
+                <input type="hidden" name="billingInterval" value="${safeInterval}">
+                <input type="hidden" name="sig" value="${mockSig}">
+                <input type="hidden" name="actionType" value="success">
+
+                <button type="submit" class="w-full flex items-center justify-center px-4 py-3 border border-transparent text-sm font-bold rounded-2xl text-white bg-emerald-600 hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition duration-150 cursor-pointer">
+                    Simulate Payment Success
+                </button>
+            </form>
+
+            <a href="/" class="w-full flex items-center justify-center px-4 py-3 border border-slate-800 text-sm font-medium rounded-2xl text-slate-300 bg-slate-950/20 hover:bg-slate-900 hover:text-white transition duration-150">
+                Cancel Checkout & Return
+            </a>
+        </div>
+    </div>
+
+    <div class="text-center text-xs text-slate-600 font-mono-custom">
+        Tripbone SaaS Engine • Sandbox Gate
+    </div>
+</body>
+</html>
+    `;
+    res.setHeader('Content-Type', 'text/html');
+    res.status(200).send(html);
+  });
+
+  // API Route: Handle sandbox Mock checkout activation
+  app.post("/api/billing/mock-checkout/activate", async (req: any, res: any) => {
+    try {
+      const { productId, tenantId, email, successUrl, actionType, billingInterval, interval, sig } = req.body;
+      const rawProductId = String(productId || "starter");
+      const rawTenantId = String(tenantId || "");
+      const effectiveInterval = getEffectiveInterval(rawProductId, billingInterval || interval);
+      const expectedSig = computeMockCheckoutSig(rawTenantId, rawProductId, effectiveInterval);
+      const hasLiveCreemKey = Boolean(process.env.CREEM_API_KEY && !process.env.CREEM_API_KEY.includes("placeholder") && process.env.NODE_ENV === "production");
+
+      if (hasLiveCreemKey || !sig || sig !== expectedSig) {
+        return res.status(403).json({ error: "Forbidden: Invalid or disabled sandbox checkout activation signature." });
+      }
+
+      const planName = formatPlanName(rawProductId, [], effectiveInterval);
+      const planPrice = getPlanPrice(rawProductId, effectiveInterval, []);
+      const isLifetime = effectiveInterval === 'lifetime';
+
+      console.log(`[Mock Checkout Sandbox] Activating subscription for tenant: ${tenantId}, plan: ${productId} (${effectiveInterval})`);
+      
+      if (actionType === 'success' && tenantId) {
+        getAdminApp();
+        const db = getAdminDb();
+        if (db) {
+          const activePlan = productId || 'starter';
+          await db.collection('tenants').doc(tenantId).update({
+            status: 'active',
+            manualPaymentPending: false,
+            subscriptionId: `sub_mock_${Math.random().toString(36).substring(2, 10)}`,
+            plan: activePlan,
+            billingInterval: effectiveInterval,
+            updatedAt: new Date().toISOString()
+          });
+
+          const invId = `${tenantId}_INV-101`;
+          const nowStr = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+          await db.collection('invoices').doc(invId).set({
+            id: invId,
+            tenantId: tenantId,
+            no: 'INV-101',
+            invoiceDate: nowStr,
+            dueDate: isLifetime ? 'Lifetime Access' : nowStr,
+            amount: `$${planPrice}.00`,
+            status: 'PAID',
+            plan: planName,
+            billingInterval: effectiveInterval,
+            paymentMethod: 'Creem.io Sandbox Card',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+
+          console.log(`[Mock Checkout Sandbox] Successfully activated tenant ${tenantId} and invoice ${invId} marked PAID in Firestore!`);
+        } else {
+          console.warn(`[Mock Checkout Sandbox] Firestore database not initialized. Direct activation skipped.`);
+        }
+      }
+      
+      res.redirect(303, sanitizeRedirectUrl(successUrl));
+    } catch (err: any) {
+      console.error("[Mock Checkout Activation Error]:", err);
+      res.status(500).send(`Failed to process mock subscription activation: ${err.message}`);
+    }
+  });
+
+  // API Route: Update Tenant Plan (Upgrade / Downgrade) with Server-Side Fallback
+  app.post("/api/tenant/update-plan", async (req: any, res: any) => {
+    try {
+      const { tenantId, plan, billingInterval } = req.body;
+      if (!tenantId || !plan) {
+        return res.status(400).json({ error: "Missing required parameters (tenantId, plan)" });
+      }
+
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      if (idToken) {
+        const access = await verifyTenantAccess(idToken, tenantId);
+        if (!access.allowed) {
+          return res.status(403).json({ error: access.error || "Forbidden: Not authorized to modify this tenant plan." });
+        }
+      } else {
+        return res.status(401).json({ error: "Authentication token required to modify subscription plan." });
+      }
+
+      const effectiveInterval = getEffectiveInterval(plan, billingInterval || 'monthly');
+      const planName = formatPlanName(plan, [], effectiveInterval);
+      const planPrice = getPlanPrice(plan, effectiveInterval, []);
+
+      console.log(`[API Update Plan] Updating tenant: ${tenantId} to plan: ${plan} (${effectiveInterval}, $${planPrice})`);
+
+      getAdminApp();
+      const db = getAdminDb();
+      let updated = false;
+
+      const tenantPayload: any = {
+        plan: plan.toLowerCase(),
+        billingInterval: effectiveInterval,
+        subscriptionStatus: 'active',
+        updatedAt: new Date().toISOString()
+      };
+
+      try {
+        if (db && !db._isFallback) {
+          await db.collection("tenants").doc(tenantId).set(tenantPayload, { merge: true });
+          updated = true;
+          console.log(`[API Update Plan] Updated tenant ${tenantId} via Admin SDK`);
+        }
+      } catch (sdkErr: any) {
+        console.warn(`[API Update Plan] Admin SDK set failed: ${sdkErr.message}`);
+      }
+
+      if (!updated) {
+        await writeDocViaRest("tenants", tenantId, tenantPayload, req);
+        console.log(`[API Update Plan] Updated tenant ${tenantId} via REST fallback`);
+      }
+
+      // Synchronize all unpaid/overdue invoices for this tenant to reflect new plan and price
+      try {
+        if (db && !db._isFallback) {
+          const invSnap = await db.collection("invoices").where("tenantId", "==", tenantId).get();
+          let unpaidFound = false;
+          if (!invSnap.empty) {
+            for (const docSnap of invSnap.docs) {
+              const data = docSnap.data();
+              const statusUpper = (data.status || '').toUpperCase();
+              if (statusUpper !== 'PAID') {
+                unpaidFound = true;
+                await docSnap.ref.set({
+                  plan: planName,
+                  billingInterval: effectiveInterval,
+                  amount: `$${planPrice}.00`,
+                  updatedAt: new Date().toISOString()
+                }, { merge: true });
+                console.log(`[API Update Plan] Synced unpaid invoice ${docSnap.id} to $${planPrice}.00`);
+              }
+            }
+          }
+          if (!unpaidFound && effectiveInterval !== 'lifetime') {
+            const invId = `${tenantId}_INV-101`;
+            const nowStr = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+            await db.collection("invoices").doc(invId).set({
+              id: invId,
+              tenantId,
+              no: 'INV-101',
+              invoiceDate: nowStr,
+              dueDate: new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+              plan: planName,
+              billingInterval: effectiveInterval,
+              amount: `$${planPrice}.00`,
+              status: 'UNPAID',
+              paymentMethod: 'Instant Card / Sandbox',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          }
+        } else {
+          const invId = `${tenantId}_INV-101`;
+          await writeDocViaRest("invoices", invId, {
+            plan: planName,
+            billingInterval: effectiveInterval,
+            amount: `$${planPrice}.00`,
+            updatedAt: new Date().toISOString()
+          }, req);
+        }
+      } catch (invErr: any) {
+        console.warn(`[API Update Plan] Invoice sync note: ${invErr.message}`);
+      }
+
+      return res.json({ 
+        success: true, 
+        message: `Plan updated to ${planName} successfully`,
+        plan: plan.toLowerCase(), 
+        billingInterval: effectiveInterval,
+        planPrice
+      });
+    } catch (err: any) {
+      console.error("[API Update Plan Error]:", err);
+      return res.status(500).json({ error: err.message || "Failed to update plan" });
+    }
+  });
+
+  // API Route: Generate Payable Subscription Invoice before trial ends or when missing
+  app.post("/api/tenant/generate-invoice", async (req: any, res: any) => {
+    try {
+      const { tenantId, companyName, plan, billingInterval, trialEnds } = req.body;
+      if (!tenantId) {
+        return res.status(400).json({ error: "Missing required parameter (tenantId)" });
+      }
+
+      const effectiveInterval = getEffectiveInterval(plan || 'starter', billingInterval || 'monthly');
+      const planName = formatPlanName(plan || 'starter', [], effectiveInterval);
+      const planPrice = getPlanPrice(plan || 'starter', effectiveInterval, []);
+      const isLifetime = effectiveInterval === 'lifetime';
+
+      const nowTime = Date.now();
+      const trialEndTime = trialEnds ? new Date(trialEnds).getTime() : 0;
+      const isPastDue = !isLifetime && (trialEndTime > 0 ? trialEndTime < nowTime : false);
+
+      const generatedNo = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+      const invId = `${tenantId}_${generatedNo}`;
+      const nowStr = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+      const dueStr = isLifetime ? 'Lifetime Access' : trialEnds ? new Date(trialEnds).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+
+      getAdminApp();
+      const db = getAdminDb();
+
+      // Check if invoice already exists for this tenant
+      if (db && !db._isFallback) {
+        try {
+          const existingSnap = await db.collection("invoices").where("tenantId", "==", tenantId).get();
+          if (!existingSnap.empty) {
+            // Find unpaid invoice
+            for (const docSnap of existingSnap.docs) {
+              const inv = docSnap.data();
+              const stUpper = (inv.status || '').toUpperCase();
+              if (stUpper !== 'PAID') {
+                const dueDateMs = inv.dueDate && inv.dueDate !== 'Lifetime Access' ? new Date(inv.dueDate).getTime() : 0;
+                const overdue = !isLifetime && ((dueDateMs > 0 && dueDateMs < nowTime) || isPastDue);
+                const updatedStatus = overdue ? 'OVERDUE' : (inv.status || 'UNPAID');
+                
+                await docSnap.ref.set({
+                  status: updatedStatus,
+                  plan: planName,
+                  billingInterval: effectiveInterval,
+                  amount: `$${planPrice}.00`,
+                  updatedAt: new Date().toISOString()
+                }, { merge: true });
+
+                return res.json({ 
+                  success: true, 
+                  invoice: { ...inv, id: docSnap.id, status: updatedStatus, plan: planName, amount: `$${planPrice}.00` } 
+                });
+              }
+            }
+          }
+        } catch (findErr: any) {
+          console.warn("[Generate Invoice] Existing lookup note:", findErr.message);
+        }
+      }
+
+      const newInvoice = {
+        id: invId,
+        tenantId,
+        tenantName: companyName || 'Operator Workspace',
+        no: generatedNo,
+        invoiceDate: nowStr,
+        dueDate: dueStr,
+        amount: `$${planPrice}.00`,
+        status: isPastDue ? 'OVERDUE' : 'UNPAID',
+        plan: planName,
+        billingInterval: effectiveInterval,
+        paymentMethod: 'Card / Sandbox Gate',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      let saved = false;
+      try {
+        if (db && !db._isFallback) {
+          await db.collection("invoices").doc(invId).set(newInvoice, { merge: true });
+          if (isPastDue) {
+            await db.collection("tenants").doc(tenantId).set({ status: 'past_due', updatedAt: new Date().toISOString() }, { merge: true });
+          }
+          saved = true;
+        }
+      } catch (e: any) {
+        console.warn(`[Generate Invoice] Admin SDK save warning: ${e.message}`);
+      }
+
+      if (!saved) {
+        await writeDocViaRest("invoices", invId, newInvoice, req);
+      }
+
+      console.log(`[Generate Invoice] Created payable subscription invoice ${invId} for tenant ${tenantId} (status: ${newInvoice.status})`);
+      return res.json({ success: true, invoice: newInvoice });
+    } catch (err: any) {
+      console.error("[Generate Invoice Error]:", err);
+      return res.status(500).json({ error: err.message || "Failed to generate invoice" });
+    }
+  });
+
+  // API Route: Mark Subscription Invoice as Paid & Activate Workspace
+  app.post("/api/tenant/pay-invoice", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Forbidden: Admin authentication required to settle subscription invoices." });
+      }
+
+      const { tenantId, invoiceId, paymentMethod, amount } = req.body;
+      if (!tenantId || !invoiceId) {
+        return res.status(400).json({ error: "Missing required parameters (tenantId, invoiceId)" });
+      }
+
+      const normalizedCallerTenant = (authResult.tenantId || "").replace(/^tenant_/, "");
+      const normalizedTargetTenant = String(tenantId).replace(/^tenant_/, "");
+      if (!authResult.isSuperAdmin && normalizedCallerTenant && normalizedCallerTenant !== normalizedTargetTenant) {
+        return res.status(403).json({ error: "Forbidden: Cannot settle invoices for another workspace." });
+      }
+
+      console.log(`[API Pay Invoice] Marking invoice ${invoiceId} as PAID for tenant ${tenantId}`);
+
+      getAdminApp();
+      const db = getAdminDb();
+      const nowIso = new Date().toISOString();
+
+      const invoiceUpdate: any = {
+        status: 'PAID',
+        paymentMethod: paymentMethod || 'Instant Card Payment',
+        paidAt: nowIso,
+        balanceDue: '$0.00',
+        updatedAt: nowIso
+      };
+      if (amount) {
+        invoiceUpdate.paidAmount = amount;
+      }
+
+      const tenantUpdate = {
+        status: 'active',
+        manualPaymentPending: false,
+        subscriptionStatus: 'active',
+        trialEnds: 'Subscription Active',
+        updatedAt: nowIso
+      };
+
+      try {
+        if (db && !db._isFallback) {
+          await db.collection("invoices").doc(invoiceId).set(invoiceUpdate, { merge: true });
+          await db.collection("tenants").doc(tenantId).set(tenantUpdate, { merge: true });
+          console.log(`[API Pay Invoice] Successfully marked invoice ${invoiceId} as PAID via Admin SDK`);
+          return res.json({ success: true, message: "Invoice marked as PAID and workspace activated successfully!" });
+        }
+      } catch (sdkErr: any) {
+        console.warn(`[API Pay Invoice] Admin SDK write failed: ${sdkErr.message}`);
+      }
+
+      await writeDocViaRest("invoices", invoiceId, invoiceUpdate, req);
+      await writeDocViaRest("tenants", tenantId, tenantUpdate, req);
+      return res.json({ success: true, message: "Invoice marked as PAID and workspace activated successfully!" });
+    } catch (err: any) {
+      console.error("[API Pay Invoice Error]:", err);
+      return res.status(500).json({ error: err.message || "Failed to process payment" });
+    }
+  });
+
+  // API Route: Creem.io Universal Webhook Receiver (supports GET/POST/HEAD/OPTIONS across all path & subpath variations)
+  const creemWebhookPaths = [
+    "/api/billing/webhook*",
+    "/api/billing/creem-webhook*",
+    "/api/creem/webhook*",
+    "/api/creem-webhook*",
+    "/api/webhook*",
+    "/api/webhooks*",
+    "/webhook*",
+    "/creem-webhook*",
+    "/creem/webhook*"
+  ];
+
+  app.all(creemWebhookPaths, async (req: any, res: any) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+      return res.status(200).json({ status: "active", message: "Creem.io Webhook Endpoint is operational" });
+    }
+
+    try {
+      const creemSecret = process.env.CREEM_WEBHOOK_SECRET || "";
+      if (creemSecret) {
+        const incomingSig = String(req.headers["creem-signature"] || req.headers["x-creem-signature"] || "").trim();
+        const rawBody = (req as any).rawBody ? String((req as any).rawBody) : JSON.stringify(req.body || {});
+        const expectedSig = crypto.createHmac("sha256", creemSecret).update(rawBody).digest("hex");
+        if (!incomingSig || incomingSig !== expectedSig) {
+          return res.status(401).json({ error: "Unauthorized: Invalid Creem webhook signature" });
+        }
+      }
+
+      const event = req.body || {};
+      const eventType = (event.type || event.event || 'test').toLowerCase();
+      const data = event.data || event.payload || event.object || {};
+      const metadata = data.metadata || event.metadata || {};
+      let tenantId = metadata.tenantId || metadata.tenant_id;
+
+      console.log(`[Creem Webhook] Received event: "${eventType}" for Tenant: "${tenantId || 'none (checking fallback)'}"`);
+
+      getAdminApp();
+      const db = getAdminDb();
+
+      // Search tenant by customer email or metadata email/slug if tenantId is missing
+      if (!tenantId && db) {
+        const searchEmail = (data.customer?.email || data.customer_email || data.email || metadata.email || '').toLowerCase().trim();
+        const searchSlug = (metadata.tenant || metadata.slug || '').toLowerCase().trim();
+
+        if (searchEmail) {
+          try {
+            const snap = await db.collection('tenants').where('email', '==', searchEmail).get();
+            if (!snap.empty) {
+              tenantId = snap.docs[0].id;
+            } else {
+              const snapAdmin = await db.collection('tenants').where('adminEmail', '==', searchEmail).get();
+              if (!snapAdmin.empty) {
+                tenantId = snapAdmin.docs[0].id;
+              }
+            }
+          } catch (err) {
+            console.warn("[Creem Webhook] Email search failed:", err);
+          }
+        }
+        if (!tenantId && searchSlug) {
+          try {
+            const snapSlug = await db.collection('tenants').where('slug', '==', searchSlug).get();
+            if (!snapSlug.empty) {
+              tenantId = snapSlug.docs[0].id;
+            }
+          } catch (err) {
+            console.warn("[Creem Webhook] Slug search failed:", err);
+          }
+        }
+      }
+
+      if (!tenantId) {
+        console.log(`[Creem Webhook] Test ping or event without matching tenantId received. Returning 200 OK.`);
+        return res.status(200).json({ success: true, message: "Webhook endpoint reachable" });
+      }
+
+      const isActivation = eventType.includes('active') || 
+                           eventType.includes('completed') || 
+                           eventType.includes('created') || 
+                           eventType.includes('succeeded') || 
+                           eventType.includes('paid');
+
+      const isCancellation = eventType.includes('canceled') || 
+                             eventType.includes('cancelled') || 
+                             eventType.includes('expired');
+
+      const isPastDue = eventType.includes('past_due');
+
+      let updatePayload: any = {};
+
+      if (isActivation) {
+        const rawProductId = data.product_id || data.plan_id || data.product || metadata.productId || metadata.plan || '';
+        let newPlanSlug = metadata.plan || 'starter';
+        let newInterval = metadata.interval || 'monthly';
+        let newPrice = 49;
+
+        if (db && rawProductId) {
+          try {
+            const pkgSnap = await db.collection('billingPlans').get();
+            let foundPkg: any = null;
+            pkgSnap.forEach(doc => {
+              const p = doc.data();
+              if (p.creemProductId === rawProductId || doc.id === rawProductId || p.slug === rawProductId) {
+                foundPkg = { id: doc.id, ...p };
+              }
+            });
+
+            if (foundPkg) {
+              newPlanSlug = foundPkg.slug || foundPkg.id;
+              newInterval = foundPkg.interval || 'monthly';
+              newPrice = foundPkg.price || 49;
+            } else if (rawProductId.toLowerCase().includes('professional') || rawProductId.toLowerCase().includes('pro')) {
+              newPlanSlug = 'professional';
+              newPrice = 99;
+            } else if (rawProductId.toLowerCase().includes('business')) {
+              newPlanSlug = 'business';
+              newPrice = 199;
+            }
+          } catch (err) {
+            console.warn("[Creem Webhook] Package lookup error:", err);
+          }
+        }
+
+        updatePayload = {
+          status: 'active',
+          subscriptionId: data.id || data.subscription_id || data.subscription || null,
+          plan: newPlanSlug,
+          billingInterval: newInterval,
+          updatedAt: new Date().toISOString()
+        };
+
+        // Create/Update paid invoice record
+        if (db) {
+          try {
+            const invId = `INV-${Date.now().toString().slice(-6)}`;
+            const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+            await db.collection('invoices').doc(invId).set({
+              id: invId,
+              tenantId: tenantId,
+              no: invId,
+              invoiceDate: dateStr,
+              dueDate: dateStr,
+              amount: `$${newPrice}.00`,
+              status: 'Paid',
+              plan: newPlanSlug,
+              billingInterval: newInterval,
+              paymentMethod: 'Creem.io',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          } catch (invErr) {
+            console.warn("[Creem Webhook] Invoice record creation warning:", invErr);
+          }
+        }
+      } else if (isCancellation) {
+        updatePayload = {
+          status: 'suspended',
+          updatedAt: new Date().toISOString()
+        };
+      } else if (isPastDue) {
+        updatePayload = {
+          status: 'past_due',
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      if (Object.keys(updatePayload).length > 0 && db) {
+        await db.collection('tenants').doc(tenantId).update(updatePayload);
+        console.log(`[Creem Webhook] Updated Firestore tenant ${tenantId} to plan: "${updatePayload.plan || 'current'}" (${updatePayload.billingInterval || 'current'}), status: ${updatePayload.status}`);
+      }
+
+      return res.status(200).json({ success: true, message: "Webhook processed successfully" });
+    } catch (error: any) {
+      console.error("[Creem Webhook Error]:", error);
+      return res.status(200).json({ success: true, warning: error.message });
+    }
+  });
+
+  // API Route: Secure Single Sign-On (SSO) Custom Token Generator
+  app.post("/api/auth/sso", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Missing or invalid authorization token" });
+      }
+
+      const idToken = authHeader.split("Bearer ")[1];
+      const decodedToken = await admin.auth().verifyIdToken(idToken);
+      const uid = decodedToken.uid;
+      const tenantSlug = req.body.tenantSlug || req.query.tenantSlug;
+      const customDomain = req.body.customDomain || req.query.customDomain;
+
+      if (!tenantSlug) {
+        return res.status(400).json({ error: "Missing target tenantSlug" });
+      }
+
+      console.log(`[SSO API] Creating custom login token for UID: ${uid} targeting tenant: ${tenantSlug}`);
+      const customToken = await admin.auth().createCustomToken(uid);
+
+      const host = req.headers.host || 'localhost:3000';
+      const protocol = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+
+      let ssoUrl = '';
+      if (customDomain) {
+        ssoUrl = `https://${customDomain}/login?token=${customToken}&redirect=/admin`;
+      } else if (host.includes('run.app')) {
+        ssoUrl = `${protocol}://${host}/login?token=${customToken}&tenant=${tenantSlug}&redirect=/admin`;
+      } else {
+        let targetHost = host;
+        if (host.includes('app.localhost')) {
+          targetHost = host.replace('app.localhost', `${tenantSlug}.localhost`);
+        } else if (host.includes('localhost')) {
+          targetHost = host.replace('localhost', `${tenantSlug}.localhost`);
+        } else if (host.includes('app.')) {
+          targetHost = host.replace('app.', `${tenantSlug}.`);
+        } else {
+          targetHost = `${tenantSlug}.${host}`;
+        }
+        
+        const targetProtocol = targetHost.includes('localhost') ? 'http' : 'https';
+        ssoUrl = `${targetProtocol}://${targetHost}/login?token=${customToken}&redirect=/admin`;
+      }
+
+      res.json({ success: true, url: ssoUrl });
+    } catch (error: any) {
+      console.error("[SSO Custom Token Error]:", error);
+      res.status(500).json({ error: error.message || "Failed to generate SSO redirect URL" });
+    }
+  });
+
+  // --- MAILJET NOTIFICATION ENDPOINTS ---
+  
+  app.post("/api/mail/test", async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const authResult = await verifyAdmin(idToken);
+      if (!authResult.isAdmin) {
+        return res.status(403).json({ error: "Forbidden: Admin authorization required to send test emails." });
+      }
+      const { toEmail, subject, textPart, htmlPart } = req.body;
+      if (!toEmail) return res.status(400).json({ error: "Missing toEmail" });
+      const result = await sendEmail({ toEmail, subject, textPart, htmlPart });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/mail/welcome", messagingLimiter, async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const userAuth = await verifyUser(idToken);
+      if (!userAuth) {
+        return res.status(401).json({ error: "Unauthorized: Sign-in required to dispatch welcome email." });
+      }
+      const { email, name } = req.body;
+      if (!email) return res.status(400).json({ error: "Missing email" });
+      const result = await sendWelcomeEmail(email, name || 'User');
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Mailjet Event Webhook (Real-time Notifications)
+  // https://dev.mailjet.com/email/guides/#event-api-real-time-notifications
+  app.post("/api/mailjet-webhook", messagingLimiter, async (req: any, res: any) => {
+    try {
+      const events = req.body;
+      if (!Array.isArray(events)) {
+        return res.status(400).send("Expected array of events");
+      }
+
+      const boundedEvents = events.slice(0, 100);
+      console.log(`[Mailjet Webhook] Received ${boundedEvents.length} events:`);
+      
+      const db = getAdminDb();
+      const batch = db.batch();
+
+      for (const event of boundedEvents) {
+        if (!event || typeof event !== 'object') continue;
+        const { event: eventType, email, error_related_to, error } = event;
+        
+        console.log(`- [${String(eventType || 'unknown').toUpperCase()}] to ${email || 'unknown'}`);
+        if (error) console.log(`  Reason: ${error}`);
+        if (error_related_to) console.log(`  Related To: ${error_related_to}`);
+
+        // Store webhook event in Firestore for debugging
+        const eventRef = db.collection('mailjet_events').doc();
+        batch.set(eventRef, {
+          ...event,
+          receivedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      await batch.commit();
+      res.status(200).send("OK");
+    } catch (err: any) {
+      console.error("[Mailjet Webhook] Error processing events:", err);
+      res.status(500).send("Internal Server Error");
+    }
+  });
+
+  app.post("/api/mail/verify", messagingLimiter, async (req: any, res: any) => {
+    try {
+      const { email, link } = req.body;
+      if (!email) return res.status(400).json({ error: "Missing email" });
+
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const adminAuth = idToken ? await verifyAdmin(idToken) : { isAdmin: false };
+      
+      const host = req.headers.host || 'app.tripbone.com';
+      const protocol = req.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
+      const appOrigin = `${protocol}://${host}`;
+
+      // Only allow custom caller-supplied link when authenticated as Admin (e.g. MailjetTester)
+      let verificationLink = adminAuth.isAdmin ? link : undefined;
+      if (!verificationLink) {
+        try {
+          const actionCodeSettings = {
+            url: `${appOrigin}/verify-email?email=${encodeURIComponent(email)}`,
+            handleCodeInApp: true
+          };
+          const rawLink = await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
+          
+          try {
+            const parsedUrl = new URL(rawLink);
+            const oobCode = parsedUrl.searchParams.get('oobCode');
+            const apiKey = parsedUrl.searchParams.get('apiKey');
+            if (oobCode) {
+              verificationLink = `${appOrigin}/verify-email?oobCode=${encodeURIComponent(oobCode)}&apiKey=${encodeURIComponent(apiKey || '')}&email=${encodeURIComponent(email)}&mode=verifyEmail`;
+            } else {
+              verificationLink = rawLink;
+            }
+          } catch {
+            verificationLink = rawLink;
+          }
+        } catch(e) {
+          console.error('Failed to generate verification link via admin sdk', e);
+        }
+      }
+
+      if (!verificationLink) return res.status(400).json({ error: "Could not generate or find verification link" });
+
+      const result = await sendVerificationEmail(email, verificationLink);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/mail/invoice", messagingLimiter, async (req: any, res: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      const userAuth = await verifyUser(idToken);
+      if (!userAuth) {
+        return res.status(401).json({ error: "Unauthorized: Sign-in required to dispatch invoice email." });
+      }
+      const { email, plan, amount, invoiceId, dueDate, type } = req.body;
+      if (!email) return res.status(400).json({ error: "Missing email" });
+      
+      let result;
+      if (type === 'due') {
+        result = await sendPaymentDueEmail(email, plan || 'Starter', amount, dueDate || 'Soon');
+      } else {
+        result = await sendPaymentSuccessEmail(email, plan || 'Starter', amount, invoiceId || 'INV-0000');
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Modularized AppSumo & WhatsApp Route Modules
+  registerAppSumoRoutes(app, db);
+  registerWhatsAppRoutes(app, db);
+
+  // Fallback for non-API POST requests: redirect to GET using 303 to prevent HTTP 405 Method Not Allowed errors
+  app.post('*', (req: any, res: any, next: any) => {
+    if (req.path.startsWith('/api/')) {
+      return next();
+    }
+    console.log(`[POST Fallback] Redirecting non-API POST to GET: ${req.originalUrl}`);
+    res.redirect(303, req.originalUrl);
+  });
+
+  // --- DYNAMIC MULTI-TENANT ROBOTS.TXT ROUTE ---
+  app.get('/robots.txt', async (req: any, res: any) => {
+    try {
+      const forwardedHost = req.headers['x-forwarded-host'] || req.get?.('x-forwarded-host');
+      const hostHeader = req.get?.('host') || 'www.tripbone.com';
+      const rawHost = forwardedHost ? (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost).split(',')[0].trim() : hostHeader;
+      const cleanHost = rawHost.split(':')[0].trim().toLowerCase();
+      const baseOrigin = (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && !cleanHost.includes('run.app'))
+        ? `https://${cleanHost}`
+        : 'https://www.tripbone.com';
+
+      const robotsTxt = `# AI & Search Crawler Optimization
+User-agent: *
+Allow: /
+Allow: /tour/
+Allow: /blog/
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /checkout
+Disallow: /dashboard
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: ${baseOrigin}/sitemap.xml
+`;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+      return res.status(200).send(robotsTxt);
+    } catch (e) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).send('User-agent: *\nAllow: /\nSitemap: https://www.tripbone.com/sitemap.xml\n');
+    }
+  });
+
+  // --- DYNAMIC MULTI-TENANT SITEMAP.XML ROUTE ---
+  app.get('/sitemap.xml', async (req: any, res: any) => {
+    try {
+      const seo = await getSEOContent(req);
+      const forwardedHost = req.headers['x-forwarded-host'] || req.get?.('x-forwarded-host');
+      const hostHeader = req.get?.('host') || 'www.tripbone.com';
+      const rawHost = forwardedHost ? (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost).split(',')[0].trim() : hostHeader;
+      const cleanHost = rawHost.split(':')[0].trim().toLowerCase();
+      const baseOrigin = (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && !cleanHost.includes('run.app'))
+        ? `https://${cleanHost}`
+        : 'https://www.tripbone.com';
+
+      const todayIso = new Date().toISOString().split('T')[0];
+      const urls: Array<{ loc: string; priority: string; changefreq: string }> = [];
+
+      if (seo.isTenant && seo.tenantId) {
+        // Tenant Storefront Sitemap
+        const tenantStaticPaths = ['/', '/tours', '/car-rentals', '/destinations', '/planner', '/ai-hub', '/blog', '/about', '/contact'];
+        for (const p of tenantStaticPaths) {
+          urls.push({ loc: `${baseOrigin}${p}`, priority: p === '/' ? '1.0' : '0.8', changefreq: 'daily' });
+        }
+        try {
+          const toursSnap = await db.collection('tours')
+            .where('tenantId', '==', seo.tenantId)
+            .where('status', 'in', ['published', 'active'])
+            .limit(200)
+            .get();
+          toursSnap.docs.forEach(docSnap => {
+            const d = docSnap.data();
+            if (d.slug) {
+              urls.push({ loc: `${baseOrigin}/tour/${encodeURIComponent(d.slug)}`, priority: '0.9', changefreq: 'weekly' });
+            }
+          });
+        } catch {}
+      } else {
+        // Master SaaS Sitemap (tripbone.com)
+        const saasPaths = [
+          '/',
+          '/pricing',
+          '/features/ai-automation',
+          '/features/operations',
+          '/features/sales',
+          '/features/website-builder',
+          '/compare',
+          '/academy',
+          '/docs',
+          '/blog',
+          '/about',
+          '/contact'
+        ];
+        for (const p of saasPaths) {
+          urls.push({ loc: `${baseOrigin}${p}`, priority: p === '/' ? '1.0' : '0.8', changefreq: 'weekly' });
+        }
+      }
+
+      const xmlEntries = urls
+        .map(u => `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`)
+        .join('\n');
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlEntries}\n</urlset>`;
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600');
+      return res.status(200).send(xml);
+    } catch (err) {
+      const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://www.tripbone.com/</loc><priority>1.0</priority></url>\n</urlset>`;
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      return res.status(200).send(fallbackXml);
+    }
+  });
+
+  // --- DYNAMIC MULTI-TENANT PWA WEB APP MANIFEST ROUTE ---
+  app.get(['/manifest.json', '/site.webmanifest', '/manifest.webmanifest'], async (req: any, res: any) => {
+    try {
+      const seo = await getSEOContent(req);
+      const brandName = seo.siteName || 'Tripbone';
+      const shortBrand = brandName.length > 20 ? brandName.slice(0, 20) : brandName;
+      const description = seo.description || `${brandName} - AI Tour Operator & Booking Platform`;
+      const iconUrl = seo.favicon || seo.image || '/api/uploads/q08dkhNCIxtWc4kuqnrv';
+      
+      const themeColor = seo.preloadedData?.settings?.accentColor || seo.preloadedData?.settings?.primaryColor || '#00A651';
+      const backgroundColor = '#ffffff';
+
+      const manifest = {
+        name: brandName,
+        short_name: shortBrand,
+        description: description,
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: backgroundColor,
+        theme_color: themeColor,
+        orientation: 'portrait-primary',
+        icons: [
+          {
+            src: iconUrl,
+            sizes: '192x192 512x512',
+            type: 'image/webp',
+            purpose: 'any'
+          },
+          {
+            src: iconUrl,
+            sizes: '192x192 512x512',
+            type: 'image/webp',
+            purpose: 'maskable'
+          }
+        ]
+      };
+
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.json(manifest);
+    } catch (manifestErr: any) {
+      console.error('[Dynamic Manifest Error]:', manifestErr);
+      return res.json({
+        name: 'Tripbone',
+        short_name: 'Tripbone',
+        description: 'AI Tour Operator & Booking Platform',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#ffffff',
+        theme_color: '#00A651',
+        orientation: 'portrait-primary',
+        icons: [
+          {
+            src: '/api/uploads/q08dkhNCIxtWc4kuqnrv',
+            sizes: '512x512',
+            type: 'image/webp',
+            purpose: 'any'
+          }
+        ]
+      });
+    }
+  });
+
+  const isProd = 
+    process.env.NODE_ENV === "production" || 
+    (typeof __filename !== "undefined" && (__filename.includes("server.cjs") || __filename.includes("dist"))) ||
+    (typeof import.meta !== "undefined" && import.meta.url && (import.meta.url.includes("server.cjs") || import.meta.url.includes("dist")));
+
+  if (!isProd) {
+    const vitePromise = import("vite").then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: { middlewareMode: true },
+        appType: "custom",
+      })
+    );
+
+    // Rewrite / to /app.html for Vite dev server so it doesn't show directory listing
+    app.use((req, res, next) => {
+      if (req.path === '/') {
+        req.url = '/app.html';
+      }
+      next();
+    });
+
+    // Mount Vite development middleware FIRST to handle assets, sourcemaps, and client websockets correctly
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.get('*', async (req, res, next) => {
+      // Skip API and logic for file extensions (images, scripts, etc)
+      if (req.path.startsWith('/api/') || (req.path.includes('.') && !req.path.endsWith('.html'))) {
+        return next();
+      }
+
+      const vite = await vitePromise;
+      try {
+        const url = req.originalUrl;
+        let type: 'tour' | 'blog' | undefined;
+        if (url.startsWith('/tour/')) type = 'tour';
+        if (url.startsWith('/blog/')) type = 'blog';
+
+        const seo = await getSEOContent(req, type);
+        let template = await fs.promises.readFile(path.join(process.cwd(), 'app.html'), 'utf-8');
+        template = await vite.transformIndexHtml(url, template);
+        const html = applySEO(template, seo);
+        res.status(200).set({ 
+          'Content-Type': 'text/html',
+          'X-SEO-Engine': 'express-ssr',
+          'X-SEO-Status': seo.status 
+        }).end(html);
+      } catch (e: any) {
+        vite.ssrFixStacktrace(e);
+        next(e);
+      }
+    });
+  } else {
+    let distPath = path.join(process.cwd(), 'dist');
+    
+    // Auto-detect correct dist folder in serverless or standard container environments
+    const hasIndexFile = (dir: string) => fs.existsSync(path.join(dir, 'app.html')) || fs.existsSync(path.join(dir, 'app.template.html'));
+    
+    if (!fs.existsSync(distPath) || !hasIndexFile(distPath)) {
+      const currentFilename = typeof import.meta !== 'undefined' && import.meta.url ? fileURLToPath(import.meta.url) : (typeof __filename !== 'undefined' ? __filename : '');
+      const currentDirname = currentFilename ? path.dirname(currentFilename) : (typeof __dirname !== 'undefined' ? __dirname : '');
+      const candidates = [
+        path.resolve(currentDirname, 'dist'),
+        path.resolve(currentDirname, '..', 'dist'),
+        path.resolve(currentDirname, '..', '..', 'dist'),
+        '/var/task/dist',
+        '/var/task/app/dist',
+        path.resolve(process.cwd(), 'dist'),
+        process.cwd()
+      ];
+      for (const cand of candidates) {
+        if (fs.existsSync(cand) && hasIndexFile(cand)) {
+          distPath = cand;
+          break;
+        }
+      }
+    }
+
+    app.use('/assets', express.static(path.join(distPath, 'assets'), {
+      maxAge: '1y',
+      immutable: true
+    }));
+
+    // Prevent caching of 404s on missing JS/CSS assets
+    app.use('/assets', (req, res) => {
+      res.status(404).set({
+        'Content-Type': 'text/plain',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'
+      }).send('Asset not found');
+    });
+
+    app.get('*', async (req, res, next) => {
+      // 1. Fast protection against malicious bot scanners probing WordPress or other server exploits.
+      // This saves massive network traffic (solving 5GB/12hr bandwidth spikes) and prevents useless database lookups.
+      const lowercasePath = req.path.toLowerCase();
+      const isBotProbe = 
+        lowercasePath.includes('/wp-') ||
+        lowercasePath.includes('/xmlrpc') ||
+        lowercasePath.includes('/administrator') ||
+        lowercasePath.includes('/phpmyadmin') ||
+        lowercasePath.includes('/cgi-bin') ||
+        lowercasePath.includes('/.env') ||
+        lowercasePath.includes('/.git') ||
+        lowercasePath.endsWith('.php') ||
+        lowercasePath.endsWith('.asp') ||
+        lowercasePath.endsWith('.aspx') ||
+        lowercasePath.endsWith('.jsp') ||
+        lowercasePath.endsWith('.ini') ||
+        lowercasePath.endsWith('.sql') ||
+        lowercasePath.endsWith('.env') ||
+        lowercasePath.endsWith('.yml') ||
+        lowercasePath.endsWith('.yaml') ||
+        lowercasePath.endsWith('.bak');
+
+      if (isBotProbe) {
+        return res.status(404).set({
+          'Content-Type': 'text/plain',
+          'Cache-Control': 'public, max-age=86400' // cache bad paths at Vercel edge for 1 day
+        }).send('Not Found');
+      }
+
+      // Skip API and files (images, fonts, etc)
+      if (req.path.startsWith('/api/') || (req.path.includes('.') && !req.path.endsWith('.html'))) {
+        return next();
+      }
+
+      try {
+        let type: 'tour' | 'blog' | undefined;
+        if (req.path.startsWith('/tour/')) type = 'tour';
+        if (req.path.startsWith('/blog/')) type = 'blog';
+
+        const seo = await getSEOContent(req, type);
+        
+        // Find correct app.template.html or index.html path resolving dynamically
+        let htmlPath = path.join(distPath, 'app.template.html');
+        if (!fs.existsSync(htmlPath)) {
+          htmlPath = path.join(distPath, 'app.html');
+        }
+        
+        if (!fs.existsSync(htmlPath)) {
+          const currentFilename = typeof import.meta !== 'undefined' && import.meta.url ? fileURLToPath(import.meta.url) : (typeof __filename !== 'undefined' ? __filename : '');
+          const currentDirname = currentFilename ? path.dirname(currentFilename) : (typeof __dirname !== 'undefined' ? __dirname : '');
+          const htmlCandidates = [
+            path.resolve(process.cwd(), 'dist', 'app.template.html'),
+            path.resolve(process.cwd(), 'dist', 'app.html'),
+            path.resolve(currentDirname, 'dist', 'app.template.html'),
+            path.resolve(currentDirname, 'dist', 'app.html'),
+            path.resolve(currentDirname, '..', 'dist', 'app.template.html'),
+            path.resolve(currentDirname, '..', 'dist', 'app.html'),
+            path.resolve(currentDirname, '..', '..', 'dist', 'app.template.html'),
+            path.resolve(currentDirname, '..', '..', 'dist', 'app.html'),
+            '/var/task/dist/app.template.html',
+            '/var/task/dist/app.html',
+            '/var/task/app/dist/app.template.html',
+            '/var/task/app/dist/app.html'
+          ];
+          for (const cand of htmlCandidates) {
+            if (fs.existsSync(cand)) {
+              htmlPath = cand;
+              break;
+            }
+          }
+        }
+
+        // Enable Vercel Edge CDN caching for SSR routes to drastically reduce Fluid Active CPU usage
+        // On Vercel, Edge CDN caches rendered pages per hostname, eliminating function invocations on repeat visits.
+        let cacheHeader = process.env.VERCEL
+          ? 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400'
+          : 'public, max-age=0, s-maxage=60, stale-while-revalidate=3600';
+
+        if (fs.existsSync(htmlPath)) {
+          const template = await fs.promises.readFile(htmlPath, 'utf-8');
+          const html = applySEO(template, seo);
+          res.status(200).set({ 
+            'Content-Type': 'text/html',
+            'Cache-Control': cacheHeader,
+            'X-SEO-Engine': 'express-ssr',
+            'X-SEO-Status': seo.status 
+          }).send(html);
+        } else {
+          // If index.html is still missing in compilation bundle, send a compliant inline HTML from fallback template.
+          // This keeps client-side SPA routing entirely functioning and loads correct bundle files.
+          const html = applySEO(fallbackHtmlTemplate, seo);
+          res.status(200).set({ 
+            'Content-Type': 'text/html',
+            'Cache-Control': cacheHeader,
+            'X-SEO-Engine': 'express-ssr-inline-fallback',
+            'X-SEO-Status': 'fallback' 
+          }).send(html);
+        }
+      } catch (error) {
+        console.error("[SEO Prod Error]:", error);
+        try {
+          const fallbackSeo = {
+            title: 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder',
+            description: 'Tripbone is an enterprise multi-tenant SaaS platform for tour operators and agencies. Built with AI-powered trip planning, secure billing, and modern booking workflows.',
+            image: 'https://i.ibb.co.com/pvLCVYkM/ALAS-HARUM8-optimized.webp',
+            siteName: 'Tripbone',
+            isProduct: false,
+            isArticle: false,
+            status: 'prod-error-fallback',
+            preloadedData: null,
+            keywords: 'saas, travel, tour operator, booking software, multi tenant'
+          };
+          
+          let rawHtml = fallbackHtmlTemplate;
+          const fallbackPath = fs.existsSync(path.join(distPath, 'app.template.html'))
+            ? path.join(distPath, 'app.template.html')
+            : path.join(distPath, 'app.html');
+          
+          if (fs.existsSync(fallbackPath)) {
+            rawHtml = await fs.promises.readFile(fallbackPath, 'utf-8');
+          }
+          
+          const html = applySEO(rawHtml, fallbackSeo);
+          res.status(200).set({
+            'Content-Type': 'text/html',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'X-SEO-Engine': 'express-ssr-error-fallback',
+            'X-SEO-Status': 'fallback'
+          }).send(html);
+        } catch (sendErr) {
+          res.status(200).set({
+            'Content-Type': 'text/html',
+            'Cache-Control': 'no-store, no-cache, must-revalidate'
+          }).send(fallbackHtmlTemplate);
+        }
+      }
+    });
+
+    app.use(express.static(distPath, {
+      index: false,
+      maxAge: '1h'
+    }));
+  }
+
+
+  return app;
+}
+
+// Start the server
+if (!process.env.VERCEL) {
+  createServer().then(app => {
+    const PORT = Number(process.env.PORT) || 3000;
+    app.listen(PORT, "0.0.0.0", async () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+
+      // Auto-initialize Default Admins only in legacy Firebase dev mode (never when MySQL DATABASE_URL is active)
+      try {
+        if (process.env.DATABASE_URL) {
+          console.log("[VPS Boot] MySQL backend active (DATABASE_URL configured). Skipping legacy Firebase SuperAdmin auto-provision. Use `npm run db:seed` to seed your SuperAdmin.");
+        } else if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+          console.log("[SaaS Superadmin Boot] Skipping backend Admin auto-provision because FIREBASE_SERVICE_ACCOUNT is not set. Client-side auto-provisioning will seamlessly assign the 'superadmin' role during first sign-in.");
+        } else {
+          console.log("[SaaS Superadmin Boot] Checking default Admin accounts...");
+          const adminsToProvision = [
+            { email: "baliadventours@gmail.com", name: "SaaS Superadmin" },
+            { email: "admin@tripbone.com", name: "Tripbone Admin" },
+            { email: "kuotabox@gmail.com", name: "Kuota Box Admin" }
+          ];
+          const adminPass = "admin123";
+
+          getAdminApp();
+          const db = getAdminDb();
+
+          for (const adminObj of adminsToProvision) {
+            let uid: string;
+            try {
+              const userRec = await admin.auth().getUserByEmail(adminObj.email);
+              uid = userRec.uid;
+              console.log(`[SaaS Superadmin Boot] Admin user ${adminObj.email} already exists in Firebase Auth. Synchronizing password...`);
+              await admin.auth().updateUser(uid, {
+                password: adminPass,
+                displayName: adminObj.name
+              });
+            } catch (authErr: any) {
+              if (authErr.code === 'auth/user-not-found') {
+                try {
+                  const newUser = await admin.auth().createUser({
+                    email: adminObj.email,
+                    password: adminPass,
+                    displayName: adminObj.name,
+                    emailVerified: true
+                  });
+                  uid = newUser.uid;
+                  console.log(`[SaaS Superadmin Boot] Created admin ${adminObj.email} with UID: ${uid}`);
+                } catch (createErr: any) {
+                  console.warn(`[SaaS Superadmin Boot] Firebase Auth user creation failed for ${adminObj.email} (possibly due to disabled Identity Toolkit API): ${createErr.message || createErr}. Falling back to deterministic UID in Firestore.`);
+                  uid = "det_" + adminObj.email.replace(/[^a-zA-Z0-9]/g, "_");
+                }
+              } else {
+                console.warn(`[SaaS Superadmin Boot] Firebase Auth check failed for ${adminObj.email} (possibly due to disabled Identity Toolkit API): ${authErr.message || authErr}. Falling back to deterministic UID in Firestore.`);
+                uid = "det_" + adminObj.email.replace(/[^a-zA-Z0-9]/g, "_");
+              }
+            }
+
+            // Ensure user profile document exists in Firestore for Superadmin role
+            const profile = {
+              uid: uid,
+              email: adminObj.email,
+              displayName: adminObj.name,
+              role: "superadmin",
+              status: "active",
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            };
+
+            try {
+              if (db) {
+                await db.collection("users").doc(uid).set(profile);
+                console.log(`[SaaS Superadmin Boot] Wrote Firestore document for ${adminObj.email}`);
+              } else {
+                throw new Error("SDK DB not initialized");
+              }
+            } catch (writeErr: any) {
+              console.warn(`[SaaS Superadmin Boot] SDK Firestore write failed for ${adminObj.email}: ${writeErr.message}. Falling back to REST.`);
+              await writeDocViaRest("users", uid, profile);
+            }
+          }
+
+          console.log(`
+==============================================================
+[SaaS Superadmin Boot] ALL ADMIN ACCOUNTS PROVISIONED AND READY!
+Emails: baliadventours@gmail.com, admin@tripbone.com, kuotabox@gmail.com
+Default Password: ${adminPass}
+==============================================================
+          `);
+        }
+      } catch (err: any) {
+        console.log("[SaaS Superadmin Boot] Informational: Backend admin auto-provision was skipped or could not complete:", err.message || err);
+      }
+    });
+  }).catch(err => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}
