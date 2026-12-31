@@ -381,20 +381,36 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             }));
           }
 
-          if (resolved.isMaster || !resolved.tenant) {
+          if (resolved.isMaster) {
             setTenant(null);
             setSiteSettings(null);
             setTenantIdInternal(null);
             setActiveTenantId(null);
-            setIsMaster(Boolean(!customDomain && !slug));
+            setIsMaster(true);
             setIsImpersonating(false);
-            if (customDomain || slug) {
-              setError(`We couldn't find the tenant space for "${slug || customDomain}".`);
-            }
+            setError(null);
+            tenantLogger.setContext({
+              tenantId: null,
+              tenantSlug: null,
+              isMaster: true,
+              isImpersonating: false,
+            });
+            setLoading(false);
+            return;
+          }
+
+          if (!resolved.tenant) {
+            setTenant(null);
+            setSiteSettings(null);
+            setTenantIdInternal(null);
+            setActiveTenantId(null);
+            setIsMaster(false);
+            setIsImpersonating(false);
+            setError(`We couldn't find the tenant space for "${slug || customDomain || window.location.hostname}".`);
             tenantLogger.setContext({
               tenantId: null,
               tenantSlug: slug || null,
-              isMaster: Boolean(!customDomain && !slug),
+              isMaster: false,
               isImpersonating: false,
             });
             setLoading(false);

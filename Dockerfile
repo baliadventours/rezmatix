@@ -5,8 +5,8 @@ WORKDIR /app
 
 # 1. Install all dependencies for building SPA + Express bundle
 FROM base AS deps
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json package-lock.json* ./
+RUN npm install --no-audit --no-fund
 
 # 2. Build Vite frontend + esbuild server & seed bundles
 FROM deps AS builder
@@ -22,8 +22,8 @@ ENV PORT=3000
 
 RUN addgroup -S tripbone && adduser -S tripbone -G tripbone
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+COPY package.json package-lock.json* ./
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public

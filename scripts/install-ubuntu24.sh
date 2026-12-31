@@ -125,7 +125,7 @@ MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
 MYSQL_DATABASE=tripbone
 MYSQL_USER=tripbone
 MYSQL_PASSWORD=${MYSQL_PASSWORD}
-DATABASE_URL=mysql://tripbone:${MYSQL_PASSWORD}@mysql:3306/tripbone
+DATABASE_URL=mysql://tripbone:${MYSQL_PASSWORD}@mysql:3306/tripbone?allowPublicKeyRetrieval=true
 
 # Redis 7
 REDIS_URL=redis://redis:6379

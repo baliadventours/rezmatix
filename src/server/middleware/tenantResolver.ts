@@ -41,10 +41,12 @@ function normalizeHost(rawHost: string | undefined): string {
 
 function isPlatformMasterHost(host: string): boolean {
   const primary = serverEnv.PRIMARY_DOMAIN.toLowerCase();
+  const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
   return (
     !host ||
     host === "localhost" ||
     host === "127.0.0.1" ||
+    isIpv4 ||
     host === primary ||
     host === `www.${primary}` ||
     host === `app.${primary}` ||

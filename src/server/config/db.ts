@@ -12,6 +12,19 @@ export function isMysqlConfigured(): boolean {
   return Boolean(serverEnv.DATABASE_URL && serverEnv.DATABASE_URL.startsWith("mysql"));
 }
 
+function normalizeLocalMysqlUri(rawUri: string): string {
+  try {
+    const u = new URL(rawUri);
+    const isLocalOrDocker = ["mysql", "127.0.0.1", "localhost"].includes(u.hostname);
+    if (isLocalOrDocker && !u.searchParams.has("ssl") && !u.searchParams.has("allowPublicKeyRetrieval")) {
+      u.searchParams.set("allowPublicKeyRetrieval", "true");
+    }
+    return u.toString();
+  } catch {
+    return rawUri;
+  }
+}
+
 export function getMysqlPool(): mysql.Pool {
   if (poolInstance) return poolInstance;
   if (!serverEnv.DATABASE_URL) {
@@ -19,7 +32,7 @@ export function getMysqlPool(): mysql.Pool {
   }
 
   poolInstance = mysql.createPool({
-    uri: serverEnv.DATABASE_URL,
+    uri: normalizeLocalMysqlUri(serverEnv.DATABASE_URL),
     waitForConnections: true,
     connectionLimit: 20,
     maxIdle: 10,
