@@ -35,7 +35,7 @@ import { RezmatixLogo } from '../components/SaaS/RezmatixLogo';
 
 export default function SaaSHome() {
   const { setPreviewTenant } = useTenant();
-  const { authMode, loginWithEmail, registerWithEmail, logout: authLogout, user: authContextUser } = useAuth();
+  const { authMode, loginWithEmail, registerWithEmail, logout: authLogout, user: authContextUser, profile: authContextProfile } = useAuth();
   const { settings, globalBrand } = useSettings();
   const brandColor = globalBrand?.brandColor || '#1db3cd';
   const [announcements, setAnnouncements] = useState<any[]>([]);
@@ -462,6 +462,23 @@ export default function SaaSHome() {
 
   // Fetch and subscribe to registered tenants and metadata in real time
   useEffect(() => {
+    if (authMode === 'mysql') {
+      // Load public billing plans only; tenants are fetched via authenticated /api/v1/my-workspaces below
+      let active = true;
+      v1Api.billingPlans.list()
+        .then((list) => {
+          if (active && Array.isArray(list) && list.length > 0) {
+            setPlans(list.map((p: any) => ({ ...p, interval: p.interval || 'monthly' })));
+          }
+        })
+        .catch((err) => {
+          console.warn("Billing plans load warning:", err);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     setLoadingTenants(true);
 
     // Subscribe to real-time tenants updates
@@ -505,7 +522,40 @@ export default function SaaSHome() {
       unsubInvoices();
       unsubPlans();
     };
-  }, []);
+  }, [authMode]);
+
+  // In MySQL mode, load the authenticated user's own workspaces whenever auth state changes
+  useEffect(() => {
+    if (authMode !== 'mysql') return;
+    if (!currentUser) {
+      setTenants([]);
+      setLoadingTenants(false);
+      return;
+    }
+
+    let active = true;
+    setLoadingTenants(true);
+    v1Api.tenant.listMine()
+      .then((rows) => {
+        if (!active) return;
+        const list = Array.isArray(rows) ? rows : [];
+        setTenants((prev) => {
+          if (list.length > 0) return list;
+          // Preserve any freshly provisioned workspace in memory during token handoff
+          return prev;
+        });
+      })
+      .catch((err) => {
+        console.warn("[SaaSHome] Failed to load MySQL workspaces:", err);
+      })
+      .finally(() => {
+        if (active) setLoadingTenants(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authMode, currentUser?.uid, currentUser?.email]);
 
   const handleLaunchSSO = async (tenantSlug: string, customDomain?: string, redirectPath?: string) => {
     const userObj = auth.currentUser || currentUser;
@@ -513,6 +563,21 @@ export default function SaaSHome() {
     setSsoRedirecting(tenantSlug);
     setError(null);
     try {
+      if (authMode === 'mysql') {
+        const baseUrl = getStorefrontUrl(tenantSlug, customDomain).replace(/\/$/, '');
+        const targetPath = redirectPath || '/admin';
+        const targetUrl = `${baseUrl}/login?redirect=${encodeURIComponent(targetPath)}`;
+        const a = document.createElement('a');
+        a.href = targetUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setSsoRedirecting(null);
+        return;
+      }
+
       const idToken = typeof userObj.getIdToken === 'function' ? await userObj.getIdToken() : (auth.currentUser ? await auth.currentUser.getIdToken() : '');
       
       const res = await fetch('/api/auth/sso', {
@@ -930,43 +995,67 @@ export default function SaaSHome() {
         successUrl = `${protocol}//app.${host.replace('app.', '')}/?billing_setup=success&tenant=${formData.slug}`;
       }
 
-      // Automatically activate 0 payment 7-day trial and write initial SaaS invoice to Firestore!
+      // Automatically activate 0 payment 7-day trial and register workspace in state
       const newTenantId = result.tenantId || `tenant_${formData.slug}`;
-      const calculatedPrice = getPlanPrice(formData.plan || 'starter', billingInterval, plans);
-      const formattedName = formatPlanName(formData.plan || 'starter', plans, billingInterval);
-      const generatedNo = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
-      const invId = `${newTenantId}_${generatedNo}`;
-      const isLife = billingInterval === 'lifetime';
+      const newTenantRecord: Tenant = result.tenant || ({
+        id: newTenantId,
+        companyName: formData.companyName,
+        slug: formData.slug,
+        plan: formData.plan || 'starter',
+        billingInterval,
+        status: 'trial',
+        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        adminEmail: (formData.adminEmail || currentUser?.email || '').toLowerCase(),
+        primaryColor: formData.primaryColor,
+        secondaryColor: formData.secondaryColor,
+        currency: formData.currency || 'USD',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as Tenant);
 
-      try {
-        await setDoc(doc(db, 'invoices', invId), {
-          id: invId,
-          tenantId: newTenantId,
-          tenantName: formData.companyName,
-          no: generatedNo,
-          invoiceNumber: generatedNo,
-          invoiceDate: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
-          dueDate: isLife ? 'Lifetime Access' : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
-          amount: `$${calculatedPrice}.00`,
-          paidAmount: '$0.00',
-          balanceDue: `$${calculatedPrice}.00`,
-          status: 'UNPAID',
-          plan: `${formattedName} (${billingInterval.toUpperCase()})`,
-          planSlug: formData.plan || 'starter',
-          billingInterval: billingInterval,
-          type: 'saas_subscription',
-          isTrialInvoice: true,
-          trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          customer: {
-            name: formData.companyName,
-            email: formData.adminEmail || currentUser?.email || ''
-          },
-          paymentMethod: 'Instant Card / Bank Transfer',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (invErr) {
-        console.warn("Direct Firestore initial invoice creation notice:", invErr);
+      setTenants((prev) => {
+        const filtered = prev.filter((t) => t.id !== newTenantRecord.id && t.slug !== newTenantRecord.slug);
+        return [newTenantRecord, ...filtered];
+      });
+      setSelectedWorkspaceId(newTenantRecord.id);
+
+      if (authMode !== 'mysql') {
+        const calculatedPrice = getPlanPrice(formData.plan || 'starter', billingInterval, plans);
+        const formattedName = formatPlanName(formData.plan || 'starter', plans, billingInterval);
+        const generatedNo = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+        const invId = `${newTenantId}_${generatedNo}`;
+        const isLife = billingInterval === 'lifetime';
+
+        try {
+          await setDoc(doc(db, 'invoices', invId), {
+            id: invId,
+            tenantId: newTenantId,
+            tenantName: formData.companyName,
+            no: generatedNo,
+            invoiceNumber: generatedNo,
+            invoiceDate: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+            dueDate: isLife ? 'Lifetime Access' : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+            amount: `$${calculatedPrice}.00`,
+            paidAmount: '$0.00',
+            balanceDue: `$${calculatedPrice}.00`,
+            status: 'UNPAID',
+            plan: `${formattedName} (${billingInterval.toUpperCase()})`,
+            planSlug: formData.plan || 'starter',
+            billingInterval: billingInterval,
+            type: 'saas_subscription',
+            isTrialInvoice: true,
+            trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+            customer: {
+              name: formData.companyName,
+              email: formData.adminEmail || currentUser?.email || ''
+            },
+            paymentMethod: 'Instant Card / Bank Transfer',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } catch (invErr) {
+          console.warn("Direct Firestore initial invoice creation notice:", invErr);
+        }
       }
 
       trackPostHogWorkspaceProvisioned({
@@ -1033,7 +1122,8 @@ export default function SaaSHome() {
   const userWorkspaces = currentUser
     ? tenants.filter(t => 
         (t as any).adminEmail?.toLowerCase() === currentUser.email?.toLowerCase() ||
-        (t as any).email?.toLowerCase() === currentUser.email?.toLowerCase()
+        (t as any).email?.toLowerCase() === currentUser.email?.toLowerCase() ||
+        ((authContextProfile as any)?.tenantId && t.id === (authContextProfile as any).tenantId)
       )
     : [];
 
@@ -2252,7 +2342,18 @@ export default function SaaSHome() {
   const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(currentUser?.email?.toLowerCase() || '');
   const isEmailVerified = currentUser?.emailVerified || isSuperAdminEmail;
 
-  if (currentUser && (!showDashboard || userWorkspaces.length === 0 || step > 1)) {
+  if (currentUser && loadingTenants && !trialActivated && step === 1) {
+    return (
+      <div className="min-h-screen bg-[#05231D] text-white flex items-center justify-center font-sans">
+        <div className="text-center space-y-3">
+          <div className="w-8 h-8 border-2 border-[#9AE600] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm text-[#A2C1B7]">Loading your workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUser && (!showDashboard || userWorkspaces.length === 0 || step > 1 || trialActivated)) {
     return (
       <div className="min-h-screen bg-white text-[#06231D] flex flex-col lg:flex-row font-sans select-none selection:bg-[#9AE600] selection:text-[#05231D]">
         <Helmet>
@@ -2547,18 +2648,27 @@ export default function SaaSHome() {
                   <div className="pt-2">
                     <button
                       onClick={async () => {
-                        setTrialActivated(false);
-                        setStep(1);
                         try {
-                          const querySnapshot = await getDocs(collection(db, 'tenants'));
-                          const tenantList: Tenant[] = [];
-                          querySnapshot.forEach((docSnap) => {
-                            tenantList.push({ id: docSnap.id, ...(docSnap.data() as any) });
-                          });
-                          setTenants(tenantList);
+                          if (authMode === 'mysql') {
+                            const rows = await v1Api.tenant.listMine();
+                            if (Array.isArray(rows) && rows.length > 0) {
+                              setTenants(rows);
+                            }
+                          } else {
+                            const querySnapshot = await getDocs(collection(db, 'tenants'));
+                            const tenantList: Tenant[] = [];
+                            querySnapshot.forEach((docSnap) => {
+                              tenantList.push({ id: docSnap.id, ...(docSnap.data() as any) });
+                            });
+                            if (tenantList.length > 0) {
+                              setTenants(tenantList);
+                            }
+                          }
                         } catch (e) {
                           console.error(e);
                         }
+                        setTrialActivated(false);
+                        setStep(1);
                         setShowDashboard(true);
                       }}
                       className="w-full py-3.5 bg-[#1D1D1F] hover:bg-black text-white font-semibold text-xs rounded-full transition-colors cursor-pointer"

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import dns from "dns/promises";
 import { z } from "zod";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or, desc } from "drizzle-orm";
 import { getMysqlDb } from "../../config/db.js";
 import { serverEnv } from "../../config/env.js";
 import {
@@ -277,6 +277,42 @@ router.post("/workspaces/provision", optionalAuth, async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: { code: "INTERNAL_ERROR", message: "Workspace provisioning failed." },
+    });
+  }
+});
+
+// GET /api/v1/my-workspaces (Returns workspaces owned by the authenticated user, or all for superadmin)
+router.get("/my-workspaces", requireAuth, async (req, res) => {
+  try {
+    const db = getMysqlDb();
+    if (req.authUser!.role === "superadmin") {
+      const rows = await db
+        .select()
+        .from(tenants)
+        .orderBy(desc(tenants.createdAt))
+        .limit(500);
+      return res.json({ ok: true, data: rows });
+    }
+
+    const emailLower = req.authUser!.email.toLowerCase();
+    const conditions = [eq(tenants.adminEmail, emailLower)];
+    if (req.authUser!.tenantId) {
+      conditions.push(eq(tenants.id, req.authUser!.tenantId));
+    }
+
+    const rows = await db
+      .select()
+      .from(tenants)
+      .where(conditions.length === 1 ? conditions[0] : or(...conditions))
+      .orderBy(desc(tenants.createdAt))
+      .limit(100);
+
+    return res.json({ ok: true, data: rows });
+  } catch (err) {
+    console.error("[Tenants] List my workspaces failed:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Unable to load your workspaces." },
     });
   }
 });

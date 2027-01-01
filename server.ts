@@ -3185,9 +3185,17 @@ export async function createServer() {
         const tenantId = `tenant_${cleanSlug}_${Date.now().toString(36)}`.slice(0, 64);
         const ownerUserId = generateId("usr");
         const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-        const passwordHash = adminPassword
+        let passwordHash = adminPassword
           ? await hashPassword(String(adminPassword))
           : null;
+        if (!passwordHash && caller && !isSuperAdminCaller) {
+          const callerCreds = await mysqlDb
+            .select({ passwordHash: mysqlUsers.passwordHash })
+            .from(mysqlUsers)
+            .where(eq(mysqlUsers.id, caller.id))
+            .limit(1);
+          passwordHash = callerCreds[0]?.passwordHash ?? null;
+        }
         const ownerDisplayName = String(adminName || cleanCompany || targetEmail.split("@")[0]).trim().slice(0, 180);
 
         await mysqlDb.transaction(async (tx) => {
@@ -3272,6 +3280,21 @@ export async function createServer() {
           slug: cleanSlug,
           uid: ownerUserId,
           accessToken,
+          tenant: {
+            id: tenantId,
+            companyName: cleanCompany,
+            slug: cleanSlug,
+            plan: String(plan || "starter").trim().slice(0, 40),
+            billingInterval: dbInterval,
+            status: dbStatus,
+            trialEndsAt: trialEndsAt.toISOString(),
+            adminEmail: targetEmail,
+            primaryColor: String(primaryColor || "#FF7A00").slice(0, 20),
+            secondaryColor: String(secondaryColor || "#1F3B1F").slice(0, 20),
+            currency: String(currency || "USD").slice(0, 10),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
         });
       }
 

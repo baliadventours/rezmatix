@@ -232,7 +232,7 @@ export async function bridgeGetCollection(path: string): Promise<CompatQuerySnap
       case "media":
         return makeQuerySnap(await v1Api.media.list());
       case "tenants":
-        return makeQuerySnap(await v1Api.superadmin.listTenants());
+        return makeQuerySnap(await v1Api.tenant.listMine());
       case "billingPlans":
         return makeQuerySnap(await v1Api.billingPlans.list());
       case "clientShowcase":

@@ -49,6 +49,7 @@ export const v1Api = {
         "/api/v1/tenant/resolve",
         { tenantSlug, skipAuthRefresh: true }
       ),
+    listMine: () => apiRequest<any[]>("/api/v1/my-workspaces"),
     provisionWorkspace: (payload: {
       companyName: string;
       slug: string;
