@@ -1,111 +1,249 @@
-import admin from "firebase-admin";
+import { eq } from "drizzle-orm";
 import { getAdminDb, getDocViaRest } from "../firebaseAdmin.js";
+import { getMysqlDb, isMysqlConfigured } from "../../server/config/db.js";
+import {
+  communicationSettings as communicationSettingsTable,
+  globalSettings as globalSettingsTable,
+  siteSettings as siteSettingsTable,
+  tenants as tenantsTable,
+} from "../../server/db/schema/index.js";
+import { decryptSecretJson } from "../../server/services/crypto.js";
 import { EmailConfig } from "./types.js";
 
 /**
- * Loads Email Configuration from Settings document and parses standard fallbacks.
+ * Loads Email Configuration from MySQL (when configured) or Firestore Settings document,
+ * and parses standard environment variable fallbacks.
  */
 export async function resolveEmailConfig(tenantId?: string | null): Promise<EmailConfig> {
-  const db = getAdminDb();
   let globalSettings: any = null;
+  const isGlobalScope = !tenantId || tenantId === 'global';
 
-  try {
+  if (isMysqlConfigured()) {
     try {
-      const settingsDoc = await db.collection('communicationSettings').doc(tenantId || 'global').get();
-      if (settingsDoc.exists) {
-        globalSettings = settingsDoc.data();
+      const mysqlDb = getMysqlDb();
+      let tenantUrl = process.env.APP_URL || process.env.VITE_APP_URL || "https://rezmatix.com";
+      if (!tenantUrl.startsWith("http")) tenantUrl = "https://" + tenantUrl;
+      tenantUrl = tenantUrl.replace(/\/$/, "");
+      let tenantSlug = "";
+
+      if (isGlobalScope) {
+        const rows = await mysqlDb
+          .select()
+          .from(globalSettingsTable)
+          .where(eq(globalSettingsTable.key, "communication_global"))
+          .limit(1);
+
+        const stored = (rows[0]?.valueJson || null) as Record<string, unknown> | null;
+        if (stored) {
+          let decryptedApiKey = "";
+          let decryptedGmailPassword = "";
+          if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
+            try {
+              const secrets = decryptSecretJson<{ emailApiKey?: string; gmailAppPassword?: string }>(
+                stored.secretsEncrypted
+              );
+              decryptedApiKey = typeof secrets?.emailApiKey === "string" ? secrets.emailApiKey.trim() : "";
+              decryptedGmailPassword =
+                typeof secrets?.gmailAppPassword === "string" ? secrets.gmailAppPassword.trim() : "";
+            } catch (decErr: any) {
+              console.warn("[Email Resolver] Failed to decrypt global email secrets:", decErr?.message || decErr);
+            }
+          }
+
+          globalSettings = {
+            emailProvider: typeof stored.emailProvider === "string" ? stored.emailProvider : undefined,
+            senderEmail: typeof stored.senderEmail === "string" ? stored.senderEmail : undefined,
+            senderName: typeof stored.senderName === "string" ? stored.senderName : undefined,
+            adminNotificationEmail:
+              typeof stored.adminNotificationEmail === "string" ? stored.adminNotificationEmail : undefined,
+            emailApiKey: decryptedApiKey || undefined,
+            gmailAppPassword: decryptedGmailPassword || undefined,
+            tenantUrl,
+            tenantSlug,
+          };
+        } else {
+          globalSettings = { tenantUrl, tenantSlug };
+        }
+      } else {
+        const [commRows, siteRows, tenantRows] = await Promise.all([
+          mysqlDb
+            .select()
+            .from(communicationSettingsTable)
+            .where(eq(communicationSettingsTable.tenantId, tenantId))
+            .limit(1),
+          mysqlDb
+            .select()
+            .from(siteSettingsTable)
+            .where(eq(siteSettingsTable.tenantId, tenantId))
+            .limit(1),
+          mysqlDb
+            .select()
+            .from(tenantsTable)
+            .where(eq(tenantsTable.id, tenantId))
+            .limit(1),
+        ]);
+
+        const comm = commRows[0];
+        const site = siteRows[0];
+        const tenant = tenantRows[0];
+
+        let decryptedSecrets: Record<string, unknown> = {};
+        if (comm?.secretsEncrypted) {
+          try {
+            decryptedSecrets = decryptSecretJson<Record<string, unknown>>(comm.secretsEncrypted) || {};
+          } catch (decErr: any) {
+            console.warn(`[Email Resolver] Failed to decrypt tenant ${tenantId} email secrets:`, decErr?.message || decErr);
+          }
+        }
+
+        if (tenant) {
+          tenantSlug = tenant.slug || "";
+          if (tenant.customDomain) {
+            let domain = tenant.customDomain;
+            if (!domain.startsWith("http")) domain = "https://" + domain;
+            tenantUrl = domain.replace(/\/$/, "");
+          } else if (tenant.slug) {
+            const primaryDomain = (process.env.PRIMARY_DOMAIN || "rezmatix.com").replace(/^https?:\/\//, "").replace(/\/$/, "");
+            tenantUrl = `https://${tenant.slug}.${primaryDomain}`;
+          }
+        }
+
+        const manualPay = (tenant?.manualPaymentJson || {}) as Record<string, unknown>;
+        const contact = (tenant?.contactJson || {}) as { email?: string; phone?: string; address?: string };
+
+        globalSettings = {
+          emailProvider: comm?.emailProvider && comm.emailProvider !== "none" ? comm.emailProvider : undefined,
+          emailApiKey:
+            typeof decryptedSecrets.emailApiKey === "string" ? decryptedSecrets.emailApiKey.trim() : undefined,
+          gmailUser:
+            typeof decryptedSecrets.gmailUser === "string" ? decryptedSecrets.gmailUser.trim() : undefined,
+          gmailAppPassword:
+            typeof decryptedSecrets.gmailAppPassword === "string"
+              ? decryptedSecrets.gmailAppPassword.trim()
+              : undefined,
+          senderEmail: comm?.senderEmail || undefined,
+          senderName: comm?.senderName || undefined,
+          adminNotificationEmail: comm?.adminNotificationEmail || tenant?.adminEmail || undefined,
+          siteName: site?.siteName || tenant?.companyName || undefined,
+          companyName: tenant?.companyName || undefined,
+          logo: tenant?.logoUrl || undefined,
+          officeAddress: contact.address || undefined,
+          supportEmail: site?.supportEmail || contact.email || tenant?.adminEmail || undefined,
+          supportPhone: site?.supportPhone || contact.phone || undefined,
+          primaryColor: tenant?.primaryColor || undefined,
+          secondaryColor: tenant?.secondaryColor || undefined,
+          bankName: typeof manualPay.bankName === "string" ? manualPay.bankName : undefined,
+          accountNumber: typeof manualPay.accountNumber === "string" ? manualPay.accountNumber : undefined,
+          accountHolder: typeof manualPay.accountHolder === "string" ? manualPay.accountHolder : undefined,
+          swiftCode: typeof manualPay.swiftCode === "string" ? manualPay.swiftCode : undefined,
+          bankInstructions: typeof manualPay.bankInstructions === "string" ? manualPay.bankInstructions : undefined,
+          tenantUrl,
+          tenantSlug,
+        };
       }
-    } catch (e: any) {
-      console.warn(`[Email Resolver] Fetching communicationSettings/${tenantId || 'global'} via Admin SDK failed, falling back to REST:`, e.message || e);
-      globalSettings = await getDocViaRest('communicationSettings', tenantId || 'global');
+    } catch (mysqlErr: any) {
+      console.error("[Email Resolver] MySQL fetch FAILED:", mysqlErr?.message || mysqlErr);
     }
-    
-    let siteData: any = null;
+  } else {
+    const db = getAdminDb();
     try {
-      const siteSettingsDoc = await db.collection('settings').doc(tenantId || 'general').get();
-      if (siteSettingsDoc.exists) {
-        siteData = siteSettingsDoc.data();
-      }
-    } catch (e: any) {
-      console.warn(`[Email Resolver] Fetching settings/${tenantId || 'general'} via Admin SDK failed, falling back to REST:`, e.message || e);
-      siteData = await getDocViaRest('settings', tenantId || 'general');
-    }
-
-    if (siteData) {
-      globalSettings = {
-        ...globalSettings,
-        siteName: siteData.siteName,
-        logo: siteData.logoURL || siteData.logoUrl || siteData.logo,
-        officeAddress: siteData.officeAddress,
-        supportEmail: siteData.supportEmail,
-        supportPhone: siteData.supportPhone,
-        primaryColor: siteData.primaryColor,
-        secondaryColor: siteData.secondaryColor
-      };
-    }
-
-    let paymentData: any = null;
-    try {
-      const paymentSettingsDoc = await db.collection('settings').doc('payment_' + (tenantId || 'global')).get();
-      if (paymentSettingsDoc.exists) {
-        paymentData = paymentSettingsDoc.data();
-      }
-    } catch (e: any) {
-      console.warn(`[Email Resolver] Fetching settings/payment_${tenantId || 'global'} via Admin SDK failed, falling back to REST:`, e.message || e);
-      paymentData = await getDocViaRest('settings', 'payment_' + (tenantId || 'global'));
-    }
-
-    if (paymentData) {
-      globalSettings = {
-        ...globalSettings,
-        bankName: paymentData?.bankName,
-        accountNumber: paymentData?.accountNumber,
-        accountHolder: paymentData?.accountHolder,
-        swiftCode: paymentData?.swiftCode,
-        bankInstructions: paymentData?.bankInstructions
-      };
-    }
-
-    let tenantDoc: any = null;
-    if (tenantId && tenantId !== 'global') {
       try {
-        const docSnap = await db.collection('tenants').doc(tenantId).get();
-        if (docSnap.exists) {
-          tenantDoc = docSnap.data();
+        const settingsDoc = await db.collection('communicationSettings').doc(tenantId || 'global').get();
+        if (settingsDoc.exists) {
+          globalSettings = settingsDoc.data();
         }
       } catch (e: any) {
-        console.warn(`[Email Resolver] Fetching tenants/${tenantId} failed, falling back to REST:`, e.message || e);
+        console.warn(`[Email Resolver] Fetching communicationSettings/${tenantId || 'global'} via Admin SDK failed, falling back to REST:`, e.message || e);
+        globalSettings = await getDocViaRest('communicationSettings', tenantId || 'global');
+      }
+
+      let siteData: any = null;
+      try {
+        const siteSettingsDoc = await db.collection('settings').doc(tenantId || 'general').get();
+        if (siteSettingsDoc.exists) {
+          siteData = siteSettingsDoc.data();
+        }
+      } catch (e: any) {
+        console.warn(`[Email Resolver] Fetching settings/${tenantId || 'general'} via Admin SDK failed, falling back to REST:`, e.message || e);
+        siteData = await getDocViaRest('settings', tenantId || 'general');
+      }
+
+      if (siteData) {
+        globalSettings = {
+          ...globalSettings,
+          siteName: siteData.siteName,
+          logo: siteData.logoURL || siteData.logoUrl || siteData.logo,
+          officeAddress: siteData.officeAddress,
+          supportEmail: siteData.supportEmail,
+          supportPhone: siteData.supportPhone,
+          primaryColor: siteData.primaryColor,
+          secondaryColor: siteData.secondaryColor
+        };
+      }
+
+      let paymentData: any = null;
+      try {
+        const paymentSettingsDoc = await db.collection('settings').doc('payment_' + (tenantId || 'global')).get();
+        if (paymentSettingsDoc.exists) {
+          paymentData = paymentSettingsDoc.data();
+        }
+      } catch (e: any) {
+        console.warn(`[Email Resolver] Fetching settings/payment_${tenantId || 'global'} via Admin SDK failed, falling back to REST:`, e.message || e);
+        paymentData = await getDocViaRest('settings', 'payment_' + (tenantId || 'global'));
+      }
+
+      if (paymentData) {
+        globalSettings = {
+          ...globalSettings,
+          bankName: paymentData?.bankName,
+          accountNumber: paymentData?.accountNumber,
+          accountHolder: paymentData?.accountHolder,
+          swiftCode: paymentData?.swiftCode,
+          bankInstructions: paymentData?.bankInstructions
+        };
+      }
+
+      let tenantDoc: any = null;
+      if (tenantId && tenantId !== 'global') {
         try {
-          tenantDoc = await getDocViaRest('tenants', tenantId);
-        } catch (restErr) {
-          console.warn(`[Email Resolver] REST fetch for tenants/${tenantId} also failed.`);
+          const docSnap = await db.collection('tenants').doc(tenantId).get();
+          if (docSnap.exists) {
+            tenantDoc = docSnap.data();
+          }
+        } catch (e: any) {
+          console.warn(`[Email Resolver] Fetching tenants/${tenantId} failed, falling back to REST:`, e.message || e);
+          try {
+            tenantDoc = await getDocViaRest('tenants', tenantId);
+          } catch (restErr) {
+            console.warn(`[Email Resolver] REST fetch for tenants/${tenantId} also failed.`);
+          }
         }
       }
-    }
 
-    let tenantUrl = process.env.VITE_APP_URL || "https://app.rezmatix.com";
-    if (!tenantUrl.startsWith("http")) tenantUrl = "https://" + tenantUrl;
-    tenantUrl = tenantUrl.replace(/\/$/, "");
+      let tenantUrl = process.env.APP_URL || process.env.VITE_APP_URL || "https://rezmatix.com";
+      if (!tenantUrl.startsWith("http")) tenantUrl = "https://" + tenantUrl;
+      tenantUrl = tenantUrl.replace(/\/$/, "");
 
-    let tenantSlug = "";
-    if (tenantDoc) {
-      tenantSlug = tenantDoc.slug || "";
-      if (tenantDoc.customDomain) {
-        let domain = tenantDoc.customDomain;
-        if (!domain.startsWith("http")) {
-          domain = "https://" + domain;
+      let tenantSlug = "";
+      if (tenantDoc) {
+        tenantSlug = tenantDoc.slug || "";
+        if (tenantDoc.customDomain) {
+          let domain = tenantDoc.customDomain;
+          if (!domain.startsWith("http")) {
+            domain = "https://" + domain;
+          }
+          tenantUrl = domain.replace(/\/$/, "");
         }
-        tenantUrl = domain.replace(/\/$/, "");
       }
-    }
 
-    globalSettings = {
-      ...globalSettings,
-      tenantUrl,
-      tenantSlug
-    };
-  } catch (dbError: any) {
-    console.error("[Email Resolver] Firestore fetch FAILED:", dbError.message);
+      globalSettings = {
+        ...globalSettings,
+        tenantUrl,
+        tenantSlug
+      };
+    } catch (dbError: any) {
+      console.error("[Email Resolver] Firestore fetch FAILED:", dbError.message);
+    }
   }
 
   // Resolve active provider

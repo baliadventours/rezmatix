@@ -22,7 +22,19 @@ import {
   tenants,
   users,
 } from "../../db/schema/index.js";
-import { generateId, hashPassword } from "../../services/crypto.js";
+import {
+  decryptSecretJson,
+  encryptSecretJson,
+  generateId,
+  hashPassword,
+} from "../../services/crypto.js";
+import {
+  sendEmail,
+  sendPaymentDueEmail,
+  sendPaymentSuccessEmail,
+  sendVerificationEmail,
+  sendWelcomeEmail,
+} from "../../../services/mailjetService.js";
 import {
   optionalAuth,
   requireAuth,
@@ -1109,11 +1121,249 @@ router.delete("/superadmin/billing-plans/:id", requireAuth, requireRole("superad
 
 /* ---- Global Settings Read/Write (SuperAdmin) ---- */
 
+function maskApiSecret(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= 8) return "••••••••";
+  const prefix = trimmed.slice(0, Math.min(4, trimmed.length - 4));
+  const suffix = trimmed.slice(-4);
+  return `${prefix}••••${suffix}`;
+}
+
+const GLOBAL_EMAIL_KEY = "communication_global";
+
+const globalEmailConfigPutSchema = z.object({
+  emailProvider: z.enum(["resend", "mailjet", "sendgrid", "brevo", "enginemailer", "none"]),
+  senderEmail: z.string().trim().email().max(255),
+  senderName: z.string().trim().min(1).max(180),
+  apiKeyPublic: z.string().trim().max(500).optional(),
+  apiKeyPrivate: z.string().trim().max(500).optional(),
+});
+
+const globalEmailTestPostSchema = z.object({
+  toEmail: z.string().trim().email().max(255),
+  template: z.enum(["test", "welcome", "verify", "invoice", "due"]).default("welcome"),
+});
+
+router.get("/superadmin/email-config", requireAuth, requireRole("superadmin"), async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_EMAIL_KEY))
+      .limit(1);
+
+    const stored = (rows[0]?.valueJson || {}) as Record<string, unknown>;
+    let rawKey = "";
+    if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
+      try {
+        const decrypted = decryptSecretJson<{ emailApiKey?: string }>(stored.secretsEncrypted);
+        rawKey = typeof decrypted?.emailApiKey === "string" ? decrypted.emailApiKey.trim() : "";
+      } catch {
+        rawKey = "";
+      }
+    }
+
+    const emailProvider =
+      typeof stored.emailProvider === "string" && stored.emailProvider
+        ? stored.emailProvider
+        : process.env.DEFAULT_EMAIL_PROVIDER || (process.env.RESEND_API_KEY ? "resend" : "mailjet");
+
+    let apiKeyMasked = "";
+    let hasApiKeyPrivate = false;
+    if (rawKey) {
+      if (rawKey.includes(":")) {
+        const [pub, priv] = rawKey.split(":");
+        apiKeyMasked = maskApiSecret(pub || "");
+        hasApiKeyPrivate = Boolean(priv && priv.trim());
+      } else {
+        apiKeyMasked = maskApiSecret(rawKey);
+      }
+    }
+
+    const envFallbackConfigured = Boolean(
+      (process.env.RESEND_API_KEY || "").trim() ||
+        (process.env.MJ_APIKEY_PUBLIC || process.env.MAILJET_API_KEY || "").trim() ||
+        (process.env.SENDGRID_API_KEY || "").trim() ||
+        (process.env.BREVO_API_KEY || "").trim() ||
+        (process.env.ENGINEMAILER_API_KEY || "").trim()
+    );
+
+    return res.json({
+      ok: true,
+      data: {
+        emailProvider,
+        senderEmail:
+          (typeof stored.senderEmail === "string" ? stored.senderEmail : "") ||
+          process.env.SENDER_EMAIL ||
+          "",
+        senderName:
+          (typeof stored.senderName === "string" ? stored.senderName : "") ||
+          process.env.SENDER_NAME ||
+          "Rezmatix",
+        hasApiKey: Boolean(rawKey),
+        apiKeyMasked,
+        hasApiKeyPrivate,
+        envFallbackConfigured,
+      },
+    });
+  } catch (err) {
+    console.error("[SuperAdmin] get email config error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to load global email configuration." },
+    });
+  }
+});
+
+router.put("/superadmin/email-config", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const parsed = globalEmailConfigPutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "VALIDATION_ERROR", message: "Please provide a valid provider, sender email, and sender name." },
+      });
+    }
+
+    const { emailProvider, senderEmail, senderName, apiKeyPublic, apiKeyPrivate } = parsed.data;
+    const db = getMysqlDb();
+
+    const existingRows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_EMAIL_KEY))
+      .limit(1);
+    const existingStored = (existingRows[0]?.valueJson || {}) as Record<string, unknown>;
+
+    let existingKey = "";
+    if (typeof existingStored.secretsEncrypted === "string" && existingStored.secretsEncrypted) {
+      try {
+        const decrypted = decryptSecretJson<{ emailApiKey?: string }>(existingStored.secretsEncrypted);
+        existingKey = typeof decrypted?.emailApiKey === "string" ? decrypted.emailApiKey.trim() : "";
+      } catch {
+        existingKey = "";
+      }
+    }
+
+    let finalKey = existingKey;
+    const nextPublic = (apiKeyPublic || "").trim();
+    const nextPrivate = (apiKeyPrivate || "").trim();
+
+    if (emailProvider === "mailjet") {
+      const [existingPub = "", existingPriv = ""] = existingKey.includes(":")
+        ? existingKey.split(":")
+        : [existingKey, ""];
+      const mergedPub = nextPublic || existingPub;
+      const mergedPriv = nextPrivate || existingPriv;
+      if (mergedPub && mergedPriv) {
+        finalKey = `${mergedPub}:${mergedPriv}`;
+      } else if (mergedPub) {
+        finalKey = mergedPub;
+      }
+    } else if (nextPublic) {
+      finalKey = nextPublic;
+    }
+
+    const secretsEncrypted = finalKey ? encryptSecretJson({ emailApiKey: finalKey }) : null;
+
+    const valueJson: Record<string, unknown> = {
+      emailProvider,
+      senderEmail,
+      senderName,
+      secretsEncrypted,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await db
+      .insert(globalSettings)
+      .values({ key: GLOBAL_EMAIL_KEY, valueJson })
+      .onDuplicateKeyUpdate({ set: { valueJson } });
+
+    const maskedPart = finalKey.includes(":") ? finalKey.split(":")[0] : finalKey;
+    return res.json({
+      ok: true,
+      data: {
+        saved: true,
+        emailProvider,
+        senderEmail,
+        senderName,
+        hasApiKey: Boolean(finalKey),
+        apiKeyMasked: maskApiSecret(maskedPart || ""),
+        hasApiKeyPrivate: finalKey.includes(":") && Boolean(finalKey.split(":")[1]),
+      },
+    });
+  } catch (err) {
+    console.error("[SuperAdmin] save email config error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to save global email configuration." },
+    });
+  }
+});
+
+router.post("/superadmin/email-test", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const parsed = globalEmailTestPostSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "VALIDATION_ERROR", message: "Please enter a valid recipient email address." },
+      });
+    }
+
+    const { toEmail, template } = parsed.data;
+    const baseUrl = (process.env.APP_URL || process.env.VITE_APP_URL || "https://rezmatix.com").replace(/\/$/, "");
+    let result: any;
+
+    if (template === "welcome") {
+      result = await sendWelcomeEmail(toEmail, "Test Operator");
+    } else if (template === "verify") {
+      result = await sendVerificationEmail(toEmail, `${baseUrl}/verify?token=test-verification`);
+    } else if (template === "invoice") {
+      result = await sendPaymentSuccessEmail(toEmail, "Professional", "$99.00", "INV-TEST-001");
+    } else if (template === "due") {
+      result = await sendPaymentDueEmail(toEmail, "Professional", "$99.00", new Date().toLocaleDateString());
+    } else {
+      result = await sendEmail({
+        toEmail,
+        subject: "Test Email from Rezmatix",
+        htmlPart: "<p>This is a live test email sent from your Rezmatix Global Email Settings.</p>",
+      });
+    }
+
+    return res.json({
+      ok: true,
+      data: {
+        sent: true,
+        skipped: Boolean(result?.skipped),
+        reason: result?.reason || undefined,
+      },
+    });
+  } catch (err: any) {
+    console.error("[SuperAdmin] send test email error:", err);
+    return res.status(400).json({
+      ok: false,
+      error: {
+        code: "EMAIL_SEND_FAILED",
+        message: err?.message || "Failed to send test email.",
+      },
+    });
+  }
+});
+
 router.get("/superadmin/global-settings/:key", requireAuth, requireRole("superadmin"), async (req, res) => {
   try {
     const key = req.params.key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     if (!key) {
       return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid settings key." } });
+    }
+    if (key === GLOBAL_EMAIL_KEY) {
+      return res.status(403).json({
+        ok: false,
+        error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/email-config for email settings." },
+      });
     }
     const db = getMysqlDb();
     const rows = await db.select().from(globalSettings).where(eq(globalSettings.key, key)).limit(1);
@@ -1129,6 +1379,12 @@ router.put("/superadmin/global-settings/:key", requireAuth, requireRole("superad
     const key = req.params.key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     if (!key) {
       return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid settings key." } });
+    }
+    if (key === GLOBAL_EMAIL_KEY) {
+      return res.status(403).json({
+        ok: false,
+        error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/email-config for email settings." },
+      });
     }
     const db = getMysqlDb();
     await db

@@ -375,6 +375,43 @@ export const v1Api = {
         method: "PUT",
         body: payload,
       }),
+    getEmailConfig: () =>
+      apiRequest<{
+        emailProvider: string;
+        senderEmail: string;
+        senderName: string;
+        hasApiKey: boolean;
+        apiKeyMasked: string;
+        hasApiKeyPrivate: boolean;
+        envFallbackConfigured: boolean;
+      }>("/api/v1/superadmin/email-config"),
+    saveEmailConfig: (payload: {
+      emailProvider: string;
+      senderEmail: string;
+      senderName: string;
+      apiKeyPublic?: string;
+      apiKeyPrivate?: string;
+    }) =>
+      apiRequest<{
+        saved: boolean;
+        emailProvider: string;
+        senderEmail: string;
+        senderName: string;
+        hasApiKey: boolean;
+        apiKeyMasked: string;
+        hasApiKeyPrivate: boolean;
+      }>("/api/v1/superadmin/email-config", {
+        method: "PUT",
+        body: payload,
+      }),
+    sendTestEmail: (payload: { toEmail: string; template: string }) =>
+      apiRequest<{ sent: boolean; skipped?: boolean; reason?: string }>(
+        "/api/v1/superadmin/email-test",
+        {
+          method: "POST",
+          body: payload,
+        }
+      ),
     listUsers: () => apiRequest<any[]>("/api/v1/superadmin/users"),
     updateUser: (id: string, payload: Record<string, unknown>) =>
       apiRequest<{ updated: boolean }>(`/api/v1/superadmin/users/${encodeURIComponent(id)}`, {
