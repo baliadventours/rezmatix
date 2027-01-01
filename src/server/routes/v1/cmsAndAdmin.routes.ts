@@ -35,6 +35,7 @@ import {
   sendVerificationEmail,
   sendWelcomeEmail,
 } from "../../../services/mailjetService.js";
+import { normalizeCreemProductId } from "../../../services/creemService.js";
 import {
   optionalAuth,
   requireAuth,
@@ -882,8 +883,8 @@ function formatBillingPlanRow(
     annualPrice: annual,
     lifetimePrice: row.lifetimePrice != null ? lifetime : null,
     currency: row.currency,
-    productId: meta.productId || meta.creemProductId || "",
-    creemProductId: meta.creemProductId || meta.productId || "",
+    productId: normalizeCreemProductId(meta.productId || meta.creemProductId || ""),
+    creemProductId: normalizeCreemProductId(meta.creemProductId || meta.productId || ""),
     maxTours: Number(row.maxTours ?? 10),
     maxBookings: Number(row.maxBookingsPerMonth ?? 100),
     maxBookingsPerMonth: Number(row.maxBookingsPerMonth ?? 100),
@@ -1015,7 +1016,7 @@ router.post("/superadmin/billing-plans", requireAuth, requireRole("superadmin"),
     });
 
     const meta = await loadBillingPlanMeta(db);
-    const prodId = d.productId || d.creemProductId || "";
+    const prodId = normalizeCreemProductId(d.productId || d.creemProductId || "");
     meta[id] = {
       slug: rawSlug,
       interval: d.interval,
@@ -1084,7 +1085,7 @@ router.patch("/superadmin/billing-plans/:id", requireAuth, requireRole("superadm
       await db.update(billingPlans).set(patch).where(eq(billingPlans.id, id));
     }
 
-    const prodId = d.productId ?? d.creemProductId ?? currentMeta.productId ?? "";
+    const prodId = normalizeCreemProductId(d.productId ?? d.creemProductId ?? currentMeta.productId ?? "");
     meta[id] = {
       ...currentMeta,
       slug: d.slug ? d.slug.toLowerCase().trim() : currentMeta.slug || id,

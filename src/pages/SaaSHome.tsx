@@ -492,7 +492,15 @@ export default function SaaSHome() {
       v1Api.billingPlans.list()
         .then((list) => {
           if (active && Array.isArray(list) && list.length > 0) {
-            setPlans(list.map((p: any) => ({ ...p, interval: p.interval || 'monthly' })));
+            const normalized = list.map((p: any) => ({ ...p, interval: p.interval || 'monthly' }));
+            setPlans(normalized);
+            const activePlans = normalized.filter((p: any) => p.isActive !== false);
+            if (activePlans.length > 0) {
+              setFormData((prev) => {
+                const exists = activePlans.some((p: any) => p.slug === prev.plan);
+                return exists ? prev : { ...prev, plan: activePlans[0].slug };
+              });
+            }
           }
         })
         .catch((err) => {

@@ -26,7 +26,7 @@ import { sendEmailViaProvider } from "./src/services/email/transporter.js";
 import { emailBaseTemplate } from "./src/services/emailTemplates.js";
 import { handleChatbotRequest } from "./src/services/chatbotHandler.js";
 import { fallbackHtmlTemplate } from "./src/indexHtmlFallback.js";
-import { createCreemCheckoutSession, moderateCreemContent, isPlaceholderCreemProductId } from "./src/services/creemService.js";
+import { createCreemCheckoutSession, moderateCreemContent, isPlaceholderCreemProductId, normalizeCreemProductId } from "./src/services/creemService.js";
 import { sendWelcomeEmail, sendVerificationEmail, sendPaymentSuccessEmail, sendPaymentDueEmail, sendEmail } from "./src/services/mailjetService.js";
 import { issueAndSendVerificationEmail, resolveRequestOrigin, sendOperatorWelcomeEmail } from "./src/server/services/registrationEmails.js";
 import { getEffectiveInterval, formatPlanName, getPlanPrice } from "./src/lib/planUtils.js";
@@ -5010,7 +5010,7 @@ export async function createServer() {
       const reqInterval = getEffectiveInterval(derivedHint || productId, billingInterval || interval);
       console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${productId}, planHint: ${derivedHint}, interval: ${reqInterval}`);
 
-      let targetProductId = String(productId).trim();
+      let targetProductId = normalizeCreemProductId(productId);
       let creemApiKey = process.env.CREEM_API_KEY || process.env.CREEM_KEY || "";
       let keySource = creemApiKey ? "env" : "none";
       let creemMode = process.env.CREEM_MODE || "test";
@@ -5066,7 +5066,7 @@ export async function createServer() {
             let matchedMeta: { productId?: string; creemProductId?: string } | null = null;
             for (const row of planRows) {
               const meta = metaMap[row.id] || {};
-              const candidateProd = meta.creemProductId || meta.productId || "";
+              const candidateProd = normalizeCreemProductId(meta.creemProductId || meta.productId || "");
               if (isPlaceholderCreemProductId(candidateProd)) continue;
               const pSlug = (meta.slug || row.id || "").toLowerCase();
               const pName = (row.name || "").toLowerCase();
@@ -5075,27 +5075,37 @@ export async function createServer() {
                 (row.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) &&
                 pInterval === reqInterval
               ) {
-                matchedMeta = meta;
+                matchedMeta = { ...meta, creemProductId: candidateProd, productId: candidateProd };
                 break;
               }
             }
             if (!matchedMeta) {
               for (const row of planRows) {
                 const meta = metaMap[row.id] || {};
-                const candidateProd = meta.creemProductId || meta.productId || "";
+                const candidateProd = normalizeCreemProductId(meta.creemProductId || meta.productId || "");
                 if (isPlaceholderCreemProductId(candidateProd)) continue;
                 const pSlug = (meta.slug || row.id || "").toLowerCase();
                 const pName = (row.name || "").toLowerCase();
                 if (row.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
-                  matchedMeta = meta;
+                  matchedMeta = { ...meta, creemProductId: candidateProd, productId: candidateProd };
                   break;
                 }
               }
             }
-            const realProdId = matchedMeta?.creemProductId || matchedMeta?.productId || "";
+            const realProdId = normalizeCreemProductId(matchedMeta?.creemProductId || matchedMeta?.productId || "");
             if (realProdId && !isPlaceholderCreemProductId(realProdId)) {
               console.log(`[Billing API] Resolved MySQL plan "${reqProd}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
               targetProductId = realProdId;
+            } else if (!targetProductId.startsWith("prod_") || isPlaceholderCreemProductId(targetProductId)) {
+              const availableSlugs = planRows
+                .filter((r) => r.isActive)
+                .map((r) => metaMap[r.id]?.slug || r.id)
+                .join(", ");
+              const mismatchMsg = availableSlugs
+                ? `Plan "${reqProd}" does not match any active subscription plan in Super Admin. Available plans: ${availableSlugs}.`
+                : `No active subscription plans with a real Creem Product ID were found in Super Admin → Subscriptions & Plans.`;
+              const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(reqProd)}&tenantId=${encodeURIComponent(tenantId)}&email=${encodeURIComponent(email)}&successUrl=${encodeURIComponent(successUrl)}&billingInterval=${encodeURIComponent(reqInterval)}&reason=placeholder_product_id&error=${encodeURIComponent(mismatchMsg)}`;
+              return res.status(200).json({ url: mockUrl });
             }
           }
         } catch (mysqlErr) {

@@ -3,6 +3,7 @@ import { db, collection, getDocs, getDoc, setDoc, updateDoc, onSnapshot, doc, ad
 import { signInWithEmailAndPassword, signInWithCustomToken, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { getAccessToken } from '../api/client';
 import { v1Api } from '../api';
+import { normalizeCreemProductId } from '../services/creemService';
 import { formatPlanName, getPlanPrice, generateInvoiceNumber, getNextBillingDate } from '../lib/planUtils';
 import { useTenant } from '../lib/TenantContext';
 import { useAuth } from '../lib/AuthContext';
@@ -2703,7 +2704,7 @@ export default function SaaSSuperAdmin() {
         slug: newPackage.slug.toLowerCase().trim(),
         interval: newPackage.interval,
         price: Number(newPackage.price),
-        productId: newPackage.productId.trim(),
+        productId: normalizeCreemProductId(newPackage.productId),
         features: newPackage.featuresString
           ? newPackage.featuresString.split(',').map(f => f.trim()).filter(Boolean)
           : [],
@@ -2747,7 +2748,7 @@ export default function SaaSSuperAdmin() {
       slug: pkg.slug || '',
       interval: pkg.interval || 'monthly',
       price: pkg.price || 0,
-      productId: pkg.productId || '',
+      productId: normalizeCreemProductId(pkg.productId || pkg.creemProductId || ''),
       featuresString: pkg.features ? pkg.features.join(', ') : '',
       maxTours: pkg.maxTours || 10,
       maxBookings: pkg.maxBookings || 100,
