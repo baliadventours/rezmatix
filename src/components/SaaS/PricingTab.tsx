@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { db, collection, getDocs } from '../../lib/firebase';
-import { Check, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
+import { Check, ArrowRight, ArrowUpRight, ShieldCheck, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { trackPostHogPricingSelect, trackPostHogBillingIntervalChange } from '../../lib/posthog';
 
@@ -37,8 +37,8 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Direct Booking Engine (0% Commission)',
         'Stripe, PayPal & Bank Transfer BYOPG',
         'WhatsApp Automated Vouchers',
-        'SSL Security & Fast Cloud Hosting'
-      ]
+        'SSL Security & Fast Cloud Hosting',
+      ],
     },
     {
       id: 'pro-monthly',
@@ -58,8 +58,8 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Driver & Tour Guide Dispatch Portal',
         'Real-time Inventory Cut-off Lock',
         'Multilingual Auto-Translation (30+ Languages)',
-        'Priority 24/7 Operator Support'
-      ]
+        'Priority 24/7 Operator Support',
+      ],
     },
     {
       id: 'business-monthly',
@@ -77,9 +77,9 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Multi-Vendor & Sub-Agent Distribution',
         'Custom Webhooks & REST API Access',
         'Dedicated Cloud Architecture & SLA',
-        'Personal Account Manager'
-      ]
-    }
+        'Personal Account Manager',
+      ],
+    },
   ],
   annual: [
     {
@@ -97,8 +97,8 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Direct Booking Engine (0% Commission)',
         'Stripe, PayPal & Bank Transfer BYOPG',
         'WhatsApp Automated Vouchers',
-        'SSL Security & Fast Cloud Hosting'
-      ]
+        'SSL Security & Fast Cloud Hosting',
+      ],
     },
     {
       id: 'pro-annual',
@@ -118,8 +118,8 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Driver & Tour Guide Dispatch Portal',
         'Real-time Inventory Cut-off Lock',
         'Multilingual Auto-Translation (30+ Languages)',
-        'Priority 24/7 Operator Support'
-      ]
+        'Priority 24/7 Operator Support',
+      ],
     },
     {
       id: 'business-annual',
@@ -137,9 +137,9 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         'Multi-Vendor & Sub-Agent Distribution',
         'Custom Webhooks & REST API Access',
         'Dedicated Cloud Architecture & SLA',
-        'Personal Account Manager'
-      ]
-    }
+        'Personal Account Manager',
+      ],
+    },
   ],
   lifetime: [
     {
@@ -159,15 +159,15 @@ const DEFAULT_PLANS: Record<'monthly' | 'annual' | 'lifetime', PlanData[]> = {
         '0% Commission on All Direct Bookings Forever',
         'Gemini AI Tour Studio & Multi-Gateway BYOPG',
         'Free Future Feature Upgrades Guaranteed',
-        'VIP WhatsApp Founder Support Channel'
-      ]
-    }
-  ]
+        'VIP WhatsApp Founder Support Channel',
+      ],
+    },
+  ],
 };
 
 export default function PricingTab() {
   const [plans, setPlans] = useState<PlanData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [period, setPeriod] = useState<'monthly' | 'annual' | 'lifetime'>('monthly');
 
   useEffect(() => {
@@ -179,7 +179,9 @@ export default function PricingTab() {
           plansList.push({ id: docSnap.id, ...docSnap.data() } as PlanData);
         });
         if (plansList.length > 0) {
-          plansList.sort((a, b) => (a.price || a.monthlyPrice || 0) - (b.price || b.monthlyPrice || 0));
+          plansList.sort(
+            (a, b) => (a.price || a.monthlyPrice || 0) - (b.price || b.monthlyPrice || 0)
+          );
           setPlans(plansList);
         } else {
           setPlans([]);
@@ -200,27 +202,27 @@ export default function PricingTab() {
 
   const handleGetNow = (planSlug: string) => {
     const activePlansList = plans.length > 0 ? plans : DEFAULT_PLANS[period];
-    const selectedPlan = activePlansList.find(p => p.slug === planSlug || p.id === planSlug);
-    
+    const selectedPlan = activePlansList.find((p) => p.slug === planSlug || p.id === planSlug);
+
     trackPostHogPricingSelect({
       planSlug,
       planName: selectedPlan?.name,
       period,
       price: selectedPlan?.price || selectedPlan?.monthlyPrice,
-      currency: selectedPlan?.currency || 'USD'
+      currency: selectedPlan?.currency || 'USD',
     });
 
     const host = window.location.host;
     const protocol = window.location.protocol;
     const port = window.location.port ? `:${window.location.port}` : '';
-    
+
     let targetUrl = '';
-    const isAiStudioPlatform = 
-      host.includes('run.app') || 
-      host.includes('ai.studio') || 
-      host.includes('aistudio.google.com') || 
-      host.includes('vercel.app') || 
-      host.includes('web.app') || 
+    const isAiStudioPlatform =
+      host.includes('run.app') ||
+      host.includes('ai.studio') ||
+      host.includes('aistudio.google.com') ||
+      host.includes('vercel.app') ||
+      host.includes('web.app') ||
       host.includes('firebaseapp.com');
 
     if (isAiStudioPlatform) {
@@ -231,50 +233,58 @@ export default function PricingTab() {
       const cleanHost = host.replace(/^(www)\./, '');
       targetUrl = `${protocol}//app.${cleanHost}/signup?plan=${planSlug}`;
     }
-    
+
     window.location.href = targetUrl;
   };
 
-  const currentDisplayPlans = (plans.length > 0 && plans.filter(p => p.interval === period).length > 0)
-    ? plans.filter(p => p.interval === period)
-    : DEFAULT_PLANS[period];
+  const currentDisplayPlans =
+    plans.length > 0 && plans.filter((p) => p.interval === period).length > 0
+      ? plans.filter((p) => p.interval === period)
+      : DEFAULT_PLANS[period];
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 py-6">
-      {/* Warm Paper Segmented Control */}
+    <div className="w-full max-w-6xl mx-auto px-4 py-4">
+      {/* Segmented Billing Control */}
       <div className="flex justify-center mb-12">
-        <div className="inline-flex items-center p-1.5 bg-[#F1F3F5] rounded-full border border-[#0A0A0B]/[0.08]">
+        <div className="inline-flex items-center p-1.5 bg-white rounded-2xl border border-[#DCE7E2] shadow-[0_10px_30px_-14px_rgba(5,35,29,0.18)]">
           <button
+            type="button"
             onClick={() => handlePeriodChange('monthly')}
-            className={`px-5 py-2 rounded-full text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+            className={`px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-all duration-200 cursor-pointer ${
               period === 'monthly'
-                ? 'bg-white text-[#0A0A0B] shadow-[0_1px_4px_rgba(11,11,10,0.08)]'
-                : 'text-[#0A0A0B]/60 hover:text-[#0A0A0B]'
+                ? 'bg-[#05231D] text-[#9AE600] shadow-xs'
+                : 'text-[#50655F] hover:text-[#05231D]'
             }`}
           >
             Monthly
           </button>
 
           <button
+            type="button"
             onClick={() => handlePeriodChange('annual')}
-            className={`px-5 py-2 rounded-full text-[13px] font-medium transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-all duration-200 cursor-pointer flex items-center gap-2 ${
               period === 'annual'
-                ? 'bg-white text-[#0A0A0B] shadow-[0_1px_4px_rgba(11,11,10,0.08)]'
-                : 'text-[#0A0A0B]/60 hover:text-[#0A0A0B]'
+                ? 'bg-[#05231D] text-[#9AE600] shadow-xs'
+                : 'text-[#50655F] hover:text-[#05231D]'
             }`}
           >
             <span>Annual</span>
-            <span className="text-[11px] font-semibold text-[#0D74CE]">
+            <span
+              className={`text-[11px] font-mono font-bold ${
+                period === 'annual' ? 'text-white' : 'text-[#126149]'
+              }`}
+            >
               Save 20%
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => handlePeriodChange('lifetime')}
-            className={`px-5 py-2 rounded-full text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+            className={`px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-all duration-200 cursor-pointer ${
               period === 'lifetime'
-                ? 'bg-white text-[#0A0A0B] shadow-[0_1px_4px_rgba(11,11,10,0.08)]'
-                : 'text-[#0A0A0B]/60 hover:text-[#0A0A0B]'
+                ? 'bg-[#05231D] text-[#9AE600] shadow-xs'
+                : 'text-[#50655F] hover:text-[#05231D]'
             }`}
           >
             Lifetime License
@@ -283,7 +293,11 @@ export default function PricingTab() {
       </div>
 
       {/* Pricing Cards Grid */}
-      <div className={`grid grid-cols-1 ${period === 'lifetime' ? 'max-w-lg mx-auto' : 'md:grid-cols-3'} gap-6 items-stretch`}>
+      <div
+        className={`grid grid-cols-1 ${
+          period === 'lifetime' ? 'max-w-lg mx-auto' : 'md:grid-cols-3'
+        } gap-6 items-stretch`}
+      >
         {currentDisplayPlans.map((plan, idx) => {
           const price = plan.price || plan.monthlyPrice || 0;
           const isPopular = plan.popular || (period !== 'lifetime' && idx === 1);
@@ -297,39 +311,63 @@ export default function PricingTab() {
               key={plan.id || plan.slug}
               className={`relative rounded-[24px] p-8 flex flex-col justify-between transition-all duration-200 ${
                 isPopular
-                  ? 'bg-[#0A0A0B] text-white border border-[#0A0A0B] shadow-[0_18px_48px_rgba(11,11,10,0.16)]'
-                  : 'soc-card-flat text-[#0A0A0B] hover:border-[#0A0A0B]/20'
+                  ? 'bg-[#05231D] text-white border border-[#12463A] shadow-[0_24px_60px_-20px_rgba(5,35,29,0.38)]'
+                  : 'bg-white text-[#05231D] border border-[#DCE7E2] shadow-[0_14px_38px_-22px_rgba(5,35,29,0.14)] hover:border-[#126149]/50'
               }`}
             >
               <div>
                 {/* Plan Header */}
                 <div className="mb-6">
                   {plan.badge && (
-                    <p className={`text-[11px] font-semibold uppercase tracking-[0.12em] mb-2 ${
-                      isPopular ? 'text-[#60A5FA]' : 'text-[#0D74CE]'
-                    }`}>
+                    <p
+                      className={`text-[11px] font-mono font-semibold uppercase tracking-[0.12em] mb-2 ${
+                        isPopular ? 'text-[#9AE600]' : 'text-[#126149]'
+                      }`}
+                    >
                       {plan.badge}
                     </p>
                   )}
-                  <h3 className={`soc-display text-[22px] font-semibold tracking-[-0.02em] mb-1.5 ${isPopular ? 'text-white' : 'text-[#0A0A0B]'}`}>
+                  <h3
+                    className={`soc-display text-[22px] font-semibold tracking-[-0.02em] mb-1.5 ${
+                      isPopular ? 'text-white' : 'text-[#05231D]'
+                    }`}
+                  >
                     {plan.name}
                   </h3>
-                  <p className={`text-[13px] ${isPopular ? 'text-white/60' : 'text-[#0A0A0B]/55'}`}>
-                    {period === 'monthly' ? 'Billed monthly · Cancel anytime' : period === 'annual' ? 'Billed annually · 2 months free' : 'One-time payment · Lifetime access'}
+                  <p className={`text-[13px] ${isPopular ? 'text-white/65' : 'text-[#50655F]'}`}>
+                    {period === 'monthly'
+                      ? 'Billed monthly · Cancel anytime'
+                      : period === 'annual'
+                      ? 'Billed annually · 2 months free'
+                      : 'One-time payment · Lifetime access'}
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className={`mb-6 pb-6 border-b border-dashed ${isPopular ? 'border-white/15' : 'border-[#0A0A0B]/[0.12]'}`}>
+                <div
+                  className={`mb-6 pb-6 border-b border-dashed ${
+                    isPopular ? 'border-white/15' : 'border-[#DCE7E2]'
+                  }`}
+                >
                   <div className="flex items-baseline gap-1.5">
-                    <span className={`soc-display text-[46px] leading-none font-semibold tracking-[-0.03em] tabular-nums ${isPopular ? 'text-white' : 'text-[#0A0A0B]'}`}>
+                    <span
+                      className={`soc-display text-[46px] leading-none font-semibold tracking-[-0.03em] tabular-nums ${
+                        isPopular ? 'text-white' : 'text-[#05231D]'
+                      }`}
+                    >
                       ${price}
                     </span>
-                    <span className={`text-[14px] ${isPopular ? 'text-white/60' : 'text-[#0A0A0B]/55'}`}>
+                    <span
+                      className={`text-[14px] ${isPopular ? 'text-white/65' : 'text-[#50655F]'}`}
+                    >
                       {period === 'lifetime' ? 'USD one-time' : '/ month'}
                     </span>
                   </div>
-                  <p className={`text-[12px] font-semibold mt-3 ${isPopular ? 'text-[#60A5FA]' : 'text-[#0A5EA8]'}`}>
+                  <p
+                    className={`text-[12px] font-mono font-semibold mt-3 ${
+                      isPopular ? 'text-[#9AE600]' : 'text-[#126149]'
+                    }`}
+                  >
                     0% direct booking commission
                   </p>
                 </div>
@@ -337,14 +375,26 @@ export default function PricingTab() {
                 {/* Core Capacity */}
                 <div className="space-y-2.5 mb-7">
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className={isPopular ? 'text-white/60' : 'text-[#0A0A0B]/60'}>Active tour packages</span>
-                    <span className={`font-semibold font-mono tabular-nums ${isPopular ? 'text-white' : 'text-[#0A0A0B]'}`}>
+                    <span className={isPopular ? 'text-white/65' : 'text-[#50655F]'}>
+                      Active tour packages
+                    </span>
+                    <span
+                      className={`font-semibold font-mono tabular-nums ${
+                        isPopular ? 'text-white' : 'text-[#05231D]'
+                      }`}
+                    >
                       {plan.maxTours === 999999 ? 'Unlimited' : `Up to ${plan.maxTours}`}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className={isPopular ? 'text-white/60' : 'text-[#0A0A0B]/60'}>Monthly bookings</span>
-                    <span className={`font-semibold font-mono tabular-nums ${isPopular ? 'text-white' : 'text-[#0A0A0B]'}`}>
+                    <span className={isPopular ? 'text-white/65' : 'text-[#50655F]'}>
+                      Monthly bookings
+                    </span>
+                    <span
+                      className={`font-semibold font-mono tabular-nums ${
+                        isPopular ? 'text-white' : 'text-[#05231D]'
+                      }`}
+                    >
                       {plan.maxBookings === 999999 ? 'Unlimited' : `Up to ${plan.maxBookings}`}
                     </span>
                   </div>
@@ -352,13 +402,25 @@ export default function PricingTab() {
 
                 {/* Feature List */}
                 <div className="space-y-3 mb-8">
-                  <p className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${isPopular ? 'text-white/45' : 'text-[#0A0A0B]/45'}`}>
+                  <p
+                    className={`text-[11px] font-mono font-semibold uppercase tracking-[0.12em] ${
+                      isPopular ? 'text-white/50' : 'text-[#50655F]'
+                    }`}
+                  >
                     Included in plan
                   </p>
                   {plan.features?.map((feature: string, i: number) => (
                     <div key={i} className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${isPopular ? 'text-[#60A5FA]' : 'text-[#0D74CE]'}`} />
-                      <span className={`text-[13px] leading-relaxed ${isPopular ? 'text-white/85' : 'text-[#0A0A0B]/75'}`}>
+                      <Check
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          isPopular ? 'text-[#9AE600]' : 'text-[#126149]'
+                        }`}
+                      />
+                      <span
+                        className={`text-[13px] leading-relaxed ${
+                          isPopular ? 'text-white/88' : 'text-[#05231D]/80'
+                        }`}
+                      >
                         {feature}
                       </span>
                     </div>
@@ -369,17 +431,26 @@ export default function PricingTab() {
               {/* Action Button */}
               <div>
                 <button
+                  type="button"
                   onClick={() => handleGetNow(plan.slug || plan.name.toLowerCase().split(' ')[0])}
-                  className={`w-full py-3.5 text-[14px] justify-center cursor-pointer rounded-full inline-flex items-center gap-2 font-semibold transition-all duration-150 ${
-                    isPopular
-                      ? 'bg-white text-[#0A0A0B] hover:bg-[#F1F3F5] shadow-[0_1px_2px_rgba(0,0,0,0.2)]'
-                      : 'soc-capsule-ink'
+                  className={`w-full py-3.5 text-[14px] justify-center cursor-pointer ${
+                    isPopular ? 'rz-btn-lime' : 'rz-btn-forest'
                   }`}
                 >
-                  <span>{period === 'lifetime' ? 'Claim Lifetime Access' : 'Start 7-Day Free Trial'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>
+                    {period === 'lifetime' ? 'Claim Lifetime Access' : 'Start 7-Day Free Trial'}
+                  </span>
+                  {isPopular ? (
+                    <ArrowUpRight className="w-4 h-4" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4" />
+                  )}
                 </button>
-                <p className={`text-[11px] text-center mt-2.5 ${isPopular ? 'text-white/45' : 'text-[#0A0A0B]/45'}`}>
+                <p
+                  className={`text-[11px] text-center mt-2.5 ${
+                    isPopular ? 'text-white/50' : 'text-[#50655F]'
+                  }`}
+                >
                   No credit card required · Instant setup
                 </p>
               </div>
@@ -389,17 +460,16 @@ export default function PricingTab() {
       </div>
 
       {/* Trust & Guarantee Reassurance Footer */}
-      <div className="mt-14 pt-8 border-t border-[#ECEEF1] text-center flex flex-wrap items-center justify-center gap-8 text-[13px] text-[#0A0A0B]/65">
+      <div className="mt-12 pt-8 border-t border-[#E3ECE8] text-center flex flex-wrap items-center justify-center gap-8 text-[13px] text-[#50655F]">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#0D74CE]" />
+          <ShieldCheck className="w-4 h-4 text-[#126149]" />
           <span>Keep 100% of your earnings with 0% commission on all tiers</span>
         </div>
         <div className="flex items-center gap-2">
-          <Zap className="w-4 h-4 text-[#0A0A0B]" />
+          <Zap className="w-4 h-4 text-[#05231D]" />
           <span>Switch or cancel your subscription anytime</span>
         </div>
       </div>
     </div>
   );
 }
-

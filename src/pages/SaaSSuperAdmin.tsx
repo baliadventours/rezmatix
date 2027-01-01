@@ -9362,7 +9362,7 @@ export default function SaaSSuperAdmin() {
                                     </a>
                                   )}
                                   <a
-                                    href={`mailto:${lead.email}?subject=Thank%20you%20for%20watching%20the%20Tripbone%20SaaS%20Demo&body=Hi%20${encodeURIComponent(lead.name || 'there')},%0A%0AThank%20you%20for%20requesting%20our%20product%20demo!%20We%20would%20love%20to%20learn%20more%20about%20your%20tour%20operator%20business.%0A%0ABest%20regards,%0ATripbone%20Team`}
+                                    href={`mailto:${lead.email}?subject=Thank%20you%20for%20watching%20the%20Rezmatix%20SaaS%20Demo&body=Hi%20${encodeURIComponent(lead.name || 'there')},%0A%0AThank%20you%20for%20requesting%20our%20product%20demo!%20We%20would%20love%20to%20learn%20more%20about%20your%20tour%20operator%20business.%0A%0ABest%20regards,%0ARezmatix%20Team`}
                                     aria-label="Email Lead"
                                     className={`p-1.5 rounded-full transition-colors inline-flex items-center ${isDarkMode ? 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white' : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'}`}
                                     title="Email Lead"
@@ -9454,7 +9454,7 @@ export default function SaaSSuperAdmin() {
                                   </a>
                                 )}
                                 <a
-                                  href={`mailto:${u.email}?subject=Need%20help%20setting%20up%20your%20Tripbone%20workspace?&body=Hi%20${encodeURIComponent(u.displayName || 'there')},%0A%0AWe%20noticed%20you%20signed%20up%20for%20Tripbone!%20Can%20we%20help%20you%20finish%20creating%20your%20tour%20operator%20workspace?`}
+                                  href={`mailto:${u.email}?subject=Need%20help%20setting%20up%20your%20Rezmatix%20workspace?&body=Hi%20${encodeURIComponent(u.displayName || 'there')},%0A%0AWe%20noticed%20you%20signed%20up%20for%20Rezmatix!%20Can%20we%20help%20you%20finish%20creating%20your%20tour%20operator%20workspace?`}
                                   aria-label="Send Email"
                                   className={`p-1.5 rounded-full transition-colors inline-flex items-center ${isDarkMode ? 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white' : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'}`}
                                   title="Send Email"
@@ -9564,7 +9564,7 @@ export default function SaaSSuperAdmin() {
                                   </a>
                                 )}
                                 <a
-                                  href={`mailto:${t.adminEmail || t.email}?subject=Your%20Tripbone%20Trial%20Status`}
+                                  href={`mailto:${t.adminEmail || t.email}?subject=Your%20Rezmatix%20Trial%20Status`}
                                   aria-label="Email Admin"
                                   className={`p-1.5 rounded-full transition-colors inline-flex items-center ${isDarkMode ? 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white' : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'}`}
                                   title="Email Admin"

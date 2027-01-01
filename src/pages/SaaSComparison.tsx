@@ -1,9 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { 
-  Check, X, ArrowRight, ShieldCheck, DollarSign, 
-  Zap, Calculator, Lock, RefreshCw, ArrowLeft
+import {
+  Check,
+  X,
+  ArrowRight,
+  ArrowUpRight,
+  ShieldCheck,
+  DollarSign,
+  Zap,
+  Calculator,
+  Lock,
+  RefreshCw,
+  ArrowLeft,
 } from 'lucide-react';
 import { useSettings } from '../lib/SettingsContext';
 
@@ -34,14 +43,15 @@ const COMPETITORS: Competitor[] = [
     reviewSync: 'Manual widget embed',
     customDomain: 'Supported on paid tiers',
     payoutSpeed: 'Payment gateway dependent',
-    tagline: 'Promising starter tool that lacks deep Fleet/Car Rental, Hardware RFID/NFC Dispatch, and an Open Installable Theme Engine.',
+    tagline:
+      'Starter tool that lacks deep Fleet/Car Rental, Hardware RFID/NFC Dispatch, and an Open Installable Theme Engine.',
     drawbacks: [
       'No native Car Rental & Fleet Dispatch module (no vehicle calendars, security deposits, or mileage logs)',
       'Closed theme structure: no installable JSON Theme Engine or Developer SDK for custom storefront code',
       'No hardware RFID/NFC wristband ticket verification for theme parks, water sports, and beach clubs',
       'No TinyFish OTA Tour Importer (cannot 1-click scrape/import from TripAdvisor, Viator, or GetYourGuide)',
-      'AI is limited to basic prompts—no catalog-grounded AI Trip Planner or autonomous 24/7 AI Concierge chatbot'
-    ]
+      'No catalog-grounded AI Trip Planner or autonomous 24/7 AI Concierge chatbot',
+    ],
   },
   {
     id: 'bokun',
@@ -59,8 +69,8 @@ const COMPETITORS: Competitor[] = [
       'Pushes TripAdvisor marketplace distribution instead of direct website sales',
       'Rigid, outdated website templates that look generic and unoptimized for mobile',
       'No native WhatsApp order dispatches or driver cash-on-delivery tracking',
-      'Limited customization for custom experience packages and AI itinerary planners'
-    ]
+      'Limited customization for custom experience packages and AI itinerary planners',
+    ],
   },
   {
     id: 'fareharbor',
@@ -78,8 +88,8 @@ const COMPETITORS: Competitor[] = [
       'Adds hidden 6% fee directly onto your guest checkout, reducing conversion rates',
       'Requires waiting weeks for their internal design team to build or modify your site',
       'No native WhatsApp booking automation or driver pickup coordinate dispatching',
-      'No real-time 3-in-1 review synchronization (Google, TripAdvisor, Airbnb)'
-    ]
+      'No real-time 3-in-1 review synchronization (Google, TripAdvisor, Airbnb)',
+    ],
   },
   {
     id: 'rezdy',
@@ -97,8 +107,8 @@ const COMPETITORS: Competitor[] = [
       'Takes a percentage cut from your own direct website traffic',
       'Requires an existing custom website to embed booking widgets',
       'No built-in WhatsApp automated driver dispatch or pickup drop-pins',
-      'No AI-assisted tour copy generator or multi-currency converter'
-    ]
+      'No AI-assisted tour copy generator or multi-currency converter',
+    ],
   },
   {
     id: 'peek-pro',
@@ -116,8 +126,8 @@ const COMPETITORS: Competitor[] = [
       'High per-booking commission eats into operator profit margins',
       'Requires manual configuration for multi-supplier or sub-agent channels',
       'Expensive monthly platform fee for white-label branding',
-      'No AI-powered tour website generator or instant multi-language translation'
-    ]
+      'No AI-powered tour website generator or instant multi-language translation',
+    ],
   },
   {
     id: 'regiondo',
@@ -135,8 +145,8 @@ const COMPETITORS: Competitor[] = [
       'Double charges with both a monthly software fee and per-booking percentages',
       'Complex back-office interface with steep learning curve for staff',
       'No native WhatsApp driver dispatch or instant guest waiver signing',
-      'Lacks AI website generation capabilities'
-    ]
+      'Lacks AI website generation capabilities',
+    ],
   },
   {
     id: 'checkfront',
@@ -154,23 +164,23 @@ const COMPETITORS: Competitor[] = [
       'Requires technical knowledge or WordPress developer to set up booking forms',
       'No built-in AI copy generator or automated multi-currency exchanger',
       'Lacks native driver dispatch console and cash collection logging',
-      'Charges extra for advanced reporting and custom domain routing'
-    ]
-  }
+      'Charges extra for advanced reporting and custom domain routing',
+    ],
+  },
 ];
 
 export default function SaaSComparison() {
   const { slug } = useParams<{ slug?: string }>();
-  const navigate = useNavigate();
   const { globalBrand } = useSettings();
 
-  // Find competitor matching slug if provided
   const matchedCompetitor = slug
-    ? COMPETITORS.find(c => c.id === slug.toLowerCase() || c.name.toLowerCase().includes(slug.toLowerCase()))
+    ? COMPETITORS.find(
+        (c) => c.id === slug.toLowerCase() || c.name.toLowerCase().includes(slug.toLowerCase())
+      )
     : null;
 
   const [selectedCompetitorId, setSelectedCompetitorId] = useState<string>(
-    matchedCompetitor ? matchedCompetitor.id : 'bokun'
+    matchedCompetitor ? matchedCompetitor.id : 'fareharbor'
   );
   const [monthlyRevenue, setMonthlyRevenue] = useState<number>(15000);
 
@@ -180,17 +190,15 @@ export default function SaaSComparison() {
     }
   }, [slug, matchedCompetitor]);
 
-  const brandColor = globalBrand?.brandColor || '#0D74CE';
-  const competitor = COMPETITORS.find(c => c.id === selectedCompetitorId) || COMPETITORS[0];
+  const competitor = COMPETITORS.find((c) => c.id === selectedCompetitorId) || COMPETITORS[0];
 
-  // ROI Math
   const competitorFeeAmount = (monthlyRevenue * competitor.avgFeePct) / 100;
-  const tripboneMonthlyFee = 49; // Fixed monthly price benchmark
-  const monthlySavings = Math.max(0, competitorFeeAmount - tripboneMonthlyFee);
+  const rezmatixMonthlyFee = 49;
+  const monthlySavings = Math.max(0, competitorFeeAmount - rezmatixMonthlyFee);
   const annualSavings = monthlySavings * 12;
 
   return (
-    <div className="bg-[#FFFFFF] min-h-screen text-[#0A0A0B]">
+    <div className="bg-[#FFFFFF] min-h-screen text-[#06231D]">
       <Helmet>
         <title>
           {matchedCompetitor
@@ -199,48 +207,57 @@ export default function SaaSComparison() {
         </title>
         <meta
           name="description"
-          content={`Compare Rezmatix against ${competitor.name}. Save thousands in booking fees with 0% commission option, AI website builder, and WhatsApp automation.`}
+          content={`Compare Rezmatix against ${competitor.name}. Save thousands in booking fees with 0% commission plans, AI website builder, and WhatsApp automation.`}
         />
       </Helmet>
 
-      {/* Soft Teal Sky Hero */}
-      <section className="soc-sky-soft pt-28 sm:pt-36 pb-16 sm:pb-20 px-6">
+      {/* Deep Forest Hero */}
+      <section className="rz-hero-dark pt-32 sm:pt-40 pb-24 sm:pb-28 px-6 text-white">
         <div className="max-w-5xl mx-auto text-center">
           {matchedCompetitor && (
             <div className="mb-6 flex justify-center">
-              <Link to="/compare" className="soc-capsule-paper px-4 py-1.5 text-[12.5px]">
+              <Link
+                to="/compare"
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[12.5px] font-medium text-white/80 hover:text-white bg-white/[0.06] border border-white/15 transition"
+              >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>All Platform Comparisons</span>
               </Link>
             </div>
           )}
 
-          <p className="soc-eyebrow mb-4">Platform Comparison · Fee &amp; Capability Audit</p>
+          <p className="text-[11.5px] font-mono font-semibold uppercase tracking-[0.14em] text-[#9AE600] mb-4">
+            Platform Comparison · Fee &amp; Capability Audit
+          </p>
 
           <h1
-            className="soc-display text-4xl sm:text-5xl md:text-[58px] font-semibold tracking-[-0.03em] text-[#0A0A0B] leading-[1.06] mb-6"
+            className="soc-display text-4xl sm:text-5xl md:text-[58px] font-semibold tracking-[-0.032em] text-white leading-[1.05] mb-6"
             style={{ textWrap: 'balance' }}
           >
-            <span className="text-[#0A0A0B]/46">Rezmatix vs</span> {competitor.name}
+            Rezmatix vs <span className="text-[#9AE600]">{competitor.name}</span>
           </h1>
 
-          <p className="text-[17px] sm:text-[18px] text-[#0A0A0B]/65 max-w-2xl mx-auto leading-relaxed">
-            Stop losing up to 6% of every booking to legacy booking engines. Launch a fast direct storefront with 0% commission plans and native WhatsApp automation.
+          <p className="text-[16.5px] sm:text-[18px] text-white/72 max-w-2xl mx-auto leading-relaxed">
+            Stop losing up to 6% of every direct booking to legacy booking engines. Launch a fast direct storefront with 0% commission plans and native WhatsApp automation.
           </p>
         </div>
       </section>
 
-      {/* Interactive Savings Calculator */}
-      <section className="py-16 sm:py-20 px-6">
+      {/* Overlapping Interactive Savings Calculator */}
+      <section className="px-6 -mt-12 pb-16 relative z-10">
         <div className="max-w-5xl mx-auto">
-          <div className="soc-card p-8 md:p-10">
+          <div className="bg-white rounded-[24px] border border-[#DCE7E2] shadow-[0_22px_54px_-22px_rgba(5,35,29,0.2)] p-7 md:p-10">
             <div className="flex items-center gap-3.5 mb-8">
-              <div className="w-11 h-11 rounded-xl bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[#05231D] text-[#9AE600] flex items-center justify-center shrink-0">
                 <Calculator className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="soc-display text-[22px] font-semibold tracking-[-0.02em] text-[#0A0A0B]">Annual Commission Savings Calculator</h2>
-                <p className="text-[13.5px] text-[#0A0A0B]/60">Estimate how much revenue stays with your business when switching to Rezmatix</p>
+                <h2 className="soc-display text-[22px] font-semibold tracking-[-0.02em] text-[#05231D]">
+                  Annual Commission Savings Calculator
+                </h2>
+                <p className="text-[13.5px] text-[#50655F]">
+                  Estimate how much revenue stays with your business when switching to Rezmatix
+                </p>
               </div>
             </div>
 
@@ -249,8 +266,12 @@ export default function SaaSComparison() {
               <div className="md:col-span-7 space-y-6">
                 <div>
                   <div className="flex justify-between items-baseline mb-3">
-                    <label className="text-[13px] font-medium text-[#0A0A0B]/65">Monthly direct booking sales</label>
-                    <span className="soc-display text-[26px] font-semibold text-[#0A0A0B] tracking-[-0.02em] font-mono tabular-nums">${monthlyRevenue.toLocaleString()} / mo</span>
+                    <label className="text-[13px] font-medium text-[#50655F]">
+                      Monthly direct booking sales
+                    </label>
+                    <span className="soc-display text-[26px] font-semibold text-[#05231D] tracking-[-0.02em] font-mono tabular-nums">
+                      ${monthlyRevenue.toLocaleString()} / mo
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -259,9 +280,9 @@ export default function SaaSComparison() {
                     step="1000"
                     value={monthlyRevenue}
                     onChange={(e) => setMonthlyRevenue(Number(e.target.value))}
-                    className="w-full h-2 bg-[#0A0A0B]/10 rounded-full appearance-none cursor-pointer accent-[#0D74CE]"
+                    className="w-full h-2 bg-[#E3ECE8] rounded-full appearance-none cursor-pointer accent-[#05231D]"
                   />
-                  <div className="flex justify-between text-[11px] text-[#0A0A0B]/45 font-mono tabular-nums mt-2">
+                  <div className="flex justify-between text-[11px] text-[#50655F] font-mono tabular-nums mt-2">
                     <span>$2,000</span>
                     <span>$25,000</span>
                     <span>$50,000</span>
@@ -269,17 +290,20 @@ export default function SaaSComparison() {
                   </div>
                 </div>
 
-                <div className="soc-quiet-surface p-4 border border-[#0A0A0B]/[0.06]">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0B]/50 block mb-3">Comparing against</span>
+                <div className="bg-[#F4F8F6] rounded-2xl p-4 border border-[#E3ECE8]">
+                  <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#50655F] block mb-3">
+                    Comparing against
+                  </span>
                   <div className="flex flex-wrap gap-2">
-                    {COMPETITORS.map(comp => (
+                    {COMPETITORS.map((comp) => (
                       <button
                         key={comp.id}
+                        type="button"
                         onClick={() => setSelectedCompetitorId(comp.id)}
-                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer border ${
+                        className={`px-3.5 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer border ${
                           selectedCompetitorId === comp.id
-                            ? 'bg-[#0D74CE] text-white border-[#0D74CE]'
-                            : 'bg-white text-[#0A0A0B]/65 border-[#0A0A0B]/[0.08] hover:text-[#0A0A0B]'
+                            ? 'bg-[#05231D] text-[#9AE600] border-[#05231D]'
+                            : 'bg-white text-[#50655F] border-[#DCE7E2] hover:text-[#05231D]'
                         }`}
                       >
                         {comp.name}
@@ -290,18 +314,24 @@ export default function SaaSComparison() {
               </div>
 
               {/* Savings Output Box */}
-              <div className="md:col-span-5 bg-[#0A0A0B] text-white rounded-[22px] p-8 text-center">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#60A5FA] block">
+              <div className="md:col-span-5 bg-[#05231D] text-white rounded-[22px] p-8 text-center">
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#9AE600] block">
                   Estimated annual savings
                 </span>
                 <div className="my-4">
                   <span className="soc-display text-[46px] sm:text-[52px] font-semibold text-white tracking-[-0.03em] font-mono tabular-nums leading-none">
                     ${Math.round(annualSavings).toLocaleString()}
                   </span>
-                  <span className="text-[13px] font-medium text-white/60 block mt-2">retained every year</span>
+                  <span className="text-[13px] font-medium text-white/65 block mt-2">
+                    retained every year
+                  </span>
                 </div>
-                <p className="text-[13px] text-white/65 leading-relaxed pt-4 border-t border-dashed border-white/15">
-                  Instead of paying <span className="text-white font-semibold font-mono tabular-nums">${Math.round(competitorFeeAmount * 12).toLocaleString()}/yr</span> in fees on {competitor.name}, you pay flat monthly pricing on Rezmatix.
+                <p className="text-[13px] text-white/70 leading-relaxed pt-4 border-t border-dashed border-white/15">
+                  Instead of paying{' '}
+                  <span className="text-[#9AE600] font-semibold font-mono tabular-nums">
+                    ${Math.round(competitorFeeAmount * 12).toLocaleString()}/yr
+                  </span>{' '}
+                  in fees on {competitor.name}, you pay flat monthly pricing on Rezmatix.
                 </p>
               </div>
             </div>
@@ -310,129 +340,143 @@ export default function SaaSComparison() {
       </section>
 
       {/* Feature Comparison Matrix */}
-      <section className="bg-[#F5F6F8] py-20 border-t border-b border-[#0A0A0B]/[0.06] px-6">
+      <section className="bg-[#F4F8F6] py-20 border-t border-b border-[#E3ECE8] px-6">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <p className="soc-eyebrow mb-3">Feature Breakdown</p>
-            <h2 className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[#0A0A0B] mb-3" style={{ textWrap: 'balance' }}>
-              <span className="text-[#0A0A0B]/46">Side-by-side</span> comparison
+            <h2
+              className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[#05231D] mb-3"
+              style={{ textWrap: 'balance' }}
+            >
+              Side-by-side comparison
             </h2>
-            <p className="text-[#0A0A0B]/65 text-[15.5px]">How Rezmatix compares against traditional tour booking software</p>
+            <p className="text-[#50655F] text-[15.5px]">
+              How Rezmatix compares against traditional tour booking software
+            </p>
           </div>
 
-          <div className="soc-card overflow-hidden">
+          <div className="bg-white rounded-[24px] border border-[#DCE7E2] shadow-[0_18px_46px_-22px_rgba(5,35,29,0.12)] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="border-b border-[#0A0A0B]/[0.08] bg-[#F8F9FB]">
-                    <th className="py-5 px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0B]/50 w-1/3">Capability</th>
-                    <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#0A5EA8] bg-[#F1F3F5] border-x border-[#0D74CE]/15 w-1/3 text-center">
+                  <tr className="border-b border-[#E3ECE8] bg-[#F4F8F6]">
+                    <th className="py-5 px-6 text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#50655F] w-1/3">
+                      Capability
+                    </th>
+                    <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#9AE600] bg-[#05231D] w-1/3 text-center">
                       {globalBrand?.platformName || 'Rezmatix'}
                     </th>
-                    <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#0A0A0B]/60 w-1/3 text-center">
+                    <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#50655F] w-1/3 text-center">
                       {competitor.name}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#0A0A0B]/[0.06] text-[13.5px]">
-                  {/* Row 1 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                <tbody className="divide-y divide-[#EBF2EE] text-[13.5px]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Online booking commission
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Direct website booking transaction fees</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Direct website booking transaction fees
+                      </span>
                     </td>
-                    <td className="py-5 px-6 font-semibold text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center">
+                    <td className="py-5 px-6 font-semibold text-[#126149] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center">
                       0% Commission Plan Option
                     </td>
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 font-medium text-[#50655F] text-center">
                       {competitor.feeLabel}
                     </td>
                   </tr>
 
-                  {/* Row 2 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Website launch speed &amp; AI builder
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Time required to launch custom storefront</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Time required to launch custom storefront
+                      </span>
                     </td>
-                    <td className="py-5 px-6 font-semibold text-[#0A0A0B] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center">
+                    <td className="py-5 px-6 font-semibold text-[#05231D] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center">
                       Instant (under 2 minutes with AI)
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 text-[#50655F] text-center">
                       {competitor.websiteBuildTime}
                     </td>
                   </tr>
 
-                  {/* Row 3 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Native WhatsApp booking &amp; dispatches
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Automated pickup coordinates &amp; driver notifications</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Automated pickup coordinates &amp; driver notifications
+                      </span>
                     </td>
-                    <td className="py-5 px-6 text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center font-semibold">
-                      <Check className="w-4 h-4 mx-auto text-[#0D74CE] mb-1" />
+                    <td className="py-5 px-6 text-[#05231D] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center font-semibold">
+                      <Check className="w-4 h-4 mx-auto text-[#126149] mb-1" />
                       Built-in WhatsApp Dispatch Bot
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 text-[#50655F] text-center">
                       <X className="w-4 h-4 mx-auto text-rose-500 mb-1" />
-                      {typeof competitor.whatsAppIntegration === 'string' ? competitor.whatsAppIntegration : 'None'}
+                      {typeof competitor.whatsAppIntegration === 'string'
+                        ? competitor.whatsAppIntegration
+                        : 'None'}
                     </td>
                   </tr>
 
-                  {/* Row 4 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       3-in-1 review auto-sync
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Google Maps, TripAdvisor &amp; Airbnb 5-star reviews</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Google Maps, TripAdvisor &amp; Airbnb 5-star reviews
+                      </span>
                     </td>
-                    <td className="py-5 px-6 text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center font-semibold">
-                      <Check className="w-4 h-4 mx-auto text-[#0D74CE] mb-1" />
+                    <td className="py-5 px-6 text-[#05231D] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center font-semibold">
+                      <Check className="w-4 h-4 mx-auto text-[#126149] mb-1" />
                       Automated 3-Platform Review Sync
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
-                      {competitor.reviewSync}
-                    </td>
+                    <td className="py-5 px-6 text-[#50655F] text-center">{competitor.reviewSync}</td>
                   </tr>
 
-                  {/* Row 5 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Custom domain &amp; full white-label
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Your domain name with automatic SSL &amp; SEO</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Your domain name with automatic SSL &amp; SEO
+                      </span>
                     </td>
-                    <td className="py-5 px-6 text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center font-semibold">
+                    <td className="py-5 px-6 text-[#126149] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center font-semibold">
                       Full Native Custom Domain
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 text-[#50655F] text-center">
                       {competitor.customDomain}
                     </td>
                   </tr>
 
-                  {/* Row 6 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Payout speed &amp; direct settlement
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Funds deposited straight into your bank account</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Funds deposited straight into your bank account
+                      </span>
                     </td>
-                    <td className="py-5 px-6 text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center font-semibold">
+                    <td className="py-5 px-6 text-[#126149] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center font-semibold">
                       Instant Direct Payouts (Stripe / Local QR)
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 text-[#50655F] text-center">
                       {competitor.payoutSpeed}
                     </td>
                   </tr>
 
-                  {/* Row 7 */}
-                  <tr className="hover:bg-[#F8F9FB] transition-colors">
-                    <td className="py-5 px-6 font-medium text-[#0A0A0B]">
+                  <tr className="hover:bg-[#F9FCFA] transition-colors">
+                    <td className="py-5 px-6 font-medium text-[#05231D]">
                       Digital safety waivers &amp; logs
-                      <span className="block text-[12px] font-normal text-[#0A0A0B]/55 mt-0.5">Mobile waiver signing for adventure tours</span>
+                      <span className="block text-[12px] font-normal text-[#50655F] mt-0.5">
+                        Mobile waiver signing for adventure tours
+                      </span>
                     </td>
-                    <td className="py-5 px-6 text-[#0A5EA8] bg-[#F1F3F5]/50 border-x border-[#0D74CE]/10 text-center font-semibold">
-                      <Check className="w-4 h-4 mx-auto text-[#0D74CE] mb-1" />
+                    <td className="py-5 px-6 text-[#05231D] bg-[#F4F8F6] border-x border-[#DCE7E2] text-center font-semibold">
+                      <Check className="w-4 h-4 mx-auto text-[#126149] mb-1" />
                       Included free on all plans
                     </td>
-                    <td className="py-5 px-6 text-[#0A0A0B]/65 text-center">
+                    <td className="py-5 px-6 text-[#50655F] text-center">
                       Usually requires paid 3rd-party integration
                     </td>
                   </tr>
@@ -448,49 +492,62 @@ export default function SaaSComparison() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <p className="soc-eyebrow mb-3">Why Operators Switch</p>
-            <h2 className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[#0A0A0B] mb-3" style={{ textWrap: 'balance' }}>
-              <span className="text-[#0A0A0B]/46">Built for tour guides,</span> DMCs, and activity fleets
+            <h2
+              className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[#05231D] mb-3"
+              style={{ textWrap: 'balance' }}
+            >
+              Built for tour guides, DMCs, and activity fleets
             </h2>
-            <p className="text-[#0A0A0B]/65 text-[15.5px]">Four operational reasons teams migrate away from percentage-based engines</p>
+            <p className="text-[#50655F] text-[15.5px]">
+              Four operational reasons teams migrate away from percentage-based engines
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="soc-card-flat p-8">
-              <div className="w-11 h-11 rounded-2xl bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center mb-6">
+            <div className="bg-[#F4F8F6] rounded-[22px] border border-[#E3ECE8] p-8">
+              <div className="w-11 h-11 rounded-2xl bg-[#05231D] text-[#9AE600] flex items-center justify-center mb-6">
                 <DollarSign className="w-5 h-5" />
               </div>
-              <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">1. Eliminate high guest booking fees</h3>
-              <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
+              <h3 className="soc-display text-[19px] font-semibold text-[#05231D] mb-2.5">
+                1. Eliminate high guest booking fees
+              </h3>
+              <p className="text-[14px] text-[#50655F] leading-relaxed">
                 Legacy platforms add a 6% fee onto your guest&apos;s total price at checkout. On a $500 private tour booking, that adds $30 in unnecessary fees that lower conversion. With Rezmatix, keep 100% of your ticket sales.
               </p>
             </div>
 
-            <div className="soc-card-flat p-8">
-              <div className="w-11 h-11 rounded-2xl bg-[#F1F3F5] text-[#0A0A0B] flex items-center justify-center mb-6">
+            <div className="bg-[#F4F8F6] rounded-[22px] border border-[#E3ECE8] p-8">
+              <div className="w-11 h-11 rounded-2xl bg-[#05231D] text-[#9AE600] flex items-center justify-center mb-6">
                 <Zap className="w-5 h-5" />
               </div>
-              <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">2. Instant AI storefront builder</h3>
-              <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
+              <h3 className="soc-display text-[19px] font-semibold text-[#05231D] mb-2.5">
+                2. Instant AI storefront builder
+              </h3>
+              <p className="text-[14px] text-[#50655F] leading-relaxed">
                 Skip waiting weeks for an onboarding team. Describe your tour in plain English and generate a structured storefront with galleries, itineraries, and booking forms in minutes.
               </p>
             </div>
 
-            <div className="soc-card-flat p-8">
-              <div className="w-11 h-11 rounded-2xl bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center mb-6">
+            <div className="bg-[#F4F8F6] rounded-[22px] border border-[#E3ECE8] p-8">
+              <div className="w-11 h-11 rounded-2xl bg-[#05231D] text-[#9AE600] flex items-center justify-center mb-6">
                 <Lock className="w-5 h-5" />
               </div>
-              <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">3. Automated WhatsApp dispatch bot</h3>
-              <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
+              <h3 className="soc-display text-[19px] font-semibold text-[#05231D] mb-2.5">
+                3. Automated WhatsApp dispatch bot
+              </h3>
+              <p className="text-[14px] text-[#50655F] leading-relaxed">
                 Most modern travelers coordinate tours on WhatsApp rather than email. Rezmatix sends booking vouchers, hotel pickup coordinates, and driver details straight to WhatsApp.
               </p>
             </div>
 
-            <div className="soc-card-flat p-8">
-              <div className="w-11 h-11 rounded-2xl bg-[#F1F3F5] text-[#0A0A0B] flex items-center justify-center mb-6">
+            <div className="bg-[#F4F8F6] rounded-[22px] border border-[#E3ECE8] p-8">
+              <div className="w-11 h-11 rounded-2xl bg-[#05231D] text-[#9AE600] flex items-center justify-center mb-6">
                 <RefreshCw className="w-5 h-5" />
               </div>
-              <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">4. Free white-glove migration</h3>
-              <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
+              <h3 className="soc-display text-[19px] font-semibold text-[#05231D] mb-2.5">
+                4. Free white-glove migration
+              </h3>
+              <p className="text-[14px] text-[#50655F] leading-relaxed">
                 Import existing tour listings, customer reviews, and pricing rules from FareHarbor, Peek Pro, or Bokun within 24 hours at zero additional cost.
               </p>
             </div>
@@ -498,25 +555,28 @@ export default function SaaSComparison() {
         </div>
       </section>
 
-      {/* Switch Guarantee Callout */}
-      <section className="soc-sky-closing py-20 px-6 border-t border-[#0A0A0B]/[0.06]">
+      {/* Deep Forest Switch Guarantee Callout */}
+      <section className="rz-hero-dark py-20 sm:py-24 px-6 text-white border-t border-white/10">
         <div className="max-w-3xl mx-auto text-center">
-          <div className="w-12 h-12 rounded-2xl bg-white/80 border border-[#0D74CE]/20 text-[#0D74CE] flex items-center justify-center mx-auto mb-5">
+          <div className="w-12 h-12 rounded-2xl bg-white/[0.08] border border-white/15 text-[#9AE600] flex items-center justify-center mx-auto mb-5">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <h2 className="soc-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#0A0A0B] mb-4" style={{ textWrap: 'balance' }}>
-            <span className="text-[#0A0A0B]/46">Switch with</span> zero disruption.
+          <h2
+            className="soc-display text-3xl sm:text-4xl md:text-[44px] font-semibold tracking-[-0.03em] text-white mb-4"
+            style={{ textWrap: 'balance' }}
+          >
+            Switch with <span className="text-[#9AE600]">zero disruption.</span>
           </h2>
-          <p className="text-[#0A0A0B]/65 text-[15.5px] max-w-xl mx-auto mb-8 leading-relaxed">
+          <p className="text-white/72 text-[16px] max-w-xl mx-auto mb-9 leading-relaxed">
             Run Rezmatix alongside your current software for 7 days. Our migration team transfers your catalog so live bookings continue uninterrupted.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link to="/signup" className="w-full sm:w-auto soc-capsule-brand px-7 py-3.5 text-[14px] justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-3.5">
+            <Link to="/signup" className="rz-btn-lime px-7 py-3.5 text-[14.5px]">
               <span>Start 7-Day Free Trial</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowUpRight className="w-4 h-4" />
             </Link>
-            <Link to="/contact" className="w-full sm:w-auto soc-capsule-paper px-7 py-3.5 text-[14px] justify-center">
-              Book Migration Demo
+            <Link to="/contact" className="rz-btn-outline-dark px-7 py-3.5 text-[14.5px]">
+              Book Migration Demo <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>

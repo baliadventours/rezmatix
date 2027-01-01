@@ -233,7 +233,7 @@ export default function DisasterRecoveryBackup({
         const parsed = JSON.parse(content);
 
         if (!parsed.data || !parsed.meta) {
-          throw new Error('Invalid Tripbone backup format. Missing root meta or data structure.');
+          throw new Error('Invalid Rezmatix backup format. Missing root meta or data structure.');
         }
 
         setRestoreProgress(25);
@@ -428,7 +428,7 @@ export default function DisasterRecoveryBackup({
                   <p className="text-xs font-semibold text-slate-900">
                     {restoring ? restoreStatus : 'Click or drag and drop snapshot JSON file'}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">Supports full Tripbone standard backup manifests</p>
+                  <p className="text-xs text-slate-500 mt-1">Supports full Rezmatix standard backup manifests</p>
                 </div>
               </div>
 

@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Mail, MessageCircle, MapPin, Phone, Send, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
+import {
+  Mail,
+  MessageCircle,
+  MapPin,
+  Phone,
+  Send,
+  CheckCircle,
+  Loader2,
+  AlertCircle,
+} from 'lucide-react';
 
 export default function SaaSContact() {
   const [formData, setFormData] = useState({
@@ -8,7 +17,7 @@ export default function SaaSContact() {
     email: '',
     phone: '',
     subject: '',
-    message: ''
+    message: '',
   });
 
   const [loading, setLoading] = useState(false);
@@ -17,7 +26,7 @@ export default function SaaSContact() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,71 +47,80 @@ export default function SaaSContact() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          tenantId: 'global', // Sending to general settings support email
+          tenantId: 'global',
           name: formData.name,
           email: formData.email,
           phone: formData.phone,
           subject: formData.subject || 'General Rezmatix Inquiry',
-          message: formData.message
-        })
+          message: formData.message,
+        }),
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        setSuccess('Thank you. Your message has been sent to support@rezmatix.com and our team will reply shortly.');
+        setSuccess(
+          'Thank you. Your message has been sent to support@rezmatix.com and our team will reply shortly.'
+        );
         setFormData({
           name: '',
           email: '',
           phone: '',
           subject: '',
-          message: ''
+          message: '',
         });
       } else {
         throw new Error(data.error || 'Failed to submit form. Please try again.');
       }
     } catch (err: any) {
       console.error('Contact form error:', err);
-      setError(err.message || 'There was an issue sending your message. Please try again or contact us directly via WhatsApp.');
+      setError(
+        err.message ||
+          'There was an issue sending your message. Please try again or contact us directly via WhatsApp.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#0A0A0B]">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#06231D]">
       <Helmet>
         <title>Contact Us | Rezmatix - Tour &amp; Travel Booking Platform</title>
-        <meta name="description" content="Get in touch with Rezmatix support. Connect with us via WhatsApp, phone, or submit our contact form for quick assistance." />
+        <meta
+          name="description"
+          content="Get in touch with Rezmatix support. Connect with us via WhatsApp, phone, or submit our contact form for quick assistance."
+        />
       </Helmet>
 
-      {/* Atmospheric Editorial Hero */}
-      <section className="soc-sky-soft pt-28 sm:pt-36 pb-16 sm:pb-20 px-6">
+      {/* Deep Forest Hero */}
+      <section className="rz-hero-dark pt-32 sm:pt-40 pb-24 sm:pb-28 px-6 text-white">
         <div className="max-w-3xl mx-auto text-center">
-          <p className="soc-eyebrow mb-4">Operator Support &amp; Inquiries</p>
+          <p className="text-[11.5px] font-mono font-semibold uppercase tracking-[0.14em] text-[#9AE600] mb-4">
+            Operator Support &amp; Inquiries
+          </p>
           <h1
-            className="soc-display text-[38px] sm:text-[54px] lg:text-[62px] font-semibold tracking-[-0.03em] leading-[1.05] text-[#0A0A0B]"
+            className="soc-display text-[38px] sm:text-[54px] lg:text-[60px] font-semibold tracking-[-0.032em] leading-[1.05] text-white"
             style={{ textWrap: 'balance' }}
           >
-            <span className="text-[#0A0A0B]/46">Questions or onboarding?</span>{' '}
-            Get in touch.
+            Questions or onboarding?{' '}
+            <span className="text-[#9AE600]">Get in touch.</span>
           </h1>
-          <p className="text-[17px] sm:text-[18px] text-[#0A0A0B]/65 mt-5 max-w-2xl mx-auto leading-relaxed">
-            Have a question about Rezmatix or configuring your storefront? Our engineering and onboarding team is ready to help.
+          <p className="text-[16.5px] sm:text-[18px] text-white/72 mt-5 max-w-2xl mx-auto leading-relaxed">
+            Have a question about Rezmatix or migrating your existing storefront? Our engineering and onboarding team is ready to help.
           </p>
         </div>
       </section>
 
       {/* Main Content */}
-      <section className="py-16 sm:py-24 px-6">
+      <section className="-mt-12 pb-20 sm:pb-24 px-6 relative z-10">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-
             {/* Contact Details */}
-            <div className="lg:col-span-5 space-y-4">
+            <div className="lg:col-span-5 space-y-4 lg:pt-14">
               <div className="mb-2">
                 <p className="soc-eyebrow mb-1.5">Direct Channels</p>
-                <h2 className="soc-display text-[22px] font-semibold text-[#0A0A0B] tracking-[-0.02em]">
+                <h2 className="soc-display text-[22px] font-semibold text-[#05231D] tracking-[-0.02em]">
                   Reach our team directly
                 </h2>
               </div>
@@ -112,76 +130,88 @@ export default function SaaSContact() {
                 href="https://wa.me/6281246502939"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="soc-card-flat flex items-start gap-4 p-5 sm:p-6 hover:border-[#0D74CE]/35 hover:shadow-[0_12px_32px_-16px_rgba(11,11,10,0.12)] transition-all group cursor-pointer"
+                className="bg-white rounded-[20px] border border-[#E3ECE8] flex items-start gap-4 p-5 sm:p-6 hover:border-[#126149] hover:shadow-[0_14px_34px_-18px_rgba(5,35,29,0.18)] transition-all group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-[13px] bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[13px] bg-[#05231D] text-[#9AE600] flex items-center justify-center shrink-0">
                   <MessageCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-[#0A0A0B] text-[15px] mb-0.5">WhatsApp Support</h3>
-                  <p className="text-[14px] text-[#0A5EA8] font-mono font-medium tabular-nums">+62 812 4650 2939</p>
-                  <p className="text-[12.5px] text-[#0A0A0B]/55 mt-1.5">Chat directly with a tour operations engineer.</p>
+                  <h3 className="font-semibold text-[#05231D] text-[15px] mb-0.5">
+                    WhatsApp Support
+                  </h3>
+                  <p className="text-[14px] text-[#126149] font-mono font-semibold tabular-nums">
+                    +62 812 4650 2939
+                  </p>
+                  <p className="text-[12.5px] text-[#50655F] mt-1.5">
+                    Chat directly with a tour operations engineer.
+                  </p>
                 </div>
               </a>
 
               {/* Phone Card */}
               <a
                 href="tel:+6281246502939"
-                className="soc-card-flat flex items-start gap-4 p-5 sm:p-6 hover:border-[#0D74CE]/35 hover:shadow-[0_12px_32px_-16px_rgba(11,11,10,0.12)] transition-all group cursor-pointer"
+                className="bg-white rounded-[20px] border border-[#E3ECE8] flex items-start gap-4 p-5 sm:p-6 hover:border-[#126149] hover:shadow-[0_14px_34px_-18px_rgba(5,35,29,0.18)] transition-all group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-[13px] bg-[#F1F3F5] text-[#0A0A0B] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[13px] bg-[#E8F4EE] text-[#126149] flex items-center justify-center shrink-0">
                   <Phone className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-[#0A0A0B] text-[15px] mb-0.5">Phone Line</h3>
-                  <p className="text-[14px] text-[#0A0A0B] font-mono font-medium tabular-nums">+62 812 4650 2939</p>
-                  <p className="text-[12.5px] text-[#0A0A0B]/55 mt-1.5">Available during business hours (GMT+8).</p>
+                  <h3 className="font-semibold text-[#05231D] text-[15px] mb-0.5">Phone Line</h3>
+                  <p className="text-[14px] text-[#05231D] font-mono font-medium tabular-nums">
+                    +62 812 4650 2939
+                  </p>
+                  <p className="text-[12.5px] text-[#50655F] mt-1.5">
+                    Available during business hours (GMT+8).
+                  </p>
                 </div>
               </a>
 
               {/* Email Card */}
               <a
                 href="mailto:support@rezmatix.com"
-                className="soc-card-flat flex items-start gap-4 p-5 sm:p-6 hover:border-[#0D74CE]/35 hover:shadow-[0_12px_32px_-16px_rgba(11,11,10,0.12)] transition-all group cursor-pointer"
+                className="bg-white rounded-[20px] border border-[#E3ECE8] flex items-start gap-4 p-5 sm:p-6 hover:border-[#126149] hover:shadow-[0_14px_34px_-18px_rgba(5,35,29,0.18)] transition-all group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-[13px] bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[13px] bg-[#E8F4EE] text-[#126149] flex items-center justify-center shrink-0">
                   <Mail className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-[#0A0A0B] text-[15px] mb-0.5">Email Helpdesk</h3>
-                  <p className="text-[14px] text-[#0A0A0B] font-medium">support@rezmatix.com</p>
-                  <p className="text-[12.5px] text-[#0A0A0B]/55 mt-1.5">For onboarding assistance, migrations, and partnerships.</p>
+                  <h3 className="font-semibold text-[#05231D] text-[15px] mb-0.5">Email Helpdesk</h3>
+                  <p className="text-[14px] text-[#05231D] font-medium">support@rezmatix.com</p>
+                  <p className="text-[12.5px] text-[#50655F] mt-1.5">
+                    For onboarding assistance, migrations, and partnerships.
+                  </p>
                 </div>
               </a>
 
               {/* Address Card */}
-              <div className="soc-card-flat flex items-start gap-4 p-5 sm:p-6">
-                <div className="w-11 h-11 rounded-[13px] bg-[#F1F3F5] text-[#0A0A0B] flex items-center justify-center shrink-0">
+              <div className="bg-[#F4F8F6] rounded-[20px] border border-[#E3ECE8] flex items-start gap-4 p-5 sm:p-6">
+                <div className="w-11 h-11 rounded-[13px] bg-white text-[#05231D] border border-[#DCE7E2] flex items-center justify-center shrink-0">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-[#0A0A0B] text-[15px] mb-0.5">Headquarters</h3>
-                  <p className="text-[13.5px] text-[#0A0A0B]/65 leading-relaxed">
-                    Krisna Loka Residence,<br />Denpasar — Bali, Indonesia
+                  <h3 className="font-semibold text-[#05231D] text-[15px] mb-0.5">Headquarters</h3>
+                  <p className="text-[13.5px] text-[#50655F] leading-relaxed">
+                    Krisna Loka Residence,
+                    <br />
+                    Denpasar — Bali, Indonesia
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Interactive Contact Form Card */}
-            <div className="lg:col-span-7 soc-card p-7 sm:p-10">
-              <h2 className="soc-display text-[24px] font-semibold text-[#0A0A0B] tracking-[-0.02em] mb-1.5">
+            <div className="lg:col-span-7 bg-white rounded-[24px] border border-[#DCE7E2] shadow-[0_22px_54px_-22px_rgba(5,35,29,0.2)] p-7 sm:p-10">
+              <h2 className="soc-display text-[24px] font-semibold text-[#05231D] tracking-[-0.02em] mb-1.5">
                 Send a message
               </h2>
-              <p className="text-[#0A0A0B]/60 text-[14px] mb-7">
+              <p className="text-[#50655F] text-[14px] mb-7">
                 Inquiries route directly to our engineering and operator support desk.
               </p>
 
-              <div className="soc-rule mb-7" />
+              <div className="border-t border-[#E3ECE8] mb-7" />
 
               <form onSubmit={handleSubmit} className="space-y-5">
-
-                {/* Alert Banners */}
                 {error && (
                   <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-[14px] text-[13px] flex items-start gap-3">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
@@ -190,16 +220,15 @@ export default function SaaSContact() {
                 )}
 
                 {success && (
-                  <div className="p-4 bg-[#F1F3F5] border border-[#0D74CE]/25 text-[#0A0A0B] rounded-[14px] text-[13px] flex items-start gap-3">
-                    <CheckCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#0D74CE]" />
+                  <div className="p-4 bg-[#EEF9D6] border border-[#9AE600] text-[#05231D] rounded-[14px] text-[13px] flex items-start gap-3">
+                    <CheckCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#126149]" />
                     <div className="font-medium leading-relaxed">{success}</div>
                   </div>
                 )}
 
-                {/* Form Fields */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[12px] font-medium text-[#0A0A0B]/65 block">
+                    <label className="text-[12px] font-medium text-[#50655F] block">
                       Your Name <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -209,11 +238,11 @@ export default function SaaSContact() {
                       value={formData.name}
                       onChange={handleChange}
                       placeholder="Jane Doe"
-                      className="w-full px-4 py-3 rounded-[14px] bg-[#FFFFFF] border border-[#0A0A0B]/[0.08] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D74CE]/20 focus:border-[#0D74CE] text-[14px] text-[#0A0A0B] placeholder:text-[#0A0A0B]/35 transition"
+                      className="w-full px-4 py-3 rounded-[12px] bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#126149]/20 focus:border-[#126149] text-[14px] text-[#05231D] placeholder:text-[#50655F]/55 transition"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[12px] font-medium text-[#0A0A0B]/65 block">
+                    <label className="text-[12px] font-medium text-[#50655F] block">
                       Email Address <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -223,14 +252,14 @@ export default function SaaSContact() {
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="jane@company.com"
-                      className="w-full px-4 py-3 rounded-[14px] bg-[#FFFFFF] border border-[#0A0A0B]/[0.08] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D74CE]/20 focus:border-[#0D74CE] text-[14px] text-[#0A0A0B] placeholder:text-[#0A0A0B]/35 transition"
+                      className="w-full px-4 py-3 rounded-[12px] bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#126149]/20 focus:border-[#126149] text-[14px] text-[#05231D] placeholder:text-[#50655F]/55 transition"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[12px] font-medium text-[#0A0A0B]/65 block">
+                    <label className="text-[12px] font-medium text-[#50655F] block">
                       Phone / WhatsApp
                     </label>
                     <input
@@ -239,26 +268,24 @@ export default function SaaSContact() {
                       value={formData.phone}
                       onChange={handleChange}
                       placeholder="+62..."
-                      className="w-full px-4 py-3 rounded-[14px] bg-[#FFFFFF] border border-[#0A0A0B]/[0.08] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D74CE]/20 focus:border-[#0D74CE] text-[14px] text-[#0A0A0B] placeholder:text-[#0A0A0B]/35 transition"
+                      className="w-full px-4 py-3 rounded-[12px] bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#126149]/20 focus:border-[#126149] text-[14px] text-[#05231D] placeholder:text-[#50655F]/55 transition"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[12px] font-medium text-[#0A0A0B]/65 block">
-                      Subject
-                    </label>
+                    <label className="text-[12px] font-medium text-[#50655F] block">Subject</label>
                     <input
                       type="text"
                       name="subject"
                       value={formData.subject}
                       onChange={handleChange}
                       placeholder="How can we help?"
-                      className="w-full px-4 py-3 rounded-[14px] bg-[#FFFFFF] border border-[#0A0A0B]/[0.08] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D74CE]/20 focus:border-[#0D74CE] text-[14px] text-[#0A0A0B] placeholder:text-[#0A0A0B]/35 transition"
+                      className="w-full px-4 py-3 rounded-[12px] bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#126149]/20 focus:border-[#126149] text-[14px] text-[#05231D] placeholder:text-[#50655F]/55 transition"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-medium text-[#0A0A0B]/65 block">
+                  <label className="text-[12px] font-medium text-[#50655F] block">
                     Message <span className="text-rose-500">*</span>
                   </label>
                   <textarea
@@ -268,15 +295,14 @@ export default function SaaSContact() {
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Tell us about your tour operations or how we can help..."
-                    className="w-full px-4 py-3 rounded-[14px] bg-[#FFFFFF] border border-[#0A0A0B]/[0.08] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D74CE]/20 focus:border-[#0D74CE] text-[14px] text-[#0A0A0B] placeholder:text-[#0A0A0B]/35 transition"
+                    className="w-full px-4 py-3 rounded-[12px] bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#126149]/20 focus:border-[#126149] text-[14px] text-[#05231D] placeholder:text-[#50655F]/55 transition"
                   />
                 </div>
 
-                {/* Submit Button */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="soc-capsule-brand w-full py-3.5 text-[14px] justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rz-btn-lime w-full py-3.5 text-[14.5px] justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? (
                     <>
@@ -290,14 +316,11 @@ export default function SaaSContact() {
                     </>
                   )}
                 </button>
-
               </form>
             </div>
-
           </div>
         </div>
       </section>
     </div>
   );
 }
-

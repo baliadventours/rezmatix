@@ -31,6 +31,7 @@ import {
 } from '../lib/posthog';
 import { CountryPhoneInput, CountryPhoneValue } from '../components/UI/CountryPhoneInput';
 import { detectUserCountry } from '../lib/countryPhoneData';
+import { RezmatixLogo } from '../components/SaaS/RezmatixLogo';
 
 export default function SaaSHome() {
   const { setPreviewTenant } = useTenant();
@@ -1899,30 +1900,50 @@ export default function SaaSHome() {
   // ----------------------------------------------------
   if (!currentUser || !otpVerified) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col justify-center items-center p-6 relative select-none font-sans selection:bg-emerald-600 selection:text-white">
+      <div className="min-h-screen rz-hero-dark text-white flex flex-col justify-center items-center p-6 relative select-none font-sans selection:bg-[#9AE600] selection:text-[#05231D]">
         <Helmet>
-          <title>{settings?.siteName ? `${settings.siteName} — Partner Portal` : 'Rezmatix — Partner Portal'}</title>
+          <title>{globalBrand?.platformName || settings?.siteName || 'Rezmatix'} — Partner Portal</title>
         </Helmet>
-        {/* Centered Apple Card */}
-        <div className="w-full max-w-[440px] bg-white rounded-3xl p-8 sm:p-10 shadow-sm flex flex-col items-stretch text-[#1D1D1F] border border-black/[0.08]">
-          {/* Wordmark */}
-          <div className="flex items-center space-x-2.5 mb-8 justify-center">
-            <div className="w-8 h-8 bg-[#1D1D1F] rounded-xl text-white flex items-center justify-center">
-              <Compass className="h-4.5 w-4.5" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-[#1D1D1F]">
-              Trip<span className="text-emerald-600">bone</span>
-            </span>
+
+        {/* Top Back Link */}
+        <div className="w-full max-w-[440px] flex items-center justify-between mb-6">
+          <Link to="/" className="inline-flex items-center">
+            <RezmatixLogo
+              logoUrl={globalBrand?.logoUrl || settings?.logoURL}
+              brandName={globalBrand?.platformName || settings?.siteName || 'Rezmatix'}
+              variant="dark"
+              size="md"
+            />
+          </Link>
+          <Link
+            to="/"
+            className="text-xs font-medium text-[#CBE0D9] hover:text-[#9AE600] transition-colors inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Home</span>
+          </Link>
+        </div>
+
+        {/* Centered Crisp White Auth Card */}
+        <div className="w-full max-w-[440px] bg-white rounded-3xl p-8 sm:p-10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] flex flex-col items-stretch text-[#06231D] border border-white/15">
+          {/* Rezmatix Wordmark */}
+          <div className="flex items-center mb-7 justify-center">
+            <RezmatixLogo
+              logoUrl={globalBrand?.logoUrl || settings?.logoURL}
+              brandName={globalBrand?.platformName || settings?.siteName || 'Rezmatix'}
+              variant="light"
+              size="md"
+            />
           </div>
 
           {currentUser && otpViewActive && !otpVerified ? (
             // --- SECURE OTP VERIFICATION MODE ---
             <div>
-              <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#1D1D1F] mb-2 text-center flex items-center justify-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#05231D] mb-2 text-center flex items-center justify-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#126149]" />
                 Security Verification
               </h2>
-              <p className="text-xs text-gray-500 mb-6 text-center">
+              <p className="text-xs text-[#50655F] mb-6 text-center">
                 A 6-digit secure verification code has been dispatched to secure your session.
               </p>
 
@@ -1934,26 +1955,25 @@ export default function SaaSHome() {
               )}
 
               {success && (
-                <div className="mb-5 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2">
-                  <Check className="w-4 h-4 shrink-0 text-[#00b272]" />
+                <div className="mb-5 p-4 bg-[#EEF9D6] border border-[#9AE600] rounded-2xl text-xs text-[#05231D] flex items-center space-x-2">
+                  <Check className="w-4 h-4 shrink-0 text-[#126149]" />
                   <span>{success}</span>
                 </div>
               )}
 
-              {/* Secure Delivery Notification */}
-              <div className="mb-6 p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl text-xs text-emerald-800 flex flex-col space-y-1.5">
+              <div className="mb-6 p-4 bg-[#F4F8F6] border border-[#DCE7E2] rounded-2xl text-xs text-[#05231D] flex flex-col space-y-1.5">
                 <div className="flex items-center space-x-2 font-semibold">
-                  <Mail className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <Mail className="w-4 h-4 text-[#126149] shrink-0" />
                   <span>Secure OTP Dispatched:</span>
                 </div>
-                <p className="leading-relaxed text-[11px] text-emerald-700">
-                  We have dispatched a secure 6-digit verification code to <strong className="font-mono text-gray-800">{currentUser.email}</strong>. It may take up to a minute to arrive. Please check your inbox and paste it below.
+                <p className="leading-relaxed text-[11px] text-[#50655F]">
+                  We have dispatched a secure 6-digit verification code to <strong className="font-mono text-[#05231D]">{currentUser.email}</strong>. It may take up to a minute to arrive. Please check your inbox and paste it below.
                 </p>
               </div>
 
               <form onSubmit={handleOtpSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-2">6-Digit Code or Emergency Backup Code</label>
+                  <label className="block text-[11px] font-bold text-[#50655F] uppercase mb-2">6-Digit Code or Emergency Backup Code</label>
                   <input
                     type="text"
                     required
@@ -1961,15 +1981,15 @@ export default function SaaSHome() {
                     placeholder="Enter code"
                     value={userEnteredOtp}
                     onChange={(e) => setUserEnteredOtp(e.target.value)}
-                    className="w-full text-center tracking-widest font-mono text-lg font-bold px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] focus:bg-white rounded-xl focus:outline-none focus:border-[#1D1D1F] transition-colors tabular-nums"
+                    className="w-full text-center tracking-widest font-mono text-lg font-bold px-4 py-3 bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white rounded-xl focus:outline-none focus:border-[#05231D] transition-colors tabular-nums"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 bg-[#1D1D1F] hover:bg-black text-white font-semibold text-sm rounded-full flex items-center justify-center space-x-2 transition-colors cursor-pointer"
+                  className="rz-btn-lime w-full py-3.5 text-sm cursor-pointer"
                 >
-                  <span>Verify & Authorize</span>
+                  <span>Verify &amp; Authorize</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -1985,11 +2005,11 @@ export default function SaaSHome() {
                     setSuccess("A fresh verification code has been dispatched to your email.");
                     setOtpError(null);
                   }}
-                  className="text-xs text-emerald-700 hover:underline font-semibold"
+                  className="text-xs text-[#126149] hover:underline font-semibold cursor-pointer"
                 >
                   Resend Code
                 </button>
-                <div className="mt-4 pt-4 border-t border-black/[0.06]">
+                <div className="mt-4 pt-4 border-t border-[#E6EFEA]">
                   <button
                     onClick={async () => {
                       await signOut(auth);
@@ -1999,7 +2019,7 @@ export default function SaaSHome() {
                       setOtpError(null);
                       setSuccess(null);
                     }}
-                    className="text-xs text-[#6E6E73] hover:text-[#1D1D1F] font-medium"
+                    className="text-xs text-[#50655F] hover:text-[#05231D] font-medium cursor-pointer"
                   >
                     Back to Login
                   </button>
@@ -2009,8 +2029,10 @@ export default function SaaSHome() {
           ) : (
             // --- STANDARD LOGIN / SIGN UP FORM ---
             <div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#1D1D1F] mb-6 text-center">
-                {authView === 'login' ? 'Sign in to Rezmatix' : 'Create your workspace'}
+              <h2 className="soc-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#05231D] mb-6 text-center">
+                {authView === 'login'
+                  ? `Sign in to ${globalBrand?.platformName || 'Rezmatix'}`
+                  : 'Create your workspace'}
               </h2>
 
               {error && (
@@ -2021,8 +2043,8 @@ export default function SaaSHome() {
               )}
 
               {success && (
-                <div className="mb-5 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2">
-                  <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+                <div className="mb-5 p-4 bg-[#EEF9D6] border border-[#9AE600] rounded-2xl text-xs text-[#05231D] flex items-center space-x-2">
+                  <Check className="w-4 h-4 shrink-0 text-[#126149]" />
                   <span>{success}</span>
                 </div>
               )}
@@ -2032,7 +2054,7 @@ export default function SaaSHome() {
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
-                  className="w-full py-3 border border-black/[0.1] bg-white hover:bg-[#F5F5F7] rounded-full text-sm font-medium text-[#1D1D1F] flex items-center justify-center space-x-2 transition-colors cursor-pointer"
+                  className="w-full py-3 border border-[#DCE7E2] bg-white hover:bg-[#F4F8F6] rounded-xl text-sm font-semibold text-[#05231D] flex items-center justify-center space-x-2 transition-colors cursor-pointer"
                 >
                   <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-4 h-4" alt="Google logo" />
                   <span>{authView === 'login' ? 'Continue with Google' : 'Sign up with Google'}</span>
@@ -2040,33 +2062,33 @@ export default function SaaSHome() {
 
                 {/* Divider */}
                 <div className="relative flex items-center justify-center py-2">
-                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-black/[0.06]"></div></div>
-                  <span className="relative z-10 px-3 bg-white text-[11px] font-medium text-[#6E6E73]">or</span>
+                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-[#E6EFEA]"></div></div>
+                  <span className="relative z-10 px-3 bg-white text-[11px] font-medium text-[#6A8079]">or</span>
                 </div>
 
                 {authView === 'signup' && (
                   <div>
-                    <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">Full Name</label>
+                    <label className="block text-xs font-semibold text-[#4C615B] mb-1.5">Full Name</label>
                     <input
                       type="text"
                       required
                       placeholder="John Doe"
                       value={regName}
                       onChange={(e) => setRegName(e.target.value)}
-                      className="w-full px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] focus:bg-white rounded-xl text-sm text-[#1D1D1F] focus:outline-none focus:border-[#1D1D1F] transition-colors"
+                      className="w-full px-4 py-3 bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white rounded-xl text-sm text-[#05231D] focus:outline-none focus:border-[#05231D] transition-colors"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-[#6E6E73] mb-1.5">Email Address</label>
+                  <label className="block text-xs font-semibold text-[#4C615B] mb-1.5">Email Address</label>
                   <input
                     type="email"
                     required
                     placeholder="john@example.com"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    className="w-full px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] focus:bg-white rounded-xl text-sm text-[#1D1D1F] focus:outline-none focus:border-[#1D1D1F] transition-colors"
+                    className="w-full px-4 py-3 bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white rounded-xl text-sm text-[#05231D] focus:outline-none focus:border-[#05231D] transition-colors"
                   />
                 </div>
 
@@ -2076,10 +2098,10 @@ export default function SaaSHome() {
                       value={regPhoneData}
                       onChange={setRegPhoneData}
                       required={true}
-                      inputBg="bg-[#F5F5F7]"
+                      inputBg="bg-[#F4F8F6]"
                       label="Country & WhatsApp Number"
                     />
-                    <p className="text-[11px] text-[#6E6E73] mt-1.5">
+                    <p className="text-[11px] text-[#6A8079] mt-1.5">
                       Used for instant booking notifications and operator support.
                     </p>
                   </div>
@@ -2087,9 +2109,11 @@ export default function SaaSHome() {
 
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="block text-xs font-medium text-[#6E6E73]">Password</label>
+                    <label className="block text-xs font-semibold text-[#4C615B]">Password</label>
                     {authView === 'login' && (
-                      <span className="text-xs text-[#6E6E73] hover:text-[#1D1D1F] cursor-pointer font-medium">Forgot password?</span>
+                      <Link to="/forgot-password" className="text-xs text-[#50655F] hover:text-[#05231D] cursor-pointer font-medium">
+                        Forgot password?
+                      </Link>
                     )}
                   </div>
                   <div className="relative flex items-center">
@@ -2099,13 +2123,13 @@ export default function SaaSHome() {
                       placeholder="••••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="w-full px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] focus:bg-white rounded-xl text-sm text-[#1D1D1F] focus:outline-none focus:border-[#1D1D1F] pr-10 transition-colors"
+                      className="w-full px-4 py-3 bg-[#F4F8F6] border border-[#DCE7E2] focus:bg-white rounded-xl text-sm text-[#05231D] focus:outline-none focus:border-[#05231D] pr-10 transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label="Toggle password visibility"
-                      className="absolute right-3 text-[#6E6E73] hover:text-[#1D1D1F]"
+                      className="absolute right-3 text-[#6A8079] hover:text-[#05231D] cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -2121,24 +2145,24 @@ export default function SaaSHome() {
                           if (/[A-Z]/.test(loginPassword) && /[a-z]/.test(loginPassword)) score += 1;
                           if (/[0-9]/.test(loginPassword)) score += 1;
                           const isActive = (loginPassword.length < 6 ? 1 : score <= 2 ? 2 : score <= 3 ? 3 : 4) >= step;
-                          const color = loginPassword.length < 6 ? 'bg-red-500' : score <= 2 ? 'bg-amber-500' : score <= 3 ? 'bg-emerald-500' : 'bg-emerald-600';
+                          const color = loginPassword.length < 6 ? 'bg-red-500' : score <= 2 ? 'bg-amber-500' : score <= 3 ? 'bg-[#126149]' : 'bg-[#05231D]';
                           return (
                             <div
                               key={step}
                               className={cn(
                                 "flex-1 rounded-full transition-colors duration-300",
-                                isActive ? color : "bg-black/10"
+                                isActive ? color : "bg-[#E2ECE8]"
                               )}
                             />
                           );
                         })}
                       </div>
                       <div className="flex justify-between items-center text-[11px]">
-                        <span className="text-[#6E6E73]">Password strength</span>
+                        <span className="text-[#6A8079]">Password strength</span>
                         <span className={cn(
                           "font-semibold",
                           loginPassword.length < 6 ? "text-red-600" :
-                          loginPassword.length < 8 ? "text-amber-600" : "text-emerald-700"
+                          loginPassword.length < 8 ? "text-amber-600" : "text-[#126149]"
                         )}>
                           {loginPassword.length < 6 ? "Too short (min 6 characters)" :
                            loginPassword.length < 8 ? "Fair" : "Strong"}
@@ -2151,7 +2175,7 @@ export default function SaaSHome() {
                 <button
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full py-3.5 bg-[#1D1D1F] hover:bg-black text-white font-semibold text-sm rounded-full flex items-center justify-center space-x-2 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="rz-btn-lime w-full py-3.5 text-sm disabled:opacity-50 cursor-pointer"
                 >
                   <span>{loginLoading ? 'Signing in...' : authView === 'login' ? 'Sign In' : 'Create Account'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -2159,13 +2183,13 @@ export default function SaaSHome() {
               </form>
 
               {/* Toggle link */}
-              <div className="mt-8 text-center text-xs text-[#6E6E73] font-medium border-t border-black/[0.06] pt-6">
+              <div className="mt-8 text-center text-xs text-[#50655F] font-medium border-t border-[#E6EFEA] pt-6">
                 {authView === 'login' ? (
                   <>
-                    Don't have an account?{' '}
-                    <button 
+                    Don&apos;t have an account?{' '}
+                    <button
                       onClick={() => { setAuthView('signup'); setError(null); }}
-                      className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                      className="text-[#126149] hover:text-[#05231D] hover:underline font-bold cursor-pointer"
                     >
                       Create workspace
                     </button>
@@ -2173,9 +2197,9 @@ export default function SaaSHome() {
                 ) : (
                   <>
                     Already have an account?{' '}
-                    <button 
+                    <button
                       onClick={() => { setAuthView('login'); setError(null); }}
-                      className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                      className="text-[#126149] hover:text-[#05231D] hover:underline font-bold cursor-pointer"
                     >
                       Sign in
                     </button>
@@ -2194,26 +2218,26 @@ export default function SaaSHome() {
   // ----------------------------------------------------
   if (isProvisioning) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] flex flex-col items-center justify-center font-sans select-none relative overflow-hidden">
+      <div className="min-h-screen rz-hero-dark flex flex-col items-center justify-center font-sans select-none relative overflow-hidden p-6">
         <Helmet>
           <title>Provisioning Workspace | Rezmatix</title>
         </Helmet>
 
-        <div className="relative z-10 flex flex-col items-center text-center space-y-5 bg-white border border-black/[0.08] rounded-3xl p-10 max-w-sm shadow-sm">
-          <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] border border-black/[0.06] flex items-center justify-center">
-            <Compass className="w-7 h-7 text-[#1D1D1F] animate-spin" />
+        <div className="relative z-10 flex flex-col items-center text-center space-y-5 bg-white border border-white/15 rounded-3xl p-10 max-w-sm shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-[#05231D] flex items-center justify-center">
+            <Compass className="w-7 h-7 text-[#9AE600] animate-spin" />
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xl font-bold tracking-tight text-[#1D1D1F]">
+            <h2 className="soc-display text-xl font-bold tracking-tight text-[#05231D]">
               Provisioning Workspace
             </h2>
-            <p className="text-sm text-[#6E6E73] leading-relaxed">
+            <p className="text-sm text-[#50655F] leading-relaxed">
               Creating your isolated database, SSL routing, and operator storefront.
             </p>
           </div>
-          
-          <div className="flex items-center space-x-2 text-xs font-medium text-emerald-700">
+
+          <div className="flex items-center space-x-2 text-xs font-semibold text-[#126149]">
             <Clock className="w-3.5 h-3.5" />
             <span>Initializing tenant environment...</span>
           </div>
@@ -2230,49 +2254,49 @@ export default function SaaSHome() {
 
   if (currentUser && (!showDashboard || userWorkspaces.length === 0 || step > 1)) {
     return (
-      <div className="min-h-screen bg-white text-[#1D1D1F] flex flex-col lg:flex-row font-sans select-none selection:bg-emerald-600 selection:text-white">
+      <div className="min-h-screen bg-white text-[#06231D] flex flex-col lg:flex-row font-sans select-none selection:bg-[#9AE600] selection:text-[#05231D]">
         <Helmet>
           <title>Workspace Setup | Rezmatix</title>
         </Helmet>
         {/* Left panel step tracker */}
-        <aside className="lg:w-80 bg-[#F5F5F7] text-[#1D1D1F] p-8 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-black/[0.06] relative">
+        <aside className="lg:w-80 bg-[#05231D] text-white p-8 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 relative">
           <div className="space-y-10">
-            {/* Wordmark */}
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 bg-[#1D1D1F] rounded-xl text-white flex items-center justify-center">
-                <Compass className="h-4.5 w-4.5" />
-              </div>
-              <span className="text-xl font-bold tracking-tight text-[#1D1D1F]">
-                Trip<span className="text-emerald-600">bone</span>
-              </span>
-            </div>
+            {/* Rezmatix Wordmark */}
+            <Link to="/" className="inline-flex items-center">
+              <RezmatixLogo
+                logoUrl={globalBrand?.logoUrl || settings?.logoURL}
+                brandName={globalBrand?.platformName || settings?.siteName || 'Rezmatix'}
+                variant="dark"
+                size="md"
+              />
+            </Link>
 
             {/* Step list */}
             <div className="space-y-6">
               <div className="flex items-center space-x-4">
-                <div className={`w-8 h-8 rounded-full border flex items-center justify-center font-semibold text-sm tabular-nums ${isEmailVerified ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white' : 'border-emerald-600 bg-emerald-50 text-emerald-700'}`}>
+                <div className={`w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm tabular-nums ${isEmailVerified ? 'bg-[#9AE600] border-[#9AE600] text-[#05231D]' : 'border-[#9AE600]/60 bg-white/10 text-[#9AE600]'}`}>
                   {isEmailVerified ? <Check className="w-4 h-4" /> : '1'}
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-[#1D1D1F]">{isEmailVerified ? 'Account Verified' : 'Verify Email'}</h4>
-                  <p className="text-xs text-[#6E6E73]">{isEmailVerified ? 'Email confirmed' : 'Awaiting confirmation'}</p>
+                  <h4 className="text-sm font-semibold text-white">{isEmailVerified ? 'Account Verified' : 'Verify Email'}</h4>
+                  <p className="text-xs text-[#A2C1B7]">{isEmailVerified ? 'Email confirmed' : 'Awaiting confirmation'}</p>
                 </div>
               </div>
 
               <div className="flex items-center space-x-4">
-                <div className={`w-8 h-8 rounded-full border flex items-center justify-center font-semibold text-sm tabular-nums ${isEmailVerified && step >= 2 ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white' : 'border-black/15 text-[#6E6E73] bg-white'}`}>
+                <div className={`w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm tabular-nums ${isEmailVerified && step >= 2 ? 'bg-[#9AE600] border-[#9AE600] text-[#05231D]' : 'border-white/20 text-[#A2C1B7] bg-white/5'}`}>
                   {trialActivated ? <Check className="w-4 h-4" /> : '2'}
                 </div>
                 <div>
-                  <h4 className={`text-sm font-semibold ${isEmailVerified && step >= 2 ? 'text-[#1D1D1F]' : 'text-[#6E6E73]'}`}>Website & 7-Day Trial</h4>
-                  <p className="text-xs text-[#6E6E73]">Company & Subdomain</p>
+                  <h4 className={`text-sm font-semibold ${isEmailVerified && step >= 2 ? 'text-white' : 'text-[#A2C1B7]'}`}>Website &amp; 7-Day Trial</h4>
+                  <p className="text-xs text-[#8FB3A7]">Company &amp; Subdomain</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="hidden lg:flex items-center space-x-2 pt-8 border-t border-black/[0.06] text-[#6E6E73]">
-            <ShieldCheck className="w-4 h-4" />
+          <div className="hidden lg:flex items-center space-x-2 pt-8 border-t border-white/10 text-[#A2C1B7]">
+            <ShieldCheck className="w-4 h-4 text-[#9AE600]" />
             <span className="text-xs font-medium">Workspace Onboarding</span>
           </div>
         </aside>
