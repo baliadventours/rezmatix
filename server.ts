@@ -31,6 +31,17 @@ import { createCreemCheckoutSession, moderateCreemContent } from "./src/services
 import { sendWelcomeEmail, sendVerificationEmail, sendPaymentSuccessEmail, sendPaymentDueEmail, sendEmail } from "./src/services/mailjetService.js";
 import { getEffectiveInterval, formatPlanName, getPlanPrice } from "./src/lib/planUtils.js";
 import { extractTourFromUrl, extractCompetitorPrice } from "./src/services/tinyfishService.js";
+import { eq, and, sql } from "drizzle-orm";
+import { getMysqlDb } from "./src/server/config/db.js";
+import {
+  tenants as mysqlTenants,
+  users as mysqlUsers,
+  siteSettings as mysqlSiteSettings,
+  paymentSettings as mysqlPaymentSettings,
+  communicationSettings as mysqlCommunicationSettings,
+} from "./src/server/db/schema/index.js";
+import { generateId, hashPassword } from "./src/server/services/crypto.js";
+import { verifyAccessToken, signAccessToken } from "./src/server/middleware/auth.js";
 import crypto from "crypto";
 
 dotenv.config();
@@ -48,6 +59,28 @@ console.log(`[Server] SENDER_EMAIL: ${process.env.SENDER_EMAIL || "NOT SET (will
 // Start of server logic
 export async function createServer() {
   const db = getAdminDb();
+  const isMysqlMode = () => Boolean(process.env.DATABASE_URL);
+  const resolveMysqlBearerUser = async (authHeader?: string) => {
+    if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+    const token = authHeader.slice(7).trim();
+    const claims = verifyAccessToken(token);
+    if (!claims) return null;
+    const mysqlDb = getMysqlDb();
+    const rows = await mysqlDb
+      .select({
+        id: mysqlUsers.id,
+        email: mysqlUsers.email,
+        role: mysqlUsers.role,
+        tenantId: mysqlUsers.tenantId,
+        displayName: mysqlUsers.displayName,
+        status: mysqlUsers.status,
+      })
+      .from(mysqlUsers)
+      .where(eq(mysqlUsers.id, claims.sub))
+      .limit(1);
+    if (!rows[0] || rows[0].status !== "active") return null;
+    return rows[0];
+  };
   const app = express();
   app.set("trust proxy", 1);
   const PORT = Number(process.env.PORT) || 3000;
@@ -2748,13 +2781,58 @@ export async function createServer() {
   app.post("/api/admin/set-tenant-password", async (req: any, res: any) => {
     try {
       const authHeader = req.headers.authorization;
+      const { tenantId, email, newPassword } = req.body;
+
+      if (isMysqlMode()) {
+        const caller = await resolveMysqlBearerUser(authHeader);
+        if (!caller || caller.role !== "superadmin") {
+          return res.status(403).json({ error: "Forbidden: Superadmin authorization required." });
+        }
+        if (!email || !newPassword) {
+          return res.status(400).json({ error: "Email and newPassword are required parameters." });
+        }
+        if (String(newPassword).length < 6) {
+          return res.status(400).json({ error: "Password must be at least 6 characters long." });
+        }
+        const emailLower = String(email).trim().toLowerCase();
+        const mysqlDb = getMysqlDb();
+        const passwordHash = await hashPassword(String(newPassword));
+        const existing = await mysqlDb
+          .select({ id: mysqlUsers.id })
+          .from(mysqlUsers)
+          .where(
+            tenantId
+              ? and(eq(mysqlUsers.tenantId, String(tenantId)), eq(mysqlUsers.email, emailLower))
+              : eq(mysqlUsers.email, emailLower)
+          )
+          .limit(1);
+
+        if (existing[0]) {
+          await mysqlDb
+            .update(mysqlUsers)
+            .set({ passwordHash, emailVerified: true })
+            .where(eq(mysqlUsers.id, existing[0].id));
+        } else {
+          await mysqlDb.insert(mysqlUsers).values({
+            id: generateId("usr"),
+            tenantId: tenantId ? String(tenantId) : null,
+            email: emailLower,
+            passwordHash,
+            emailVerified: true,
+            displayName: emailLower.split("@")[0],
+            role: "admin",
+            status: "active",
+          });
+        }
+        return res.json({ success: true, message: `Password for ${emailLower} updated successfully.` });
+      }
+
       const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
       const authResult = await verifySuperAdmin(idToken);
       if (!authResult.isSuperAdmin) {
         return res.status(403).json({ error: "Forbidden: Superadmin authorization required." });
       }
 
-      const { tenantId, email, newPassword } = req.body;
       if (!email || !newPassword) {
         return res.status(400).json({ error: "Email and newPassword are required parameters." });
       }
@@ -3022,8 +3100,180 @@ export async function createServer() {
         country,
         countryCode,
         dialCode,
-        address
+        address,
+        status: requestedStatus,
       } = req.body;
+
+      // Self-hosted MySQL VPS provisioning path
+      if (isMysqlMode()) {
+        const cleanSlug = String(slug || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-")
+          .replace(/^-+|-+$/g, "");
+        if (!cleanSlug || cleanSlug.length < 2 || cleanSlug.length > 64) {
+          return res.status(400).json({ error: "Workspace slug must be 2-64 lowercase letters, numbers, or hyphens." });
+        }
+        const cleanCompany = String(companyName || "").trim().slice(0, 180);
+        if (!cleanCompany) {
+          return res.status(400).json({ error: "Company name is required." });
+        }
+
+        const mysqlDb = getMysqlDb();
+        const hasBearerHeader = Boolean(req.headers.authorization && req.headers.authorization.startsWith("Bearer "));
+        const caller = await resolveMysqlBearerUser(req.headers.authorization);
+        if (hasBearerHeader && !caller) {
+          return res.status(401).json({ error: "Session expired or invalid token. Please refresh and sign in again." });
+        }
+        const isSuperAdminCaller = caller?.role === "superadmin";
+
+        let targetEmail = String(adminEmail || email || caller?.email || "").trim().toLowerCase();
+        if (!isSuperAdminCaller && caller) {
+          // Authenticated non-superadmin users can only provision under their own email
+          targetEmail = caller.email.toLowerCase();
+        }
+        if (!targetEmail || !targetEmail.includes("@")) {
+          return res.status(400).json({ error: "A valid admin email is required." });
+        }
+
+        // Check slug uniqueness
+        const slugTaken = await mysqlDb
+          .select({ id: mysqlTenants.id })
+          .from(mysqlTenants)
+          .where(eq(mysqlTenants.slug, cleanSlug))
+          .limit(1);
+        if (slugTaken.length > 0) {
+          return res.status(409).json({
+            error: `Workspace slug "${cleanSlug}" is already taken. Please choose another.`,
+          });
+        }
+
+        // Anti-takeover protection for unauthenticated guest signup
+        if (!caller) {
+          if (!adminPassword || String(adminPassword).length < 6) {
+            return res.status(400).json({ error: "A password of at least 6 characters is required." });
+          }
+          const existingEmail = await mysqlDb
+            .select({ id: mysqlUsers.id })
+            .from(mysqlUsers)
+            .where(eq(mysqlUsers.email, targetEmail))
+            .limit(1);
+          if (existingEmail.length > 0) {
+            return res.status(409).json({
+              error: "An account with this email address already exists. Please sign in first before creating a new workspace.",
+            });
+          }
+        }
+
+        const rawInterval = String(billingInterval || "monthly").toLowerCase();
+        const dbInterval: "monthly" | "annual" | "lifetime" =
+          rawInterval === "lifetime"
+            ? "lifetime"
+            : rawInterval === "yearly" || rawInterval === "annual"
+              ? "annual"
+              : "monthly";
+
+        const allowedStatuses = new Set(["trial", "active", "pending", "inactive", "suspended"]);
+        let dbStatus: "trial" | "active" | "pending" | "inactive" | "suspended" = "trial";
+        if (isSuperAdminCaller && requestedStatus) {
+          const mapped = requestedStatus === "pending_payment" ? "pending" : String(requestedStatus).toLowerCase();
+          if (allowedStatuses.has(mapped)) {
+            dbStatus = mapped as any;
+          }
+        }
+
+        const tenantId = `tenant_${cleanSlug}_${Date.now().toString(36)}`.slice(0, 64);
+        const ownerUserId = generateId("usr");
+        const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const passwordHash = adminPassword
+          ? await hashPassword(String(adminPassword))
+          : null;
+        const ownerDisplayName = String(adminName || cleanCompany || targetEmail.split("@")[0]).trim().slice(0, 180);
+
+        await mysqlDb.transaction(async (tx) => {
+          await tx.insert(mysqlTenants).values({
+            id: tenantId,
+            companyName: cleanCompany,
+            slug: cleanSlug,
+            plan: String(plan || "starter").trim().slice(0, 40),
+            billingInterval: dbInterval,
+            status: dbStatus,
+            trialEndsAt,
+            adminEmail: targetEmail,
+            primaryColor: String(primaryColor || "#FF7A00").slice(0, 20),
+            secondaryColor: String(secondaryColor || "#1F3B1F").slice(0, 20),
+            currency: String(currency || "USD").slice(0, 10),
+            contactJson: {
+              email: targetEmail,
+              phone: phone ? String(phone).slice(0, 64) : undefined,
+              address: address ? String(address).slice(0, 255) : undefined,
+            },
+          });
+
+          await tx.insert(mysqlUsers).values({
+            id: ownerUserId,
+            tenantId,
+            email: targetEmail,
+            passwordHash,
+            emailVerified: Boolean(caller),
+            displayName: ownerDisplayName,
+            role: "admin",
+            status: "active",
+            phoneNumber: phone ? String(phone).slice(0, 64) : null,
+            country: country ? String(country).slice(0, 100) : null,
+          });
+
+          await tx.insert(mysqlSiteSettings).values({
+            tenantId,
+            siteName: cleanCompany,
+            siteDescription: `Book unforgettable tours and private transfers with ${cleanCompany}.`,
+            supportEmail: targetEmail,
+            supportPhone: phone ? String(phone).slice(0, 64) : null,
+            whatsappNumber: whatsapp ? String(whatsapp).slice(0, 64) : phone ? String(phone).slice(0, 64) : null,
+            brandingPreset: "default",
+            mobilePreset: "joytime-special",
+            themeMode: "default",
+            defaultCutOffHours: 12,
+          });
+
+          await tx.insert(mysqlPaymentSettings).values({
+            tenantId,
+            activeProviderId: "bank_transfer",
+            publicConfigJson: {
+              isBankTransferEnabled: true,
+              isPayOnArrivalEnabled: true,
+            },
+          });
+
+          await tx.insert(mysqlCommunicationSettings).values({
+            tenantId,
+            emailProvider: "none",
+            whatsappProvider: "openwa",
+            whatsappEnabled: false,
+            senderEmail: targetEmail,
+            senderName: cleanCompany,
+            adminNotificationEmail: targetEmail,
+          });
+        });
+
+        const accessToken = !isSuperAdminCaller
+          ? signAccessToken({
+              sub: ownerUserId,
+              email: targetEmail,
+              role: "admin",
+              tenantId,
+              emailVerified: Boolean(caller),
+            })
+          : undefined;
+
+        return res.status(201).json({
+          success: true,
+          tenantId,
+          slug: cleanSlug,
+          uid: ownerUserId,
+          accessToken,
+        });
+      }
 
       const effectiveInterval = getEffectiveInterval(plan, billingInterval);
       const formattedPlanName = formatPlanName(plan, [], effectiveInterval);
@@ -3689,6 +3939,26 @@ export async function createServer() {
   app.post("/api/delete-workspace", async (req: any, res: any) => {
     try {
       const authHeader = req.headers.authorization;
+      const { tenantId } = req.body;
+
+      if (isMysqlMode()) {
+        const caller = await resolveMysqlBearerUser(authHeader);
+        if (!caller || caller.role !== "superadmin") {
+          return res.status(403).json({ error: "Forbidden: Super Admin access required to delete workspaces." });
+        }
+        if (!tenantId) {
+          return res.status(400).json({ error: "Missing required parameter (tenantId)" });
+        }
+        const mysqlDb = getMysqlDb();
+        await mysqlDb.transaction(async (tx) => {
+          await tx
+            .delete(mysqlUsers)
+            .where(and(eq(mysqlUsers.tenantId, String(tenantId)), sql`${mysqlUsers.role} != 'superadmin'`));
+          await tx.delete(mysqlTenants).where(eq(mysqlTenants.id, String(tenantId)));
+        });
+        return res.json({ success: true });
+      }
+
       const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
       const authResult = await verifySuperAdmin(idToken);
       
@@ -3696,8 +3966,6 @@ export async function createServer() {
         return res.status(403).json({ error: "Forbidden: Super Admin access required to delete workspaces." });
       }
 
-      const { tenantId } = req.body;
-      
       if (!tenantId) {
         return res.status(400).json({ error: "Missing required parameter (tenantId)" });
       }
@@ -3813,10 +4081,31 @@ export async function createServer() {
   app.post("/api/delete-user", async (req: any, res: any) => {
     try {
       const authHeader = req.headers.authorization;
+      const { uid } = req.body;
+
+      if (isMysqlMode()) {
+        const caller = await resolveMysqlBearerUser(authHeader);
+        if (!caller || (caller.role !== "superadmin" && caller.id !== uid)) {
+          return res.status(403).json({ error: "Forbidden: Not authorized to delete this user." });
+        }
+        if (!uid) {
+          return res.status(400).json({ error: "Missing required parameter (uid)" });
+        }
+        const mysqlDb = getMysqlDb();
+        const target = await mysqlDb
+          .select({ id: mysqlUsers.id, role: mysqlUsers.role })
+          .from(mysqlUsers)
+          .where(eq(mysqlUsers.id, String(uid)))
+          .limit(1);
+        if (target[0]?.role === "superadmin") {
+          return res.status(403).json({ error: "Cannot delete a superadmin account." });
+        }
+        await mysqlDb.delete(mysqlUsers).where(eq(mysqlUsers.id, String(uid)));
+        return res.json({ success: true });
+      }
+
       const idToken = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
       const authResult = await verifyAdmin(idToken);
-      
-      const { uid } = req.body;
       
       // Allow if admin, or if user is deleting their own account
       if (!authResult.isAdmin && (!authResult.uid || authResult.uid !== uid)) {

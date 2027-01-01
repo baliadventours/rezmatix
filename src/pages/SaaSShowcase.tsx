@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Compass, ExternalLink, Globe, Layout, ArrowLeft, Layers, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { db } from '../lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { db, collection, getDocs } from '../lib/firebase';
 
 export default function SaaSShowcase() {
   const [showcases, setShowcases] = useState<any[]>([]);

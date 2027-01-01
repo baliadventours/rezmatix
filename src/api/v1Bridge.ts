@@ -110,6 +110,17 @@ function normalizeRowForLegacyUi(row: Record<string, any>): Record<string, any> 
     out.permissions = row.permissionsJson;
   }
 
+  // Billing plan normalization
+  if ("maxBookingsPerMonth" in row && !("maxBookings" in row)) {
+    out.maxBookings = Number(row.maxBookingsPerMonth ?? 100);
+  }
+  if ("featuresJson" in row && !("features" in row)) {
+    out.features = Array.isArray(row.featuresJson) ? row.featuresJson : [];
+  }
+  if ("monthlyPrice" in row && !("price" in row)) {
+    out.price = Number(row.monthlyPrice ?? 0);
+  }
+
   return out;
 }
 
@@ -140,7 +151,11 @@ export async function bridgeGetCollection(path: string): Promise<CompatQuerySnap
       case "rentalVehicles":
         return makeQuerySnap(await v1Api.rentals.listVehicles());
       case "coupons":
-        return makeQuerySnap(await v1Api.coupons.list());
+        try {
+          return makeQuerySnap(await v1Api.coupons.list());
+        } catch {
+          return makeQuerySnap(await v1Api.superadmin.listCollection("coupons"));
+        }
       case "reviews":
         return makeQuerySnap(await v1Api.reviews.list());
       case "pages":
@@ -154,10 +169,19 @@ export async function bridgeGetCollection(path: string): Promise<CompatQuerySnap
       case "inquiries":
         return makeQuerySnap(await v1Api.crm.listInquiries());
       case "supportTickets":
-        return makeQuerySnap(await v1Api.crm.listTickets());
+        try {
+          return makeQuerySnap(await v1Api.crm.listTickets());
+        } catch {
+          return makeQuerySnap(await v1Api.superadmin.listTickets());
+        }
       case "guides":
         return makeQuerySnap(await v1Api.team.listGuides());
       case "users":
+        try {
+          return makeQuerySnap(await v1Api.team.listStaff());
+        } catch {
+          return makeQuerySnap(await v1Api.superadmin.listUsers());
+        }
       case "staff":
         return makeQuerySnap(await v1Api.team.listStaff());
       case "waiver_templates":
@@ -165,13 +189,27 @@ export async function bridgeGetCollection(path: string): Promise<CompatQuerySnap
       case "signed_waivers":
         return makeQuerySnap(await v1Api.waivers.listSigned());
       case "invoices":
-        return makeQuerySnap(await v1Api.invoices.list());
+        try {
+          return makeQuerySnap(await v1Api.invoices.list());
+        } catch {
+          return makeQuerySnap(await v1Api.superadmin.listCollection("invoices"));
+        }
+      case "tenant_invoices":
+        return makeQuerySnap(await v1Api.superadmin.listCollection("tenant_invoices"));
       case "payouts":
         return makeQuerySnap(await v1Api.payouts.list());
       case "media":
         return makeQuerySnap(await v1Api.media.list());
       case "tenants":
         return makeQuerySnap(await v1Api.superadmin.listTenants());
+      case "billingPlans":
+        return makeQuerySnap(await v1Api.billingPlans.list());
+      case "clientShowcase":
+        return makeQuerySnap(await v1Api.publicCollections.list("clientShowcase"));
+      case "announcements":
+        return makeQuerySnap(await v1Api.publicCollections.list("announcements"));
+      case "demoLeads":
+        return makeQuerySnap(await v1Api.superadmin.listCollection("demoLeads"));
       default:
         return makeQuerySnap([]);
     }
@@ -206,6 +244,13 @@ export async function bridgeGetDoc(path: string): Promise<CompatDocSnapshot> {
         if (id === "general" && !resolved.siteSettings) return makeDocSnap(resolved.globalSettings?.general || null, id);
         return makeDocSnap(resolved.siteSettings || null, id);
       }
+      case "communicationSettings": {
+        if (id === "global") {
+          const data = await v1Api.superadmin.getGlobalSetting("communicationSettings_global");
+          return makeDocSnap(data || null, id);
+        }
+        return makeDocSnap(null, id);
+      }
       case "paymentSettings": {
         const pub = await v1Api.tenant.getPublicPaymentConfig();
         return makeDocSnap(pub, id);
@@ -226,6 +271,18 @@ export async function bridgeAddDoc(path: string, data: Record<string, any>): Pro
   let created: any = null;
 
   switch (col) {
+    case "billingPlans":
+      created = await v1Api.superadmin.createPlan(data);
+      break;
+    case "clientShowcase":
+      created = await v1Api.superadmin.addCollectionItem("clientShowcase", data);
+      break;
+    case "announcements":
+      created = await v1Api.superadmin.addCollectionItem("announcements", data);
+      break;
+    case "demoLeads":
+      created = await v1Api.publicCollections.submitDemoLead(data);
+      break;
     case "tours":
       created = await v1Api.tours.create(data);
       break;
@@ -237,7 +294,11 @@ export async function bridgeAddDoc(path: string, data: Record<string, any>): Pro
       created = await v1Api.rentals.createVehicle(data);
       break;
     case "coupons":
-      created = await v1Api.coupons.create(data);
+      try {
+        created = await v1Api.coupons.create(data);
+      } catch {
+        created = await v1Api.superadmin.addCollectionItem("coupons", data);
+      }
       break;
     case "reviews":
       created = await v1Api.reviews.submit(data);
@@ -265,7 +326,11 @@ export async function bridgeAddDoc(path: string, data: Record<string, any>): Pro
       created = await v1Api.waivers.sign(data);
       break;
     case "invoices":
-      created = await v1Api.invoices.create(data);
+      try {
+        created = await v1Api.invoices.create(data);
+      } catch {
+        created = await v1Api.superadmin.addCollectionItem("invoices", data);
+      }
       break;
     case "payouts":
       created = await v1Api.payouts.create(data);
@@ -297,6 +362,27 @@ export async function bridgeUpdateDoc(path: string, data: Record<string, any>): 
   if (!id) throw new Error(`Missing document ID for update on '${path}'.`);
 
   switch (col) {
+    case "billingPlans":
+      await v1Api.superadmin.updatePlan(id, data);
+      return;
+    case "clientShowcase":
+    case "announcements":
+    case "demoLeads":
+    case "tenant_invoices":
+      await v1Api.superadmin.upsertCollectionItem(col, id, data);
+      return;
+    case "coupons":
+      await v1Api.superadmin.upsertCollectionItem("coupons", id, data);
+      return;
+    case "invoices":
+      await v1Api.superadmin.upsertCollectionItem("invoices", id, data);
+      return;
+    case "supportTickets":
+      await v1Api.superadmin.updateTicket(id, data);
+      return;
+    case "users":
+      await v1Api.superadmin.updateUser(id, data);
+      return;
     case "tours":
       await v1Api.tours.update(id, data);
       return;
@@ -322,6 +408,11 @@ export async function bridgeUpdateDoc(path: string, data: Record<string, any>): 
     case "pages":
       await v1Api.cms.savePage(id, data);
       return;
+    case "communicationSettings":
+      if (id === "global") {
+        await v1Api.superadmin.saveGlobalSetting("communicationSettings_global", data);
+      }
+      return;
     case "settings":
       if (id === "globalSEO" || id === "globalBrand" || id === "general") {
         await v1Api.superadmin.saveGlobalSetting(id, data);
@@ -345,6 +436,20 @@ export async function bridgeDeleteDoc(path: string): Promise<void> {
   if (!id) throw new Error(`Missing document ID for delete on '${path}'.`);
 
   switch (col) {
+    case "billingPlans":
+      await v1Api.superadmin.deletePlan(id);
+      return;
+    case "clientShowcase":
+    case "announcements":
+    case "demoLeads":
+      await v1Api.superadmin.deleteCollectionItem(col, id);
+      return;
+    case "tenants":
+      await v1Api.superadmin.deleteTenant(id);
+      return;
+    case "users":
+      await v1Api.superadmin.deleteUser(id);
+      return;
     case "tours":
       await v1Api.tours.remove(id);
       return;
@@ -353,7 +458,11 @@ export async function bridgeDeleteDoc(path: string): Promise<void> {
       await v1Api.rentals.deleteVehicle(id);
       return;
     case "coupons":
-      await v1Api.coupons.remove(id);
+      try {
+        await v1Api.coupons.remove(id);
+      } catch {
+        await v1Api.superadmin.deleteCollectionItem("coupons", id);
+      }
       return;
     case "reviews":
       await v1Api.reviews.remove(id);

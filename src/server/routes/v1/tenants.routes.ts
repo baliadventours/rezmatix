@@ -87,9 +87,12 @@ router.get("/tenant/resolve", async (req, res) => {
   try {
     const db = getMysqlDb();
     const globalRows = await db.select().from(globalSettings);
+    const PUBLIC_GLOBAL_KEYS = new Set(["globalSEO", "globalBrand", "general"]);
     const globals: Record<string, unknown> = {};
     for (const row of globalRows) {
-      globals[row.key] = row.valueJson;
+      if (PUBLIC_GLOBAL_KEYS.has(row.key)) {
+        globals[row.key] = row.valueJson;
+      }
     }
 
     if (req.isMaster || !req.tenant) {

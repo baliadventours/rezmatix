@@ -5,8 +5,7 @@ import {
   Check, Sparkles, Navigation, BriefcaseBusiness, LayoutTemplate,
   ShieldCheck, Store, BookOpen, HelpCircle, Globe, FileText, Eye, Layers
 } from 'lucide-react';
-import { doc, setDoc } from 'firebase/firestore';
-import { db, auth } from '../../lib/firebase';
+import { db, auth, doc, setDoc } from '../../lib/firebase';
 import { uploadImage } from '../../lib/imgbb';
 import { sanitizeFirestoreData } from '../../services/payment/PaymentService';
 

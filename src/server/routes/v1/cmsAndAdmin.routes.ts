@@ -793,14 +793,334 @@ router.patch("/superadmin/tenants/:id", requireAuth, requireRole("superadmin"), 
   }
 });
 
+router.delete("/superadmin/tenants/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const tenantId = req.params.id;
+    const db = getMysqlDb();
+    await db.transaction(async (tx) => {
+      // Remove non-superadmin users belonging to this tenant; detach any superadmin reference safely
+      await tx
+        .delete(users)
+        .where(and(eq(users.tenantId, tenantId), sql`${users.role} != 'superadmin'`));
+      await tx.delete(tenants).where(eq(tenants.id, tenantId));
+    });
+    return res.json({ ok: true, data: { deleted: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] delete tenant error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to delete tenant." } });
+  }
+});
+
+/* ---- Billing Plans (Public Read + SuperAdmin CRUD) ---- */
+
+type BillingPlanMetaMap = Record<
+  string,
+  {
+    slug?: string;
+    interval?: string;
+    productId?: string;
+    creemProductId?: string;
+    createdAt?: string;
+  }
+>;
+
+async function loadBillingPlanMeta(db: ReturnType<typeof getMysqlDb>): Promise<BillingPlanMetaMap> {
+  const rows = await db
+    .select()
+    .from(globalSettings)
+    .where(eq(globalSettings.key, "billing_plan_meta"))
+    .limit(1);
+  const val = rows[0]?.valueJson;
+  return val && typeof val === "object" ? (val as BillingPlanMetaMap) : {};
+}
+
+async function saveBillingPlanMeta(
+  db: ReturnType<typeof getMysqlDb>,
+  meta: BillingPlanMetaMap
+): Promise<void> {
+  await db
+    .insert(globalSettings)
+    .values({ key: "billing_plan_meta", valueJson: meta as Record<string, unknown> })
+    .onDuplicateKeyUpdate({ set: { valueJson: meta as Record<string, unknown> } });
+}
+
+function formatBillingPlanRow(
+  row: typeof billingPlans.$inferSelect,
+  metaMap: BillingPlanMetaMap
+) {
+  const meta = metaMap[row.id] || {};
+  const interval = meta.interval || "monthly";
+  const monthly = Number(row.monthlyPrice || 0);
+  const annual = Number(row.annualPrice || 0);
+  const lifetime = row.lifetimePrice != null ? Number(row.lifetimePrice) : 0;
+  const price =
+    interval === "lifetime"
+      ? lifetime || monthly
+      : interval === "yearly" || interval === "annual"
+        ? annual || monthly
+        : monthly;
+
+  return {
+    id: row.id,
+    name: row.name,
+    slug: meta.slug || row.id,
+    interval,
+    price,
+    monthlyPrice: monthly,
+    annualPrice: annual,
+    lifetimePrice: row.lifetimePrice != null ? lifetime : null,
+    currency: row.currency,
+    productId: meta.productId || meta.creemProductId || "",
+    creemProductId: meta.creemProductId || meta.productId || "",
+    maxTours: Number(row.maxTours ?? 10),
+    maxBookings: Number(row.maxBookingsPerMonth ?? 100),
+    maxBookingsPerMonth: Number(row.maxBookingsPerMonth ?? 100),
+    maxStaff: Number(row.maxStaff ?? 5),
+    features: Array.isArray(row.featuresJson) ? row.featuresJson : [],
+    featuresJson: Array.isArray(row.featuresJson) ? row.featuresJson : [],
+    isActive: Boolean(row.isActive),
+    sortOrder: Number(row.sortOrder ?? 0),
+    createdAt: meta.createdAt || row.updatedAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const billingPlanInputSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  slug: z.string().trim().min(1).max(60).optional(),
+  interval: z.enum(["monthly", "yearly", "annual", "lifetime"]).optional().default("monthly"),
+  price: z.coerce.number().min(0).optional(),
+  monthlyPrice: z.coerce.number().min(0).optional(),
+  annualPrice: z.coerce.number().min(0).optional(),
+  lifetimePrice: z.coerce.number().min(0).nullable().optional(),
+  currency: z.string().trim().max(10).optional().default("USD"),
+  productId: z.string().trim().max(120).optional(),
+  creemProductId: z.string().trim().max(120).optional(),
+  maxTours: z.coerce.number().int().min(0).optional().default(10),
+  maxBookings: z.coerce.number().int().min(0).optional(),
+  maxBookingsPerMonth: z.coerce.number().int().min(0).optional(),
+  maxStaff: z.coerce.number().int().min(1).optional().default(5),
+  features: z.array(z.string().max(200)).optional(),
+  featuresJson: z.array(z.string().max(200)).optional(),
+  isActive: z.boolean().optional().default(true),
+  sortOrder: z.coerce.number().int().optional().default(10),
+});
+
+router.get("/billing-plans", async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const [rows, meta] = await Promise.all([
+      db.select().from(billingPlans),
+      loadBillingPlanMeta(db),
+    ]);
+    rows.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    return res.json({ ok: true, data: rows.map((r) => formatBillingPlanRow(r, meta)) });
+  } catch (err) {
+    console.error("[BillingPlans] public list error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load billing plans." } });
+  }
+});
+
 router.get("/superadmin/plans", requireAuth, requireRole("superadmin"), async (_req, res) => {
   try {
     const db = getMysqlDb();
-    const rows = await db.select().from(billingPlans);
-    return res.json({ ok: true, data: rows });
+    const [rows, meta] = await Promise.all([
+      db.select().from(billingPlans),
+      loadBillingPlanMeta(db),
+    ]);
+    rows.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    return res.json({ ok: true, data: rows.map((r) => formatBillingPlanRow(r, meta)) });
   } catch (err) {
     console.error("[SuperAdmin] plans list error:", err);
     return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load billing plans." } });
+  }
+});
+
+router.post("/superadmin/billing-plans", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const parsed = billingPlanInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid billing plan payload." } });
+    }
+    const d = parsed.data;
+    const db = getMysqlDb();
+    const rawSlug = (d.slug || d.name)
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 32) || `plan-${Date.now().toString(36)}`;
+
+    // Ensure unique primary key within varchar(40)
+    let id = rawSlug;
+    const existingBySlug = await db.select({ id: billingPlans.id }).from(billingPlans).where(eq(billingPlans.id, id)).limit(1);
+    if (existingBySlug.length > 0) {
+      const withInterval = `${rawSlug.slice(0, 28)}-${d.interval.slice(0, 6)}`;
+      const existingWithInterval = await db
+        .select({ id: billingPlans.id })
+        .from(billingPlans)
+        .where(eq(billingPlans.id, withInterval))
+        .limit(1);
+      id = existingWithInterval.length > 0
+        ? `${rawSlug.slice(0, 26)}-${Date.now().toString(36).slice(-6)}`
+        : withInterval;
+    }
+
+    const numericPrice = Number(d.price ?? d.monthlyPrice ?? 0);
+    const monthlyPrice =
+      d.monthlyPrice !== undefined
+        ? d.monthlyPrice
+        : d.interval === "monthly"
+          ? numericPrice
+          : 0;
+    const annualPrice =
+      d.annualPrice !== undefined
+        ? d.annualPrice
+        : d.interval === "yearly" || d.interval === "annual"
+          ? numericPrice
+          : monthlyPrice * 10;
+    const lifetimePrice =
+      d.lifetimePrice !== undefined
+        ? d.lifetimePrice
+        : d.interval === "lifetime"
+          ? numericPrice
+          : null;
+    const features = d.features ?? d.featuresJson ?? [];
+    const maxBookings = d.maxBookings ?? d.maxBookingsPerMonth ?? 100;
+
+    await db.insert(billingPlans).values({
+      id,
+      name: d.name,
+      monthlyPrice: monthlyPrice.toFixed(2),
+      annualPrice: annualPrice.toFixed(2),
+      lifetimePrice: lifetimePrice != null ? lifetimePrice.toFixed(2) : null,
+      currency: d.currency,
+      maxTours: d.maxTours,
+      maxBookingsPerMonth: maxBookings,
+      maxStaff: d.maxStaff,
+      featuresJson: features,
+      isActive: d.isActive,
+      sortOrder: d.sortOrder,
+    });
+
+    const meta = await loadBillingPlanMeta(db);
+    const prodId = d.productId || d.creemProductId || "";
+    meta[id] = {
+      slug: rawSlug,
+      interval: d.interval,
+      productId: prodId,
+      creemProductId: prodId,
+      createdAt: new Date().toISOString(),
+    };
+    await saveBillingPlanMeta(db, meta);
+
+    const created = await db.select().from(billingPlans).where(eq(billingPlans.id, id)).limit(1);
+    return res.status(201).json({ ok: true, data: formatBillingPlanRow(created[0], meta) });
+  } catch (err) {
+    console.error("[SuperAdmin] create billing plan error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to create billing plan." } });
+  }
+});
+
+router.patch("/superadmin/billing-plans/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const id = req.params.id.slice(0, 40);
+    const parsed = billingPlanInputSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid billing plan update." } });
+    }
+    const d = parsed.data;
+    const db = getMysqlDb();
+    const existingRows = await db.select().from(billingPlans).where(eq(billingPlans.id, id)).limit(1);
+    if (!existingRows[0]) {
+      return res.status(404).json({ ok: false, error: { code: "NOT_FOUND", message: "Billing plan not found." } });
+    }
+
+    const meta = await loadBillingPlanMeta(db);
+    const currentMeta = meta[id] || {};
+    const interval = d.interval ?? currentMeta.interval ?? "monthly";
+
+    const patch: Record<string, unknown> = {};
+    if (d.name !== undefined) patch.name = d.name;
+    if (d.currency !== undefined) patch.currency = d.currency;
+    if (d.maxTours !== undefined) patch.maxTours = d.maxTours;
+    if (d.maxBookings !== undefined || d.maxBookingsPerMonth !== undefined) {
+      patch.maxBookingsPerMonth = d.maxBookings ?? d.maxBookingsPerMonth;
+    }
+    if (d.maxStaff !== undefined) patch.maxStaff = d.maxStaff;
+    if (d.features !== undefined || d.featuresJson !== undefined) {
+      patch.featuresJson = d.features ?? d.featuresJson;
+    }
+    if (d.isActive !== undefined) patch.isActive = d.isActive;
+    if (d.sortOrder !== undefined) patch.sortOrder = d.sortOrder;
+
+    if (d.price !== undefined) {
+      if (interval === "lifetime") {
+        patch.lifetimePrice = d.price.toFixed(2);
+      } else if (interval === "yearly" || interval === "annual") {
+        patch.annualPrice = d.price.toFixed(2);
+      } else {
+        patch.monthlyPrice = d.price.toFixed(2);
+      }
+    }
+    if (d.monthlyPrice !== undefined) patch.monthlyPrice = d.monthlyPrice.toFixed(2);
+    if (d.annualPrice !== undefined) patch.annualPrice = d.annualPrice.toFixed(2);
+    if (d.lifetimePrice !== undefined) {
+      patch.lifetimePrice = d.lifetimePrice != null ? d.lifetimePrice.toFixed(2) : null;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await db.update(billingPlans).set(patch).where(eq(billingPlans.id, id));
+    }
+
+    const prodId = d.productId ?? d.creemProductId ?? currentMeta.productId ?? "";
+    meta[id] = {
+      ...currentMeta,
+      slug: d.slug ? d.slug.toLowerCase().trim() : currentMeta.slug || id,
+      interval,
+      productId: prodId,
+      creemProductId: prodId,
+    };
+    await saveBillingPlanMeta(db, meta);
+
+    const updated = await db.select().from(billingPlans).where(eq(billingPlans.id, id)).limit(1);
+    return res.json({ ok: true, data: formatBillingPlanRow(updated[0], meta) });
+  } catch (err) {
+    console.error("[SuperAdmin] update billing plan error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to update billing plan." } });
+  }
+});
+
+router.delete("/superadmin/billing-plans/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const id = req.params.id.slice(0, 40);
+    const db = getMysqlDb();
+    await db.delete(billingPlans).where(eq(billingPlans.id, id));
+    const meta = await loadBillingPlanMeta(db);
+    if (meta[id]) {
+      delete meta[id];
+      await saveBillingPlanMeta(db, meta);
+    }
+    return res.json({ ok: true, data: { deleted: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] delete billing plan error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to delete billing plan." } });
+  }
+});
+
+/* ---- Global Settings Read/Write (SuperAdmin) ---- */
+
+router.get("/superadmin/global-settings/:key", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const key = req.params.key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    if (!key) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid settings key." } });
+    }
+    const db = getMysqlDb();
+    const rows = await db.select().from(globalSettings).where(eq(globalSettings.key, key)).limit(1);
+    return res.json({ ok: true, data: rows[0]?.valueJson ?? null });
+  } catch (err) {
+    console.error("[SuperAdmin] get global setting error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load global setting." } });
   }
 });
 
@@ -819,6 +1139,289 @@ router.put("/superadmin/global-settings/:key", requireAuth, requireRole("superad
   } catch (err) {
     console.error("[SuperAdmin] global settings error:", err);
     return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to save global setting." } });
+  }
+});
+
+/* ---- SuperAdmin Global Users & Support Tickets ---- */
+
+router.get("/superadmin/users", requireAuth, requireRole("superadmin"), async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db
+      .select({
+        id: users.id,
+        tenantId: users.tenantId,
+        email: users.email,
+        displayName: users.displayName,
+        photoUrl: users.photoUrl,
+        role: users.role,
+        status: users.status,
+        emailVerified: users.emailVerified,
+        lastLoginAt: users.lastLoginAt,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .orderBy(desc(users.createdAt))
+      .limit(1000);
+    return res.json({ ok: true, data: rows });
+  } catch (err) {
+    console.error("[SuperAdmin] list users error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load users." } });
+  }
+});
+
+router.patch("/superadmin/users/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const schema = z.object({
+      displayName: z.string().trim().min(1).max(160).optional(),
+      role: z.enum(["superadmin", "admin", "staff", "supplier", "agent", "customer"]).optional(),
+      status: z.enum(["active", "suspended"]).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid user update." } });
+    }
+    const db = getMysqlDb();
+    await db.update(users).set(parsed.data).where(eq(users.id, req.params.id));
+    return res.json({ ok: true, data: { updated: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] update user error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to update user." } });
+  }
+});
+
+router.delete("/superadmin/users/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const db = getMysqlDb();
+    const target = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, req.params.id)).limit(1);
+    if (target[0]?.role === "superadmin") {
+      return res.status(403).json({ ok: false, error: { code: "FORBIDDEN", message: "Cannot delete a superadmin account." } });
+    }
+    await db.delete(users).where(eq(users.id, req.params.id));
+    return res.json({ ok: true, data: { deleted: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] delete user error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to delete user." } });
+  }
+});
+
+router.get("/superadmin/tickets", requireAuth, requireRole("superadmin"), async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db
+      .select()
+      .from(supportTickets)
+      .orderBy(desc(supportTickets.updatedAt))
+      .limit(200);
+    return res.json({ ok: true, data: rows });
+  } catch (err) {
+    console.error("[SuperAdmin] list tickets error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load tickets." } });
+  }
+});
+
+router.patch("/superadmin/tickets/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const schema = z.object({
+      status: z.enum(["open", "pending", "replied", "closed", "resolved"]).optional(),
+      messages: z.array(z.record(z.string(), z.unknown())).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid ticket update." } });
+    }
+    const db = getMysqlDb();
+    const normalizedStatus = parsed.data.status === "resolved" ? "closed" : parsed.data.status;
+    if (normalizedStatus) {
+      await db
+        .update(supportTickets)
+        .set({ status: normalizedStatus as any })
+        .where(eq(supportTickets.id, req.params.id));
+    }
+    const lastMsg = parsed.data.messages?.[parsed.data.messages.length - 1];
+    if (lastMsg && typeof lastMsg.text === "string" && lastMsg.text.trim()) {
+      await db.insert(supportTicketMessages).values({
+        id: generateId("tmsg"),
+        ticketId: req.params.id,
+        senderId: req.authUser!.sub,
+        senderName: String(lastMsg.senderName || req.authUser!.displayName || "Staff Support"),
+        senderRole: "admin",
+        body: lastMsg.text.trim().slice(0, 5000),
+      });
+    }
+    return res.json({ ok: true, data: { updated: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] update ticket error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to update ticket." } });
+  }
+});
+
+/* ---- Allowlisted Platform Collections (Zero-Migration JSON Store in global_settings) ---- */
+
+const PUBLIC_READ_COLLECTIONS = new Set(["clientShowcase", "announcements"]);
+const SUPERADMIN_COLLECTIONS = new Set([
+  "clientShowcase",
+  "announcements",
+  "demoLeads",
+  "coupons",
+  "invoices",
+  "tenant_invoices",
+]);
+
+async function readPlatformCollection(
+  db: ReturnType<typeof getMysqlDb>,
+  col: string
+): Promise<Record<string, any>[]> {
+  const key = `col_${col}`;
+  const rows = await db.select().from(globalSettings).where(eq(globalSettings.key, key)).limit(1);
+  const val = rows[0]?.valueJson as { items?: Record<string, any>[] } | undefined;
+  return Array.isArray(val?.items) ? val.items : [];
+}
+
+async function writePlatformCollection(
+  db: ReturnType<typeof getMysqlDb>,
+  col: string,
+  items: Record<string, any>[]
+): Promise<void> {
+  const key = `col_${col}`;
+  await db
+    .insert(globalSettings)
+    .values({ key, valueJson: { items } })
+    .onDuplicateKeyUpdate({ set: { valueJson: { items } } });
+}
+
+router.get("/public/collections/:col", async (req, res) => {
+  try {
+    const col = req.params.col;
+    if (!PUBLIC_READ_COLLECTIONS.has(col)) {
+      return res.status(404).json({ ok: false, error: { code: "NOT_FOUND", message: "Collection not found." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, col);
+    return res.json({ ok: true, data: items });
+  } catch (err) {
+    console.error("[PublicCollections] read error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load collection." } });
+  }
+});
+
+router.post("/public/demo-leads", async (req, res) => {
+  try {
+    const schema = z.object({
+      name: z.string().trim().min(1).max(180).optional(),
+      fullName: z.string().trim().min(1).max(180).optional(),
+      email: z.string().trim().email().max(255),
+      company: z.string().trim().max(180).optional(),
+      companyName: z.string().trim().max(180).optional(),
+      phone: z.string().trim().max(64).optional(),
+      whatsapp: z.string().trim().max(64).optional(),
+      message: z.string().trim().max(2000).optional(),
+      source: z.string().trim().max(120).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: { code: "VALIDATION_ERROR", message: "Invalid demo lead payload." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, "demoLeads");
+    const entry = {
+      id: generateId("lead"),
+      ...parsed.data,
+      status: "new",
+      createdAt: new Date().toISOString(),
+    };
+    items.unshift(entry);
+    await writePlatformCollection(db, "demoLeads", items.slice(0, 1000));
+    return res.status(201).json({ ok: true, data: entry });
+  } catch (err) {
+    console.error("[PublicCollections] demo lead error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to submit demo inquiry." } });
+  }
+});
+
+router.get("/superadmin/collections/:col", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const col = req.params.col;
+    if (!SUPERADMIN_COLLECTIONS.has(col)) {
+      return res.status(400).json({ ok: false, error: { code: "INVALID_COLLECTION", message: "Unsupported platform collection." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, col);
+    return res.json({ ok: true, data: items });
+  } catch (err) {
+    console.error("[SuperAdmin] list collection error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to load collection." } });
+  }
+});
+
+router.post("/superadmin/collections/:col", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const col = req.params.col;
+    if (!SUPERADMIN_COLLECTIONS.has(col)) {
+      return res.status(400).json({ ok: false, error: { code: "INVALID_COLLECTION", message: "Unsupported platform collection." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, col);
+    const id = typeof req.body?.id === "string" && req.body.id.trim() ? req.body.id.trim() : generateId(col.slice(0, 4).toLowerCase());
+    const entry = {
+      ...(req.body && typeof req.body === "object" ? req.body : {}),
+      id,
+      createdAt: req.body?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const next = [entry, ...items.filter((i) => i.id !== id)].slice(0, 2000);
+    await writePlatformCollection(db, col, next);
+    return res.status(201).json({ ok: true, data: entry });
+  } catch (err) {
+    console.error("[SuperAdmin] add collection item error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to save item." } });
+  }
+});
+
+router.put("/superadmin/collections/:col/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const col = req.params.col;
+    const id = req.params.id;
+    if (!SUPERADMIN_COLLECTIONS.has(col)) {
+      return res.status(400).json({ ok: false, error: { code: "INVALID_COLLECTION", message: "Unsupported platform collection." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, col);
+    const idx = items.findIndex((i) => i.id === id);
+    const merged = {
+      ...(idx >= 0 ? items[idx] : { createdAt: new Date().toISOString() }),
+      ...(req.body && typeof req.body === "object" ? req.body : {}),
+      id,
+      updatedAt: new Date().toISOString(),
+    };
+    if (idx >= 0) {
+      items[idx] = merged;
+    } else {
+      items.unshift(merged);
+    }
+    await writePlatformCollection(db, col, items.slice(0, 2000));
+    return res.json({ ok: true, data: merged });
+  } catch (err) {
+    console.error("[SuperAdmin] upsert collection item error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to update item." } });
+  }
+});
+
+router.delete("/superadmin/collections/:col/:id", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const col = req.params.col;
+    const id = req.params.id;
+    if (!SUPERADMIN_COLLECTIONS.has(col)) {
+      return res.status(400).json({ ok: false, error: { code: "INVALID_COLLECTION", message: "Unsupported platform collection." } });
+    }
+    const db = getMysqlDb();
+    const items = await readPlatformCollection(db, col);
+    const next = items.filter((i) => i.id !== id);
+    await writePlatformCollection(db, col, next);
+    return res.json({ ok: true, data: { deleted: true } });
+  } catch (err) {
+    console.error("[SuperAdmin] delete collection item error:", err);
+    return res.status(500).json({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to delete item." } });
   }
 });
 

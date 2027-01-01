@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { db } from '../lib/firebase';
-import { collection, getDocs, addDoc } from 'firebase/firestore';
+import { db, collection, getDocs, addDoc } from '../lib/firebase';
 import { Helmet } from 'react-helmet-async';
 import { useSettings } from '../lib/SettingsContext';
 import { cn } from '../lib/utils';

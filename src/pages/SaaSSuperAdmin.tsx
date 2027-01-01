@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { db, collection, getDocs, updateDoc, doc, addDoc, auth, deleteDoc, serverTimestamp } from '../lib/firebase';
+import { db, collection, getDocs, getDoc, setDoc, updateDoc, onSnapshot, doc, addDoc, auth, deleteDoc, serverTimestamp } from '../lib/firebase';
 import { signInWithEmailAndPassword, signInWithCustomToken, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
-import { getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getAccessToken } from '../api/client';
 import { formatPlanName, getPlanPrice, generateInvoiceNumber, getNextBillingDate } from '../lib/planUtils';
 import { useTenant } from '../lib/TenantContext';
 import { useAuth } from '../lib/AuthContext';
@@ -2142,7 +2142,7 @@ export default function SaaSSuperAdmin() {
     setPasswordStatusMsg(null);
     try {
       const currentUser = auth.currentUser;
-      const idToken = currentUser ? await currentUser.getIdToken() : '';
+      const idToken = getAccessToken() || (currentUser ? await currentUser.getIdToken() : '');
       const res = await fetch('/api/admin/set-tenant-password', {
         method: 'POST',
         headers: {
@@ -2220,8 +2220,8 @@ export default function SaaSSuperAdmin() {
       const tempPassword = Math.random().toString(36).slice(-8) + "!";
       setGeneratedPassword(tempPassword);
 
-      // Provision workspace securely via backend (creates Auth user + Firestore docs)
-      const superAdminToken = auth.currentUser ? await auth.currentUser.getIdToken() : undefined;
+      // Provision workspace securely via backend (MySQL or Firebase Auth/Firestore)
+      const superAdminToken = getAccessToken() || (auth.currentUser ? await auth.currentUser.getIdToken() : undefined);
       const resProvision = await fetch('/api/provision-workspace', {
         method: 'POST',
         headers: {
@@ -2234,6 +2234,7 @@ export default function SaaSSuperAdmin() {
           companyName: manualCustomerForm.companyName,
           slug: manualCustomerForm.slug,
           plan: manualCustomerForm.plan,
+          billingInterval: manualCustomerForm.duration,
           adminName: 'Admin',
           status: 'pending_payment'
         })
@@ -2249,17 +2250,21 @@ export default function SaaSSuperAdmin() {
       const host = window.location.host;
       const protocol = window.location.protocol;
       const cleanHost = host.replace(/^(www)\./, '').replace(/^(app)\./, '');
-      const successUrl = `${protocol}//app.${cleanHost}/?billing_setup=success&tenant=${manualCustomerForm.slug}`;
+      const successUrl = `${protocol}//${manualCustomerForm.slug}.${cleanHost}/admin`;
       
-      // Generate Invoice
-      const res = await createCreemCheckoutSession({
-        productId: checkoutProductId,
-        successUrl: successUrl,
-        email: manualCustomerForm.adminEmail,
-        tenantId: newTenantId
-      });
-      
-      setGeneratedInvoiceLink(res.checkout_url || res.url);
+      // Generate Creem checkout link if configured; otherwise fall back to direct workspace login link
+      try {
+        const res = await createCreemCheckoutSession({
+          productId: checkoutProductId,
+          successUrl: successUrl,
+          email: manualCustomerForm.adminEmail,
+          tenantId: newTenantId
+        });
+        setGeneratedInvoiceLink(res.checkout_url || res.url || successUrl);
+      } catch (checkoutErr) {
+        console.warn('[Manual Workspace] Creem checkout link skipped (not configured):', checkoutErr);
+        setGeneratedInvoiceLink(successUrl);
+      }
       
       // Update local state to reflect new tenant
       setTenants(prev => [...prev, {
@@ -2268,7 +2273,7 @@ export default function SaaSSuperAdmin() {
         slug: manualCustomerForm.slug,
         adminEmail: manualCustomerForm.adminEmail,
         plan: manualCustomerForm.plan,
-        status: 'pending_payment'
+        status: 'pending'
       } as any]);
 
     } catch (err: any) {
@@ -2509,7 +2514,7 @@ export default function SaaSSuperAdmin() {
     setIsDeletingCustomer(true);
     setError(null);
     try {
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      const token = getAccessToken() || (auth.currentUser ? await auth.currentUser.getIdToken() : '');
       const response = await fetch('/api/delete-workspace', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
@@ -2533,7 +2538,7 @@ export default function SaaSSuperAdmin() {
   const handleDeleteUser = async (userId: string) => {
     if (!window.confirm('Are you sure you want to delete this user? This action is irreversible.')) return;
     try {
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      const token = getAccessToken() || (auth.currentUser ? await auth.currentUser.getIdToken() : '');
       const response = await fetch('/api/delete-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },

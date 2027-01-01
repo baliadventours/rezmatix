@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { db, collection, getDocs, addDoc, setDoc, updateDoc, doc, auth, setActiveTenantId, serverTimestamp } from '../lib/firebase';
-import { getDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { db, collection, getDocs, getDoc, onSnapshot, query, where, addDoc, setDoc, updateDoc, doc, auth, setActiveTenantId, serverTimestamp } from '../lib/firebase';
 import { formatPlanName, getPlanPrice, getNextBillingDate, getEffectiveInterval, generateInvoiceNumber } from '../lib/planUtils';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, signOut, signInWithPopup, GoogleAuthProvider, EmailAuthProvider, reauthenticateWithCredential, updatePassword, sendEmailVerification } from 'firebase/auth';
 import { useTenant } from '../lib/TenantContext';
 import { useAuth } from '../lib/AuthContext';
-import { v1Api } from '../api';
+import { v1Api, getAccessToken, setAccessToken } from '../api';
 import { Helmet } from 'react-helmet-async';
 import { useSettings } from '../lib/SettingsContext';
 import Admin from './Admin';
@@ -847,13 +846,18 @@ export default function SaaSHome() {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json'
       };
-      const userObj = auth.currentUser || currentUser;
-      if (userObj && typeof userObj.getIdToken === 'function') {
-        try {
-          const idToken = await userObj.getIdToken();
-          headers['Authorization'] = `Bearer ${idToken}`;
-        } catch (tokenErr) {
-          console.warn('[Provisioning] Could not fetch ID token:', tokenErr);
+      const mysqlToken = getAccessToken();
+      if (mysqlToken) {
+        headers['Authorization'] = `Bearer ${mysqlToken}`;
+      } else {
+        const userObj = auth.currentUser || currentUser;
+        if (userObj && typeof userObj.getIdToken === 'function') {
+          try {
+            const idToken = await userObj.getIdToken();
+            headers['Authorization'] = `Bearer ${idToken}`;
+          } catch (tokenErr) {
+            console.warn('[Provisioning] Could not fetch ID token:', tokenErr);
+          }
         }
       }
 
@@ -888,9 +892,11 @@ export default function SaaSHome() {
 
       // Authenticate session
       try {
-        if (result.customToken) {
+        if (result.accessToken) {
+          setAccessToken(result.accessToken);
+        } else if (result.customToken) {
           await signInWithCustomToken(auth, result.customToken);
-        } else if (!currentUser && formData.adminEmail && formData.adminPassword) {
+        } else if (!currentUser && formData.adminEmail && formData.adminPassword && authMode !== 'mysql') {
           await signInWithEmailAndPassword(auth, formData.adminEmail, formData.adminPassword);
         }
       } catch (authErr) {

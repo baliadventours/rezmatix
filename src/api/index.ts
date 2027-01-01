@@ -324,6 +324,23 @@ export const v1Api = {
       }>("/api/v1/analytics/summary"),
   },
 
+  billingPlans: {
+    list: () => apiRequest<any[]>("/api/v1/billing-plans", { skipAuthRefresh: true }),
+  },
+
+  publicCollections: {
+    list: (col: string) =>
+      apiRequest<any[]>(`/api/v1/public/collections/${encodeURIComponent(col)}`, {
+        skipAuthRefresh: true,
+      }),
+    submitDemoLead: (payload: Record<string, unknown>) =>
+      apiRequest<any>("/api/v1/public/demo-leads", {
+        method: "POST",
+        body: payload,
+        skipAuthRefresh: true,
+      }),
+  },
+
   superadmin: {
     getStats: () => apiRequest<any>("/api/v1/superadmin/stats"),
     listTenants: () => apiRequest<any[]>("/api/v1/superadmin/tenants"),
@@ -332,12 +349,70 @@ export const v1Api = {
         method: "PATCH",
         body: payload,
       }),
+    deleteTenant: (id: string) =>
+      apiRequest<{ deleted: boolean }>(`/api/v1/superadmin/tenants/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
     listPlans: () => apiRequest<any[]>("/api/v1/superadmin/plans"),
+    createPlan: (payload: Record<string, unknown>) =>
+      apiRequest<any>("/api/v1/superadmin/billing-plans", {
+        method: "POST",
+        body: payload,
+      }),
+    updatePlan: (id: string, payload: Record<string, unknown>) =>
+      apiRequest<any>(`/api/v1/superadmin/billing-plans/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: payload,
+      }),
+    deletePlan: (id: string) =>
+      apiRequest<{ deleted: boolean }>(`/api/v1/superadmin/billing-plans/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    getGlobalSetting: (key: string) =>
+      apiRequest<any>(`/api/v1/superadmin/global-settings/${encodeURIComponent(key)}`),
     saveGlobalSetting: (key: string, payload: Record<string, unknown>) =>
       apiRequest<any>(`/api/v1/superadmin/global-settings/${encodeURIComponent(key)}`, {
         method: "PUT",
         body: payload,
       }),
+    listUsers: () => apiRequest<any[]>("/api/v1/superadmin/users"),
+    updateUser: (id: string, payload: Record<string, unknown>) =>
+      apiRequest<{ updated: boolean }>(`/api/v1/superadmin/users/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: payload,
+      }),
+    deleteUser: (id: string) =>
+      apiRequest<{ deleted: boolean }>(`/api/v1/superadmin/users/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    listTickets: () => apiRequest<any[]>("/api/v1/superadmin/tickets"),
+    updateTicket: (id: string, payload: Record<string, unknown>) =>
+      apiRequest<{ updated: boolean }>(`/api/v1/superadmin/tickets/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: payload,
+      }),
+    listCollection: (col: string) =>
+      apiRequest<any[]>(`/api/v1/superadmin/collections/${encodeURIComponent(col)}`),
+    addCollectionItem: (col: string, payload: Record<string, unknown>) =>
+      apiRequest<any>(`/api/v1/superadmin/collections/${encodeURIComponent(col)}`, {
+        method: "POST",
+        body: payload,
+      }),
+    upsertCollectionItem: (col: string, id: string, payload: Record<string, unknown>) =>
+      apiRequest<any>(
+        `/api/v1/superadmin/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: payload,
+        }
+      ),
+    deleteCollectionItem: (col: string, id: string) =>
+      apiRequest<{ deleted: boolean }>(
+        `/api/v1/superadmin/collections/${encodeURIComponent(col)}/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        }
+      ),
     listAppSumoCodes: () => apiRequest<any[]>("/api/v1/superadmin/appsumo-codes"),
   },
 };
