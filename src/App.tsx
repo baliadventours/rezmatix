@@ -80,7 +80,6 @@ const SaaSContact = lazyWithRetry(() => import('./pages/SaaSContact'));
 const SaaSTerms = lazyWithRetry(() => import('./pages/SaaSTerms'));
 const SaaSPrivacy = lazyWithRetry(() => import('./pages/SaaSPrivacy'));
 const SaasCookies = lazyWithRetry(() => import('./pages/SaasCookies'));
-const AppSumoRedeem = lazyWithRetry(() => import('./pages/AppSumoRedeem'));
 const GuideView = lazyWithRetry(() => import('./pages/GuideView'));
 const DocsPage = lazyWithRetry(() => import('./pages/DocsPage'));
 const StoryboardPage = lazyWithRetry(() => import('./pages/StoryboardPage'));
@@ -196,8 +195,6 @@ function AppContent() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/auth/action" element={<VerifyEmail />} />
-              <Route path="/redeem" element={<AppSumoRedeem />} />
-              <Route path="/appsumo" element={<AppSumoRedeem />} />
               <Route path="/docs" element={<DocsPage />} />
               <Route path="/docs/:slug" element={<DocsPage />} />
               <Route path="/storyboard" element={<StoryboardPage />} />

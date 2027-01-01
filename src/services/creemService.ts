@@ -25,11 +25,17 @@ export async function createCreemCheckoutSession(params: {
       if (res.ok && (data.url || data.checkout_url)) {
         return data;
       }
+      if (res.status === 403) {
+        throw new Error(data?.error || 'Credit card payments are currently disabled.');
+      }
       // If server returned an error object or non-200, fallback gracefully to mock checkout
       console.warn('[Creem Service] Server proxy returned non-OK response:', data);
       const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}`;
       return { url: mockUrl, checkout_url: mockUrl };
     } catch (e: any) {
+      if (String(e?.message || '').toLowerCase().includes('disabled')) {
+        throw e;
+      }
       console.warn('[Creem Service] Network or fetch error in browser proxy:', e);
       const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}`;
       return { url: mockUrl, checkout_url: mockUrl };

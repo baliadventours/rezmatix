@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { db, collection, getDocs, getDoc, setDoc, updateDoc, onSnapshot, doc, addDoc, auth, deleteDoc, serverTimestamp } from '../lib/firebase';
 import { signInWithEmailAndPassword, signInWithCustomToken, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { getAccessToken } from '../api/client';
+import { v1Api } from '../api';
 import { formatPlanName, getPlanPrice, generateInvoiceNumber, getNextBillingDate } from '../lib/planUtils';
 import { useTenant } from '../lib/TenantContext';
 import { useAuth } from '../lib/AuthContext';
@@ -249,20 +250,7 @@ export default function SaaSSuperAdmin() {
   });
   const [isCreatingCoupon, setIsCreatingCoupon] = useState(false);
 
-  // AppSumo Coupon Management States
-  const [couponSubTab, setCouponSubTab] = useState<'appsumo' | 'standard'>('appsumo');
-  const [sumoBatchTitle, setSumoBatchTitle] = useState('AppSumo Launch 2026');
-  const [sumoPlan, setSumoPlan] = useState('professional');
-  const [sumoTierName, setSumoTierName] = useState('AppSumo Tier 1');
-  const [sumoPrefix, setSumoPrefix] = useState('SUMO-T1-');
-  const [sumoQuantity, setSumoQuantity] = useState(25);
-  const [isGeneratingSumoBatch, setIsGeneratingSumoBatch] = useState(false);
-
-  const [sumoImportText, setSumoImportText] = useState('');
-  const [isImportingSumo, setIsImportingSumo] = useState(false);
-  const [sumoSearch, setSumoSearch] = useState('');
-  const [sumoFilterStatus, setSumoFilterStatus] = useState<'all' | 'available' | 'redeemed' | 'revoked'>('all');
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [couponSubTab] = useState<'standard'>('standard');
 
   // Brand configurations
   const [globalBrand, setGlobalBrand] = useState({
@@ -577,6 +565,21 @@ export default function SaaSSuperAdmin() {
     tripayEnabled: true,
     manualEnabled: true
   });
+  const [billingSecretMeta, setBillingSecretMeta] = useState<{
+    hasCreemApiKey: boolean;
+    creemApiKeyMasked: string;
+    hasTripayApiKey: boolean;
+    tripayApiKeyMasked: string;
+    hasTripayPrivateKey: boolean;
+    tripayPrivateKeyMasked: string;
+  }>({
+    hasCreemApiKey: false,
+    creemApiKeyMasked: '',
+    hasTripayApiKey: false,
+    tripayApiKeyMasked: '',
+    hasTripayPrivateKey: false,
+    tripayPrivateKeyMasked: '',
+  });
   const [savingSettings, setSavingSettings] = useState(false);
 
   const handleSaveGlobalSettings = async () => {
@@ -584,19 +587,55 @@ export default function SaaSSuperAdmin() {
     setError(null);
     setSuccess(null);
     try {
-      await setDoc(doc(db, 'communicationSettings', 'global'), {
-        tripayMerchantCode: globalSettings.tripayMerchantCode || '',
-        tripayApiKey: globalSettings.tripayApiKey || '',
-        tripayPrivateKey: globalSettings.tripayPrivateKey || '',
-        tripayMode: globalSettings.tripayMode || 'sandbox',
-        manualBankInstructions: globalSettings.manualBankInstructions || '',
-        creemApiKey: globalSettings.creemApiKey || '',
-        creemMode: globalSettings.creemMode || 'test',
-        creemEnabled: globalSettings.creemEnabled !== false,
-        tripayEnabled: globalSettings.tripayEnabled !== false,
-        manualEnabled: globalSettings.manualEnabled !== false,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
+      if (authMode === 'mysql') {
+        const res = await v1Api.superadmin.saveBillingConfig({
+          tripayMerchantCode: globalSettings.tripayMerchantCode || '',
+          tripayApiKey: globalSettings.tripayApiKey || undefined,
+          tripayPrivateKey: globalSettings.tripayPrivateKey || undefined,
+          tripayMode: globalSettings.tripayMode === 'live' ? 'live' : 'sandbox',
+          manualBankInstructions: globalSettings.manualBankInstructions || '',
+          creemApiKey: globalSettings.creemApiKey || undefined,
+          creemMode: globalSettings.creemMode === 'live' ? 'live' : 'test',
+          creemEnabled: globalSettings.creemEnabled !== false,
+          tripayEnabled: globalSettings.tripayEnabled !== false,
+          manualEnabled: globalSettings.manualEnabled !== false,
+        });
+        setBillingSecretMeta({
+          hasCreemApiKey: Boolean(res.hasCreemApiKey),
+          creemApiKeyMasked: res.creemApiKeyMasked || '',
+          hasTripayApiKey: Boolean(res.hasTripayApiKey),
+          tripayApiKeyMasked: res.tripayApiKeyMasked || '',
+          hasTripayPrivateKey: Boolean(res.hasTripayPrivateKey),
+          tripayPrivateKeyMasked: res.tripayPrivateKeyMasked || '',
+        });
+        setGlobalSettings((prev: any) => ({
+          ...prev,
+          creemApiKey: '',
+          tripayApiKey: '',
+          tripayPrivateKey: '',
+          creemMode: res.creemMode,
+          tripayMode: res.tripayMode,
+          creemEnabled: res.creemEnabled,
+          tripayEnabled: res.tripayEnabled,
+          manualEnabled: res.manualEnabled,
+          tripayMerchantCode: res.tripayMerchantCode,
+          manualBankInstructions: res.manualBankInstructions,
+        }));
+      } else {
+        await setDoc(doc(db, 'communicationSettings', 'global'), {
+          tripayMerchantCode: globalSettings.tripayMerchantCode || '',
+          tripayApiKey: globalSettings.tripayApiKey || '',
+          tripayPrivateKey: globalSettings.tripayPrivateKey || '',
+          tripayMode: globalSettings.tripayMode || 'sandbox',
+          manualBankInstructions: globalSettings.manualBankInstructions || '',
+          creemApiKey: globalSettings.creemApiKey || '',
+          creemMode: globalSettings.creemMode || 'test',
+          creemEnabled: globalSettings.creemEnabled !== false,
+          tripayEnabled: globalSettings.tripayEnabled !== false,
+          manualEnabled: globalSettings.manualEnabled !== false,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      }
       setSuccess('Global integration settings saved successfully!');
     } catch (err: any) {
       console.error("Error saving global settings:", err);
@@ -817,24 +856,49 @@ export default function SaaSSuperAdmin() {
           console.error("Error loading brand settings:", brandErr);
         }
 
-        // Load Global Integration Settings from communicationSettings/global
+        // Load Global Integration Settings (encrypted MySQL endpoint or Firestore communicationSettings/global)
         try {
-          const globalSnap = await getDoc(doc(db, 'communicationSettings', 'global'));
-          if (globalSnap.exists()) {
-            const data = globalSnap.data();
+          if (authMode === 'mysql') {
+            const data = await v1Api.superadmin.getBillingConfig();
+            setBillingSecretMeta({
+              hasCreemApiKey: Boolean(data.hasCreemApiKey),
+              creemApiKeyMasked: data.creemApiKeyMasked || '',
+              hasTripayApiKey: Boolean(data.hasTripayApiKey),
+              tripayApiKeyMasked: data.tripayApiKeyMasked || '',
+              hasTripayPrivateKey: Boolean(data.hasTripayPrivateKey),
+              tripayPrivateKeyMasked: data.tripayPrivateKeyMasked || '',
+            });
             setGlobalSettings((prev: any) => ({
               ...prev,
               tripayMerchantCode: data.tripayMerchantCode || '',
-              tripayApiKey: data.tripayApiKey || '',
-              tripayPrivateKey: data.tripayPrivateKey || '',
+              tripayApiKey: '',
+              tripayPrivateKey: '',
               tripayMode: data.tripayMode || 'sandbox',
-              manualBankInstructions: data.manualBankInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
-              creemApiKey: data.creemApiKey || '',
+              manualBankInstructions: data.manualBankInstructions || prev.manualBankInstructions,
+              creemApiKey: '',
               creemMode: data.creemMode || 'test',
               creemEnabled: data.creemEnabled !== false,
               tripayEnabled: data.tripayEnabled !== false,
               manualEnabled: data.manualEnabled !== false
             }));
+          } else {
+            const globalSnap = await getDoc(doc(db, 'communicationSettings', 'global'));
+            if (globalSnap.exists()) {
+              const data = globalSnap.data();
+              setGlobalSettings((prev: any) => ({
+                ...prev,
+                tripayMerchantCode: data.tripayMerchantCode || '',
+                tripayApiKey: data.tripayApiKey || '',
+                tripayPrivateKey: data.tripayPrivateKey || '',
+                tripayMode: data.tripayMode || 'sandbox',
+                manualBankInstructions: data.manualBankInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
+                creemApiKey: data.creemApiKey || '',
+                creemMode: data.creemMode || 'test',
+                creemEnabled: data.creemEnabled !== false,
+                tripayEnabled: data.tripayEnabled !== false,
+                manualEnabled: data.manualEnabled !== false
+              }));
+            }
           }
         } catch (err) {
           console.error("Error loading global integration settings:", err);
@@ -3118,7 +3182,7 @@ export default function SaaSSuperAdmin() {
           <div className="space-y-1 pl-0.5">
             {renderSidebarItem('transactions', 'Invoices & Ledger', DollarSign, allInvoices.length > 0, allInvoices.length > 0 ? allInvoices.length : undefined)}
             {renderSidebarItem('packages', 'Subscriptions & Plans', CreditCard)}
-            {renderSidebarItem('coupons', 'Promo & AppSumo', Tag)}
+            {renderSidebarItem('coupons', 'Promo Codes', Tag)}
             {renderSidebarItem('integrations', 'Master Gateways', Wallet)}
           </div>
         )}
@@ -4309,530 +4373,18 @@ export default function SaaSSuperAdmin() {
         {activeTab === 'coupons' && (
           <div className="space-y-8 text-left">
             
-            {/* Header & Sub-tab Switcher */}
+            {/* Header */}
             <div className={`flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-5 border-b ${isDarkMode ? 'border-white/[0.08]' : 'border-black/[0.08]'}`}>
               <div>
                 <h2 className={`text-xl font-semibold tracking-tight flex items-center space-x-2.5 ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                  <Gift className="w-5 h-5 text-amber-500" />
-                  <span>AppSumo & Promo Code Administration</span>
+                  <Tag className="w-5 h-5 text-emerald-500" />
+                  <span>Promo Codes Administration</span>
                 </h2>
                 <p className={`text-xs mt-1 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-                  Generate AppSumo batch codes, import/export CSV lists, and manage promo discounts for customer redemption.
+                  Create and manage checkout discount promo codes for your customers.
                 </p>
               </div>
-
-              <div className={`flex items-center space-x-1 p-1 rounded-full border ${isDarkMode ? 'bg-[#111317] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                <button
-                  onClick={() => setCouponSubTab('appsumo')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors flex items-center space-x-2 cursor-pointer ${
-                    couponSubTab === 'appsumo'
-                      ? isDarkMode ? 'bg-white text-[#1D1D1F]' : 'bg-[#1D1D1F] text-white'
-                      : isDarkMode ? 'text-slate-400 hover:text-white' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  <Gift className="w-3.5 h-3.5" />
-                  <span>AppSumo Deals</span>
-                </button>
-                <button
-                  onClick={() => setCouponSubTab('standard')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors flex items-center space-x-2 cursor-pointer ${
-                    couponSubTab === 'standard'
-                      ? isDarkMode ? 'bg-white text-[#1D1D1F]' : 'bg-[#1D1D1F] text-white'
-                      : isDarkMode ? 'text-slate-400 hover:text-white' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  <Tag className="w-3.5 h-3.5" />
-                  <span>Checkout Promo Codes</span>
-                </button>
-              </div>
             </div>
-
-            {/* AppSumo Section */}
-            {couponSubTab === 'appsumo' && (
-              <div className="space-y-8">
-
-                {/* AppSumo Metrics Stats Bar */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {(() => {
-                    const sumoList = coupons.filter(c => c.discountType === 'appsumo_lifetime' || c.appsumoTier || c.code?.startsWith('SUMO'));
-                    const total = sumoList.length;
-                    const redeemed = sumoList.filter(c => c.isRedeemed || c.status === 'REDEEMED').length;
-                    const available = sumoList.filter(c => !c.isRedeemed && c.status !== 'REVOKED').length;
-                    const revoked = sumoList.filter(c => c.status === 'REVOKED').length;
-                    const rate = total > 0 ? Math.round((redeemed / total) * 100) : 0;
-
-                    return (
-                      <>
-                        <div className={`p-5 rounded-2xl border ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                          <span className={`text-[11px] uppercase tracking-wider font-medium ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Total Codes Generated</span>
-                          <p className={`text-2xl font-semibold tabular-nums mt-1.5 ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`}>{total}</p>
-                          <span className={`text-[11px] mt-1 block ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>Across all AppSumo tiers</span>
-                        </div>
-                        <div className={`p-5 rounded-2xl border ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                          <span className={`text-[11px] uppercase tracking-wider font-medium ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Redeemed Deals</span>
-                          <p className={`text-2xl font-semibold tabular-nums mt-1.5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>{redeemed}</p>
-                          <span className={`text-[11px] font-medium mt-1 block tabular-nums ${isDarkMode ? 'text-emerald-400/80' : 'text-emerald-700'}`}>{rate}% redemption rate</span>
-                        </div>
-                        <div className={`p-5 rounded-2xl border ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                          <span className={`text-[11px] uppercase tracking-wider font-medium ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Available Unused</span>
-                          <p className={`text-2xl font-semibold tabular-nums mt-1.5 ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{available}</p>
-                          <span className={`text-[11px] mt-1 block ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>Ready for AppSumo buyers</span>
-                        </div>
-                        <div className={`p-5 rounded-2xl border ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                          <span className={`text-[11px] uppercase tracking-wider font-medium ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Revoked / Disabled</span>
-                          <p className={`text-2xl font-semibold tabular-nums mt-1.5 ${isDarkMode ? 'text-rose-400' : 'text-rose-600'}`}>{revoked}</p>
-                          <span className={`text-[11px] mt-1 block ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>Blocked codes</span>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
-
-                {/* Batch Generator & CSV Tools Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                  {/* Batch Code Generator Card */}
-                  <div className={`p-6 border rounded-2xl ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                    <h3 className={`font-semibold mb-4 flex items-center justify-between text-sm ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                      <span className="flex items-center space-x-2">
-                        <Gift className="w-4 h-4 text-amber-500" />
-                        <span>Generate AppSumo Code Batch</span>
-                      </span>
-                      <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium ${isDarkMode ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-700'}`}>Bulk Auto-Gen</span>
-                    </h3>
-
-                    <form onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (sumoQuantity < 1) return;
-                      setIsGeneratingSumoBatch(true);
-                      try {
-                        const generatedDocs: any[] = [];
-                        const prefix = (sumoPrefix || 'SUMO-T1-').toUpperCase().trim();
-                        const batchName = sumoBatchTitle.trim() || 'AppSumo Launch';
-
-                        for (let i = 0; i < sumoQuantity; i++) {
-                          const r1 = Math.random().toString(36).substring(2, 6).toUpperCase();
-                          const r2 = Math.random().toString(36).substring(2, 6).toUpperCase();
-                          const generatedCode = `${prefix}${r1}-${r2}`;
-
-                          const codeDoc = {
-                            code: generatedCode,
-                            discountType: 'appsumo_lifetime',
-                            plan: sumoPlan,
-                            appsumoTier: sumoTierName,
-                            billingInterval: 'lifetime',
-                            isActive: true,
-                            isRedeemed: false,
-                            status: 'AVAILABLE',
-                            batchTitle: batchName,
-                            createdAt: new Date().toISOString()
-                          };
-
-                          const ref = await addDoc(collection(db, 'coupons'), codeDoc);
-                          generatedDocs.push({ id: ref.id, ...codeDoc });
-                        }
-
-                        setCoupons(prev => [...generatedDocs, ...prev]);
-                        setSuccess(`Generated ${sumoQuantity} codes for "${batchName}".`);
-                      } catch (err: any) {
-                        setError('Failed to generate codes: ' + err.message);
-                      } finally {
-                        setIsGeneratingSumoBatch(false);
-                      }
-                    }} className="space-y-4">
-
-                      <div>
-                        <label className={`block text-xs font-medium mb-1.5 ${isDarkMode ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>Batch Name / Campaign Title</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. AppSumo Launch 2026 - Tier 1"
-                          value={sumoBatchTitle}
-                          onChange={(e) => setSumoBatchTitle(e.target.value)}
-                          required
-                          className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white focus:border-white/[0.25]' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] focus:border-black/[0.25]'}`}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className={`block text-xs font-medium mb-1.5 ${isDarkMode ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>Target Plan Package</label>
-                          <select
-                            value={sumoPlan}
-                            onChange={(e) => setSumoPlan(e.target.value)}
-                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'}`}
-                          >
-                            <option value="starter">Starter Plan ($29/mo tier)</option>
-                            <option value="professional">Professional Plan ($79/mo tier)</option>
-                            <option value="business">Business Plan ($199/mo tier)</option>
-                            <option value="agency">Agency Plan ($399/mo tier)</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className={`block text-xs font-medium mb-1.5 ${isDarkMode ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>AppSumo Deal Tier Name</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. AppSumo Tier 1"
-                            value={sumoTierName}
-                            onChange={(e) => setSumoTierName(e.target.value)}
-                            required
-                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white focus:border-white/[0.25]' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] focus:border-black/[0.25]'}`}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className={`block text-xs font-medium mb-1.5 ${isDarkMode ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>Code Prefix</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. SUMO-T1-"
-                            value={sumoPrefix}
-                            onChange={(e) => setSumoPrefix(e.target.value)}
-                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-mono uppercase border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'}`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className={`block text-xs font-medium mb-1.5 ${isDarkMode ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>Quantity to Generate</label>
-                          <input
-                            type="number"
-                            min="1"
-                            max="1000"
-                            value={sumoQuantity}
-                            onChange={(e) => setSumoQuantity(Number(e.target.value))}
-                            required
-                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-mono tabular-nums border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'}`}
-                          />
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={isGeneratingSumoBatch}
-                        className={`w-full py-2.5 px-5 font-semibold rounded-full text-xs flex items-center justify-center space-x-2 transition-colors cursor-pointer ${
-                          isDarkMode ? 'bg-white hover:bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#1D1D1F] hover:bg-black text-white'
-                        }`}
-                      >
-                        {isGeneratingSumoBatch ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gift className="w-4 h-4" />}
-                        <span>Generate {sumoQuantity} AppSumo Codes</span>
-                      </button>
-                    </form>
-                  </div>
-
-                  {/* Bulk Text Import & CSV Export Card */}
-                  <div className={`p-6 border rounded-2xl flex flex-col justify-between ${isDarkMode ? 'bg-[#161922] border-white/[0.08]' : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                    <div>
-                      <h3 className={`font-semibold mb-4 flex items-center justify-between text-sm ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                        <span className="flex items-center space-x-2">
-                          <Upload className={`w-4 h-4 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
-                          <span>Paste / Import AppSumo Codes</span>
-                        </span>
-                        <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium ${isDarkMode ? 'bg-white/[0.06] text-slate-300' : 'bg-[#F5F5F7] text-[#6E6E73]'}`}>Custom Codes</span>
-                      </h3>
-
-                      <form onSubmit={async (e) => {
-                        e.preventDefault();
-                        const rawCodes = sumoImportText
-                          .split(/[\n,;]+/)
-                          .map(c => c.trim().toUpperCase())
-                          .filter(c => c.length > 2);
-
-                        if (rawCodes.length === 0) return;
-                        setIsImportingSumo(true);
-
-                        try {
-                          const importedDocs: any[] = [];
-                          const batchName = sumoBatchTitle.trim() || 'AppSumo Manual Import';
-
-                          for (const code of rawCodes) {
-                            const codeDoc = {
-                              code,
-                              discountType: 'appsumo_lifetime',
-                              plan: sumoPlan,
-                              appsumoTier: sumoTierName,
-                              billingInterval: 'lifetime',
-                              isActive: true,
-                              isRedeemed: false,
-                              status: 'AVAILABLE',
-                              batchTitle: batchName,
-                              createdAt: new Date().toISOString()
-                            };
-
-                            const ref = await addDoc(collection(db, 'coupons'), codeDoc);
-                            importedDocs.push({ id: ref.id, ...codeDoc });
-                          }
-
-                          setCoupons(prev => [...importedDocs, ...prev]);
-                          setSumoImportText('');
-                          setSuccess(`Successfully imported ${rawCodes.length} custom AppSumo codes.`);
-                        } catch (err: any) {
-                          setError('Failed to import codes: ' + err.message);
-                        } finally {
-                          setIsImportingSumo(false);
-                        }
-                      }} className="space-y-3">
-                        <textarea
-                          rows={4}
-                          placeholder="Paste custom codes here (one code per line or comma-separated)..."
-                          value={sumoImportText}
-                          onChange={(e) => setSumoImportText(e.target.value)}
-                          className={`w-full p-3.5 rounded-xl text-xs font-mono border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] placeholder-[#86868B]'}`}
-                        />
-
-                        <button
-                          type="submit"
-                          disabled={isImportingSumo || !sumoImportText.trim()}
-                          className={`w-full py-2.5 px-5 font-semibold rounded-full text-xs flex items-center justify-center space-x-2 transition-colors cursor-pointer disabled:opacity-40 ${
-                            isDarkMode ? 'bg-white hover:bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#1D1D1F] hover:bg-black text-white'
-                          }`}
-                        >
-                          {isImportingSumo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                          <span>Import Pasted Codes</span>
-                        </button>
-                      </form>
-                    </div>
-
-                    {/* CSV Export Tool Banner */}
-                    <div className={`mt-6 p-4 rounded-xl border flex items-center justify-between gap-4 ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08]' : 'bg-[#F5F5F7] border-black/[0.06]'}`}>
-                      <div>
-                        <h4 className={`text-xs font-semibold flex items-center space-x-1.5 ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
-                          <span>Export Codes to CSV</span>
-                        </h4>
-                        <p className={`text-[11px] mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Download CSV file ready for AppSumo Vendor Dashboard upload.</p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const sumoCodes = coupons.filter(c => c.discountType === 'appsumo_lifetime' || c.appsumoTier || c.code?.startsWith('SUMO'));
-                          if (sumoCodes.length === 0) {
-                            alert('No AppSumo codes available to export.');
-                            return;
-                          }
-
-                          const csvRows = ['Code,Tier,Plan,Status,Batch,Created Date,Redeemed By Email'];
-                          sumoCodes.forEach(c => {
-                            csvRows.push(`"${c.code}","${c.appsumoTier || 'AppSumo Tier 1'}","${c.plan || 'professional'}","${c.status || (c.isRedeemed ? 'REDEEMED' : 'AVAILABLE')}","${c.batchTitle || ''}","${c.createdAt || ''}","${c.redeemedByEmail || ''}"`);
-                          });
-
-                          const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-                          const url = URL.createObjectURL(blob);
-                          const link = document.createElement('a');
-                          link.setAttribute('href', url);
-                          link.setAttribute('download', `Tripbone_AppSumo_Codes_${new Date().toISOString().split('T')[0]}.csv`);
-                          document.body.appendChild(link);
-                          link.click();
-                          document.body.removeChild(link);
-                        }}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-semibold flex items-center space-x-1.5 shrink-0 transition-colors cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Export CSV</span>
-                      </button>
-                    </div>
-
-                  </div>
-                </div>
-
-                {/* Filterable Table of AppSumo Codes */}
-                <div className={`border rounded-2xl overflow-hidden ${isDarkMode ? 'border-white/[0.08] bg-[#161922]' : 'border-black/[0.08] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-                  
-                  {/* Table Toolbar */}
-                  <div className={`p-4 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${isDarkMode ? 'border-white/[0.06] bg-[#0B0D11]/40' : 'border-black/[0.06] bg-[#F5F5F7]/50'}`}>
-                    <div className="relative flex-1 max-w-md w-full">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search code, batch, tier, or email..."
-                        value={sumoSearch}
-                        onChange={(e) => setSumoSearch(e.target.value)}
-                        className={`w-full pl-9 pr-4 py-2 rounded-full text-xs border focus:outline-none ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white placeholder-slate-500' : 'bg-white border-black/[0.08] text-[#1D1D1F] placeholder-[#86868B]'}`}
-                      />
-                    </div>
-
-                    <div className="flex items-center space-x-2 self-end sm:self-auto">
-                      <select
-                        value={sumoFilterStatus}
-                        onChange={(e) => setSumoFilterStatus(e.target.value as any)}
-                        className={`px-3.5 py-2 rounded-full text-xs font-medium border focus:outline-none cursor-pointer ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white' : 'bg-white border-black/[0.08] text-[#1D1D1F]'}`}
-                      >
-                        <option value="all">All Statuses</option>
-                        <option value="available">Available Unused</option>
-                        <option value="redeemed">Redeemed</option>
-                        <option value="revoked">Revoked</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className={`border-b text-[11px] font-medium uppercase tracking-wider ${isDarkMode ? 'border-white/[0.06] bg-[#0B0D11]/60 text-slate-400' : 'border-black/[0.06] bg-[#F5F5F7]/70 text-[#6E6E73]'}`}>
-                          <th className="py-3.5 px-6">AppSumo Code</th>
-                          <th className="py-3.5 px-6">Deal Tier & Package</th>
-                          <th className="py-3.5 px-6">Batch Title</th>
-                          <th className="py-3.5 px-6">Status</th>
-                          <th className="py-3.5 px-6">Redeemed By</th>
-                          <th className="py-3.5 px-6 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className={`divide-y ${isDarkMode ? 'divide-white/[0.06]' : 'divide-black/[0.06]'}`}>
-                        {(() => {
-                          const sumoFiltered = coupons.filter(c => {
-                            const isSumo = c.discountType === 'appsumo_lifetime' || c.appsumoTier || c.code?.startsWith('SUMO');
-                            if (!isSumo) return false;
-
-                            const isRedeemed = c.isRedeemed || c.status === 'REDEEMED';
-                            const isRevoked = c.status === 'REVOKED' || c.isActive === false;
-
-                            if (sumoFilterStatus === 'available' && (isRedeemed || isRevoked)) return false;
-                            if (sumoFilterStatus === 'redeemed' && !isRedeemed) return false;
-                            if (sumoFilterStatus === 'revoked' && !isRevoked) return false;
-
-                            if (sumoSearch.trim()) {
-                              const s = sumoSearch.toLowerCase().trim();
-                              const matchCode = c.code?.toLowerCase().includes(s);
-                              const matchBatch = c.batchTitle?.toLowerCase().includes(s);
-                              const matchEmail = c.redeemedByEmail?.toLowerCase().includes(s);
-                              const matchTier = c.appsumoTier?.toLowerCase().includes(s);
-                              return matchCode || matchBatch || matchEmail || matchTier;
-                            }
-
-                            return true;
-                          });
-
-                          if (sumoFiltered.length === 0) {
-                            return (
-                              <tr>
-                                <td colSpan={6} className={`py-12 text-center text-xs ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>
-                                  No AppSumo codes found. Use the generator above to create your first batch.
-                                </td>
-                              </tr>
-                            );
-                          }
-
-                          return sumoFiltered.map((c, idx) => {
-                            const isRedeemed = c.isRedeemed || c.status === 'REDEEMED';
-                            const isRevoked = c.status === 'REVOKED';
-
-                            return (
-                              <tr key={c.id || idx} className={`text-sm transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-[#F5F5F7]/60'}`}>
-                                <td className="py-4 px-6">
-                                  <div className="flex items-center space-x-2">
-                                    <span className={`font-semibold text-xs font-mono uppercase px-2.5 py-1 rounded-lg border ${
-                                      isDarkMode ? 'bg-amber-500/10 text-amber-300 border-amber-500/20' : 'bg-amber-50 text-amber-800 border-amber-200'
-                                    }`}>
-                                      {c.code}
-                                    </span>
-                                    <button
-                                      onClick={() => {
-                                        navigator.clipboard.writeText(c.code);
-                                        setCopiedCode(c.code);
-                                        setTimeout(() => setCopiedCode(null), 2000);
-                                      }}
-                                      className={`transition-colors cursor-pointer p-1 rounded-md ${isDarkMode ? 'text-slate-400 hover:text-white' : 'text-[#86868B] hover:text-[#1D1D1F]'}`}
-                                      title="Copy Code"
-                                      aria-label="Copy Code"
-                                    >
-                                      {copiedCode === c.code ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                                    </button>
-                                  </div>
-                                </td>
-
-                                <td className="py-4 px-6">
-                                  <div className="text-xs">
-                                    <span className={`font-semibold block ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{c.appsumoTier || 'AppSumo Tier 1'}</span>
-                                    <span className={`text-[10px] uppercase font-mono ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>{formatPlanName(c.plan || 'professional', [])} (Lifetime)</span>
-                                  </div>
-                                </td>
-
-                                <td className={`py-4 px-6 text-xs ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-                                  {c.batchTitle || 'AppSumo Deal'}
-                                </td>
-
-                                <td className="py-4 px-6">
-                                  {isRedeemed ? (
-                                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium border ${isDarkMode ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-                                      REDEEMED
-                                    </span>
-                                  ) : isRevoked ? (
-                                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium border ${isDarkMode ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
-                                      REVOKED
-                                    </span>
-                                  ) : (
-                                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium border ${isDarkMode ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                                      AVAILABLE
-                                    </span>
-                                  )}
-                                </td>
-
-                                <td className="py-4 px-6 text-xs">
-                                  {c.redeemedByEmail ? (
-                                    <div>
-                                      <span className={`font-semibold block ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{c.redeemedByCompanyName || 'Operator Workspace'}</span>
-                                      <span className={`text-[10px] font-mono ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>{c.redeemedByEmail}</span>
-                                    </div>
-                                  ) : (
-                                    <span className={`text-xs ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>— Unredeemed —</span>
-                                  )}
-                                </td>
-
-                                <td className="py-4 px-6 text-right">
-                                  <div className="flex items-center justify-end space-x-2">
-                                    {!isRedeemed && (
-                                      <button
-                                        onClick={async () => {
-                                          const newStatus = isRevoked ? 'AVAILABLE' : 'REVOKED';
-                                          try {
-                                            await updateDoc(doc(db, 'coupons', c.id), { status: newStatus, isActive: !isRevoked });
-                                            setCoupons(prev => prev.map(item => item.id === c.id ? { ...item, status: newStatus, isActive: !isRevoked } : item));
-                                          } catch (err: any) {
-                                            setError('Failed to update: ' + err.message);
-                                          }
-                                        }}
-                                        className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer border ${
-                                          isRevoked 
-                                            ? isDarkMode ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                            : isDarkMode ? 'bg-rose-500/10 text-rose-400 border-rose-500/20 hover:bg-rose-500/20' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                                        }`}
-                                      >
-                                        {isRevoked ? 'Reactivate' : 'Revoke'}
-                                      </button>
-                                    )}
-
-                                    <button
-                                      onClick={async () => {
-                                        if (!window.confirm(`Delete coupon code ${c.code}?`)) return;
-                                        try {
-                                          await deleteDoc(doc(db, 'coupons', c.id));
-                                          setCoupons(prev => prev.filter(item => item.id !== c.id));
-                                        } catch (err: any) {
-                                          setError('Failed to delete: ' + err.message);
-                                        }
-                                      }}
-                                      className={`p-1.5 rounded-full transition-colors cursor-pointer ${isDarkMode ? 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-400 hover:text-rose-400' : 'bg-[#F5F5F7] hover:bg-rose-50 text-[#6E6E73] hover:text-rose-600'}`}
-                                      title="Delete Code"
-                                      aria-label="Delete Code"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          });
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-
-                </div>
-
-              </div>
-            )}
 
             {/* Standard Checkout Coupons Section */}
             {couponSubTab === 'standard' && (
@@ -5256,7 +4808,11 @@ export default function SaaSSuperAdmin() {
                       type="password"
                       value={globalSettings.tripayApiKey || ''}
                       onChange={(e) => setGlobalSettings({ ...globalSettings, tripayApiKey: e.target.value })}
-                      placeholder="Enter Tripay API Key"
+                      placeholder={
+                        authMode === 'mysql' && billingSecretMeta.hasTripayApiKey
+                          ? `Saved (${billingSecretMeta.tripayApiKeyMasked}) — leave blank to keep`
+                          : 'Enter Tripay API Key'
+                      }
                       className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-mono border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white placeholder-slate-500 focus:border-white/[0.25]' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] placeholder-[#86868B] focus:border-black/[0.25]'}`}
                     />
                   </div>
@@ -5267,7 +4823,11 @@ export default function SaaSSuperAdmin() {
                       type="password"
                       value={globalSettings.tripayPrivateKey || ''}
                       onChange={(e) => setGlobalSettings({ ...globalSettings, tripayPrivateKey: e.target.value })}
-                      placeholder="Enter Tripay Private Key"
+                      placeholder={
+                        authMode === 'mysql' && billingSecretMeta.hasTripayPrivateKey
+                          ? `Saved (${billingSecretMeta.tripayPrivateKeyMasked}) — leave blank to keep`
+                          : 'Enter Tripay Private Key'
+                      }
                       className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-mono border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white placeholder-slate-500 focus:border-white/[0.25]' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] placeholder-[#86868B] focus:border-black/[0.25]'}`}
                     />
                   </div>
@@ -5337,7 +4897,11 @@ export default function SaaSSuperAdmin() {
                         type="password"
                         value={globalSettings.creemApiKey || ''}
                         onChange={(e) => setGlobalSettings({ ...globalSettings, creemApiKey: e.target.value })}
-                        placeholder="Enter Creem API Key"
+                        placeholder={
+                          authMode === 'mysql' && billingSecretMeta.hasCreemApiKey
+                            ? `Saved (${billingSecretMeta.creemApiKeyMasked}) — leave blank to keep`
+                            : 'Enter Creem API Key'
+                        }
                         className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-mono border focus:outline-none transition-colors ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white placeholder-slate-500 focus:border-white/[0.25]' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F] placeholder-[#86868B] focus:border-black/[0.25]'}`}
                       />
                     </div>

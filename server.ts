@@ -12,7 +12,6 @@ import { getAdminApp, getAdminDb, verifyAdmin, verifySuperAdmin, verifyTenantAcc
 import { parseRestValue, parseRestDocument, fetchFromREST, generateContentWithFallback, resolveTenantGeminiKey } from "./src/services/apiHelpers.js";
 import geminiRouter from "./src/server/routes/gemini.js";
 import octoRouter from "./src/server/routes/octo.js";
-import { registerAppSumoRoutes } from "./src/server/routes/appsumo.js";
 import { registerWhatsAppRoutes } from "./src/server/routes/whatsapp.js";
 import { registerV1Routes } from "./src/server/routes/v1/index.js";
 import { getSEOContent, applySEO } from "./src/server/seoEngine.js";
@@ -40,8 +39,10 @@ import {
   siteSettings as mysqlSiteSettings,
   paymentSettings as mysqlPaymentSettings,
   communicationSettings as mysqlCommunicationSettings,
+  globalSettings as mysqlGlobalSettings,
+  billingPlans as mysqlBillingPlans,
 } from "./src/server/db/schema/index.js";
-import { generateId, hashPassword } from "./src/server/services/crypto.js";
+import { generateId, hashPassword, decryptSecretJson } from "./src/server/services/crypto.js";
 import { verifyAccessToken, signAccessToken } from "./src/server/middleware/auth.js";
 import crypto from "crypto";
 
@@ -5006,60 +5007,149 @@ export async function createServer() {
 
       let targetProductId = productId;
       let creemApiKey = process.env.CREEM_API_KEY || process.env.CREEM_KEY || "";
-      let creemMode = process.env.CREEM_MODE || "live";
+      let creemMode = process.env.CREEM_MODE || "test";
+      let creemEnabled = true;
 
-      try {
-        getAdminApp();
-        const db = getAdminDb();
-        if (db) {
-          // Fetch settings from Firestore if process.env.CREEM_API_KEY is not set
-          const globalSnap = await db.collection('communicationSettings').doc('global').get();
-          if (globalSnap.exists) {
-            const data = globalSnap.data() || {};
-            if (!creemApiKey && data.creemApiKey) {
-              creemApiKey = data.creemApiKey;
-            }
-            if (data.creemMode && !process.env.CREEM_MODE) {
-              creemMode = data.creemMode;
+      if (isMysqlMode()) {
+        try {
+          const mysqlDb = getMysqlDb();
+          const settingRows = await mysqlDb
+            .select()
+            .from(mysqlGlobalSettings)
+            .where(eq(mysqlGlobalSettings.key, "communicationSettings_global"))
+            .limit(1);
+          const stored = (settingRows[0]?.valueJson || {}) as Record<string, unknown>;
+          if (stored.creemEnabled === false) {
+            creemEnabled = false;
+          }
+          let decrypted: { creemApiKey?: string } = {};
+          if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
+            try {
+              decrypted = decryptSecretJson<{ creemApiKey?: string }>(stored.secretsEncrypted) || {};
+            } catch {
+              decrypted = {};
             }
           }
+          const dbCreemKey =
+            (typeof decrypted.creemApiKey === "string" ? decrypted.creemApiKey.trim() : "") ||
+            (typeof stored.creemApiKey === "string" ? stored.creemApiKey.trim() : "");
+          if (dbCreemKey) {
+            creemApiKey = dbCreemKey;
+          }
+          if (stored.creemMode === "live" || stored.creemMode === "test") {
+            creemMode = stored.creemMode;
+          }
 
-          // Resolve slug or name to actual Creem Product ID from Firestore billingPlans
-          if (!targetProductId.startsWith('prod_')) {
-            const plansSnap = await db.collection('billingPlans').get();
-            let matchedPlanData: any = null;
-            plansSnap.forEach(doc => {
-              const p = doc.data();
-              const pSlug = (p.slug || '').toLowerCase();
-              const pName = (p.name || '').toLowerCase();
-              const pInterval = (p.interval || 'monthly').toLowerCase();
-              const reqProd = targetProductId.toLowerCase();
-              if ((doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) && pInterval === reqInterval) {
-                matchedPlanData = p;
+          if (!targetProductId.startsWith("prod_")) {
+            const [planRows, metaRows] = await Promise.all([
+              mysqlDb.select().from(mysqlBillingPlans),
+              mysqlDb
+                .select()
+                .from(mysqlGlobalSettings)
+                .where(eq(mysqlGlobalSettings.key, "billing_plan_meta"))
+                .limit(1),
+            ]);
+            const metaMap = (
+              metaRows[0]?.valueJson && typeof metaRows[0].valueJson === "object"
+                ? metaRows[0].valueJson
+                : {}
+            ) as Record<string, { slug?: string; interval?: string; productId?: string; creemProductId?: string }>;
+            const reqProd = String(targetProductId).toLowerCase();
+            let matchedMeta: { productId?: string; creemProductId?: string } | null = null;
+            for (const row of planRows) {
+              const meta = metaMap[row.id] || {};
+              const pSlug = (meta.slug || row.id || "").toLowerCase();
+              const pName = (row.name || "").toLowerCase();
+              const pInterval = (meta.interval || "monthly").toLowerCase();
+              if (
+                (row.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) &&
+                pInterval === reqInterval
+              ) {
+                matchedMeta = meta;
+                break;
               }
-            });
-            if (!matchedPlanData) {
+            }
+            if (!matchedMeta) {
+              for (const row of planRows) {
+                const meta = metaMap[row.id] || {};
+                const pSlug = (meta.slug || row.id || "").toLowerCase();
+                const pName = (row.name || "").toLowerCase();
+                if (row.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                  matchedMeta = meta;
+                  break;
+                }
+              }
+            }
+            const realProdId = matchedMeta?.creemProductId || matchedMeta?.productId || "";
+            if (realProdId) {
+              console.log(`[Billing API] Resolved MySQL plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
+              targetProductId = realProdId;
+            }
+          }
+        } catch (mysqlErr) {
+          console.warn("[Billing API] MySQL settings/plans fetch failed:", mysqlErr);
+        }
+      } else {
+        try {
+          getAdminApp();
+          const db = getAdminDb();
+          if (db) {
+            // Fetch settings from Firestore if process.env.CREEM_API_KEY is not set
+            const globalSnap = await db.collection('communicationSettings').doc('global').get();
+            if (globalSnap.exists) {
+              const data = globalSnap.data() || {};
+              if (data.creemEnabled === false) {
+                creemEnabled = false;
+              }
+              if (!creemApiKey && data.creemApiKey) {
+                creemApiKey = data.creemApiKey;
+              }
+              if (data.creemMode && !process.env.CREEM_MODE) {
+                creemMode = data.creemMode;
+              }
+            }
+
+            // Resolve slug or name to actual Creem Product ID from Firestore billingPlans
+            if (!targetProductId.startsWith('prod_')) {
+              const plansSnap = await db.collection('billingPlans').get();
+              let matchedPlanData: any = null;
               plansSnap.forEach(doc => {
                 const p = doc.data();
                 const pSlug = (p.slug || '').toLowerCase();
                 const pName = (p.name || '').toLowerCase();
+                const pInterval = (p.interval || 'monthly').toLowerCase();
                 const reqProd = targetProductId.toLowerCase();
-                if (doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                if ((doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) && pInterval === reqInterval) {
                   matchedPlanData = p;
                 }
               });
-            }
-            if (matchedPlanData) {
-              const realProdId = matchedPlanData.productId || matchedPlanData.creemProductId || matchedPlanData.creem_product_id;
-              if (realProdId) {
-                console.log(`[Billing API] Resolved plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
-                targetProductId = realProdId;
+              if (!matchedPlanData) {
+                plansSnap.forEach(doc => {
+                  const p = doc.data();
+                  const pSlug = (p.slug || '').toLowerCase();
+                  const pName = (p.name || '').toLowerCase();
+                  const reqProd = targetProductId.toLowerCase();
+                  if (doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                    matchedPlanData = p;
+                  }
+                });
+              }
+              if (matchedPlanData) {
+                const realProdId = matchedPlanData.productId || matchedPlanData.creemProductId || matchedPlanData.creem_product_id;
+                if (realProdId) {
+                  console.log(`[Billing API] Resolved plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
+                  targetProductId = realProdId;
+                }
               }
             }
           }
+        } catch (dbErr) {
+          console.warn("[Billing API] Firestore settings/plans fetch failed:", dbErr);
         }
-      } catch (dbErr) {
-        console.warn("[Billing API] Firestore settings/plans fetch failed:", dbErr);
+      }
+
+      if (!creemEnabled) {
+        return res.status(403).json({ error: "Credit card payments (Creem.io) are currently disabled by the administrator." });
       }
 
       console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${targetProductId}, mode: ${creemMode}, apiKeyConfigured: ${Boolean(creemApiKey)}`);
@@ -5069,6 +5159,7 @@ export async function createServer() {
         successUrl,
         email,
         tenantId,
+        billingInterval: reqInterval,
         apiKey: creemApiKey,
         mode: creemMode
       });
@@ -5104,27 +5195,68 @@ export async function createServer() {
         amountIdr = 7984000; // Rp 7.984.000 (approx $499)
       }
 
-      // Fetch global Tripay configuration from Firestore
-      getAdminApp();
-      const db = getAdminDb();
       let tripayMerchantCode = "";
       let tripayApiKey = "";
       let tripayPrivateKey = "";
       let tripayMode = "sandbox";
+      let tripayEnabled = true;
 
-      if (db) {
+      if (isMysqlMode()) {
         try {
-          const globalSnap = await db.collection('communicationSettings').doc('global').get();
-          if (globalSnap.exists) {
-            const data = globalSnap.data() || {};
-            tripayMerchantCode = data.tripayMerchantCode || "";
-            tripayApiKey = data.tripayApiKey || "";
-            tripayPrivateKey = data.tripayPrivateKey || "";
-            tripayMode = data.tripayMode || "sandbox";
+          const mysqlDb = getMysqlDb();
+          const settingRows = await mysqlDb
+            .select()
+            .from(mysqlGlobalSettings)
+            .where(eq(mysqlGlobalSettings.key, "communicationSettings_global"))
+            .limit(1);
+          const stored = (settingRows[0]?.valueJson || {}) as Record<string, unknown>;
+          if (stored.tripayEnabled === false) {
+            tripayEnabled = false;
           }
-        } catch (dbErr) {
-          console.warn("[Tripay API] Firestore settings fetch failed, falling back to mock sandbox:", dbErr);
+          let decrypted: { tripayApiKey?: string; tripayPrivateKey?: string } = {};
+          if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
+            try {
+              decrypted = decryptSecretJson<{ tripayApiKey?: string; tripayPrivateKey?: string }>(stored.secretsEncrypted) || {};
+            } catch {
+              decrypted = {};
+            }
+          }
+          tripayMerchantCode = typeof stored.tripayMerchantCode === "string" ? stored.tripayMerchantCode.trim() : "";
+          tripayApiKey =
+            (typeof decrypted.tripayApiKey === "string" ? decrypted.tripayApiKey.trim() : "") ||
+            (typeof stored.tripayApiKey === "string" ? stored.tripayApiKey.trim() : "");
+          tripayPrivateKey =
+            (typeof decrypted.tripayPrivateKey === "string" ? decrypted.tripayPrivateKey.trim() : "") ||
+            (typeof stored.tripayPrivateKey === "string" ? stored.tripayPrivateKey.trim() : "");
+          tripayMode = stored.tripayMode === "live" ? "live" : "sandbox";
+        } catch (mysqlErr) {
+          console.warn("[Tripay API] MySQL settings fetch failed, falling back to mock sandbox:", mysqlErr);
         }
+      } else {
+        // Fetch global Tripay configuration from Firestore
+        getAdminApp();
+        const db = getAdminDb();
+        if (db) {
+          try {
+            const globalSnap = await db.collection('communicationSettings').doc('global').get();
+            if (globalSnap.exists) {
+              const data = globalSnap.data() || {};
+              if (data.tripayEnabled === false) {
+                tripayEnabled = false;
+              }
+              tripayMerchantCode = data.tripayMerchantCode || "";
+              tripayApiKey = data.tripayApiKey || "";
+              tripayPrivateKey = data.tripayPrivateKey || "";
+              tripayMode = data.tripayMode || "sandbox";
+            }
+          } catch (dbErr) {
+            console.warn("[Tripay API] Firestore settings fetch failed, falling back to mock sandbox:", dbErr);
+          }
+        }
+      }
+
+      if (!tripayEnabled) {
+        return res.status(403).json({ error: "Tripay (VA & QRIS) payments are currently disabled by the administrator." });
       }
 
       const hasValidKeys = tripayMerchantCode && tripayApiKey && tripayPrivateKey &&
@@ -5133,7 +5265,7 @@ export async function createServer() {
       // ⚠️ Developer Sandbox Fallback
       if (!hasValidKeys) {
         console.log("[Tripay API] Tripay keys are not configured. Launching Sandbox Checkout Simulator.");
-        const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId)}&tenantId=${encodeURIComponent(tenantId)}&email=${encodeURIComponent(email)}&successUrl=${encodeURIComponent(successUrl)}&companyName=${encodeURIComponent(companyName || 'Tripbone Store')}&phone=${encodeURIComponent(phone || '081234567890')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}`;
+        const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId)}&tenantId=${encodeURIComponent(tenantId)}&email=${encodeURIComponent(email)}&successUrl=${encodeURIComponent(successUrl)}&companyName=${encodeURIComponent(companyName || 'Rezmatix Store')}&phone=${encodeURIComponent(phone || '081234567890')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}`;
         return res.json({ url: mockUrl });
       }
 
@@ -5150,12 +5282,12 @@ export async function createServer() {
         method: channel || 'QRISC',
         merchant_ref: merchantRef,
         amount: amountIdr,
-        customer_name: companyName || 'Tripbone Tenant',
+        customer_name: companyName || 'Rezmatix Tenant',
         customer_email: email,
         customer_phone: phone || '081234567890',
         order_items: [
           {
-            name: `Tripbone Workspace ${productId || 'Starter'} Plan`,
+            name: `Rezmatix Workspace ${productId || 'Starter'} Plan`,
             price: amountIdr,
             quantity: 1
           }
@@ -5191,7 +5323,7 @@ export async function createServer() {
       if (productId && productId.toLowerCase().includes('enterprise')) amountIdr = 7984000;
 
       console.log("[Tripay API Fallback] Triggering Sandbox checkout fallback due to upstream error.");
-      const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '')}&companyName=${encodeURIComponent(companyName || 'Tripbone Store')}&phone=${encodeURIComponent(phone || '')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}&error=${encodeURIComponent(error.message || 'Upstream Error')}`;
+      const mockUrl = `/api/billing/tripay-mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '')}&companyName=${encodeURIComponent(companyName || 'Rezmatix Store')}&phone=${encodeURIComponent(phone || '')}&channel=${encodeURIComponent(channel || 'QRISC')}&amountIdr=${amountIdr}&error=${encodeURIComponent(error.message || 'Upstream Error')}`;
       res.json({ url: mockUrl });
     }
   });
@@ -5377,7 +5509,7 @@ export async function createServer() {
     </div>
 
     <div class="text-center text-xs text-slate-600 font-mono-custom">
-        Tripbone SaaS Engine • Tripay Closed-Payment Simulator
+        Rezmatix SaaS Engine • Tripay Closed-Payment Simulator
     </div>
 </body>
 </html>
@@ -5614,7 +5746,7 @@ export async function createServer() {
     </div>
 
     <div class="text-center text-xs text-slate-600 font-mono-custom">
-        Tripbone SaaS Engine • Sandbox Gate
+        Rezmatix SaaS Engine • Sandbox Gate
     </div>
 </body>
 </html>
@@ -6387,8 +6519,7 @@ export async function createServer() {
     }
   });
 
-  // Modularized AppSumo & WhatsApp Route Modules
-  registerAppSumoRoutes(app, db);
+  // Modularized WhatsApp Route Module
   registerWhatsAppRoutes(app, db);
 
   // Fallback for non-API POST requests: redirect to GET using 303 to prevent HTTP 405 Method Not Allowed errors

@@ -350,6 +350,15 @@ export const v1Api = {
         body: payload,
         skipAuthRefresh: true,
       }),
+    getBillingGateways: () =>
+      apiRequest<{
+        creemEnabled: boolean;
+        tripayEnabled: boolean;
+        manualEnabled: boolean;
+        manualBankInstructions: string;
+      }>("/api/v1/public/billing-gateways", {
+        skipAuthRefresh: true,
+      }),
   },
 
   superadmin: {
@@ -423,6 +432,54 @@ export const v1Api = {
           body: payload,
         }
       ),
+    getBillingConfig: () =>
+      apiRequest<{
+        creemEnabled: boolean;
+        creemMode: "test" | "live";
+        hasCreemApiKey: boolean;
+        creemApiKeyMasked: string;
+        envCreemConfigured: boolean;
+        tripayEnabled: boolean;
+        tripayMode: "sandbox" | "live";
+        tripayMerchantCode: string;
+        hasTripayApiKey: boolean;
+        tripayApiKeyMasked: string;
+        hasTripayPrivateKey: boolean;
+        tripayPrivateKeyMasked: string;
+        manualEnabled: boolean;
+        manualBankInstructions: string;
+      }>("/api/v1/superadmin/billing-config"),
+    saveBillingConfig: (payload: {
+      creemEnabled: boolean;
+      creemMode: "test" | "live";
+      creemApiKey?: string;
+      tripayEnabled: boolean;
+      tripayMode: "sandbox" | "live";
+      tripayMerchantCode?: string;
+      tripayApiKey?: string;
+      tripayPrivateKey?: string;
+      manualEnabled: boolean;
+      manualBankInstructions?: string;
+    }) =>
+      apiRequest<{
+        saved: boolean;
+        creemEnabled: boolean;
+        creemMode: "test" | "live";
+        hasCreemApiKey: boolean;
+        creemApiKeyMasked: string;
+        tripayEnabled: boolean;
+        tripayMode: "sandbox" | "live";
+        tripayMerchantCode: string;
+        hasTripayApiKey: boolean;
+        tripayApiKeyMasked: string;
+        hasTripayPrivateKey: boolean;
+        tripayPrivateKeyMasked: string;
+        manualEnabled: boolean;
+        manualBankInstructions: string;
+      }>("/api/v1/superadmin/billing-config", {
+        method: "PUT",
+        body: payload,
+      }),
     listUsers: () => apiRequest<any[]>("/api/v1/superadmin/users"),
     updateUser: (id: string, payload: Record<string, unknown>) =>
       apiRequest<{ updated: boolean }>(`/api/v1/superadmin/users/${encodeURIComponent(id)}`, {

@@ -255,11 +255,56 @@ export default function SaaSHome() {
   };
 
   useEffect(() => {
+    const applyGatewayConfig = (data: {
+      creemEnabled?: boolean;
+      tripayEnabled?: boolean;
+      manualEnabled?: boolean;
+      manualBankInstructions?: string;
+    }) => {
+      if (data.manualBankInstructions) {
+        setManualInstructions(data.manualBankInstructions);
+      }
+      const cE = data.creemEnabled !== false;
+      const tE = data.tripayEnabled !== false;
+      const mE = data.manualEnabled !== false;
+
+      setCreemEnabled(cE);
+      setTripayEnabled(tE);
+      setManualEnabled(mE);
+
+      const firstEnabled: 'creem' | 'tripay' | 'manual' | null = cE
+        ? 'creem'
+        : tE
+          ? 'tripay'
+          : mE
+            ? 'manual'
+            : null;
+
+      if (firstEnabled) {
+        setPaymentMethod((prev) =>
+          (prev === 'creem' && !cE) || (prev === 'tripay' && !tE) || (prev === 'manual' && !mE)
+            ? firstEnabled
+            : prev
+        );
+        setPaymentModalMethod((prev) =>
+          (prev === 'creem' && !cE) || (prev === 'tripay' && !tE) || (prev === 'manual' && !mE)
+            ? firstEnabled
+            : prev
+        );
+      }
+    };
+
     if (authMode === 'mysql') {
       setCurrentUser(authContextUser);
       if (authContextUser) {
         setShowDashboard(true);
       }
+      v1Api.publicCollections
+        .getBillingGateways()
+        .then(applyGatewayConfig)
+        .catch((err) => {
+          console.warn("Failed to load billing gateways in MySQL mode:", err);
+        });
       return;
     }
 
@@ -275,28 +320,7 @@ export default function SaaSHome() {
       try {
         const globalSnap = await getDoc(doc(db, 'communicationSettings', 'global'));
         if (globalSnap.exists()) {
-          const data = globalSnap.data();
-          if (data.manualBankInstructions) {
-            setManualInstructions(data.manualBankInstructions);
-          }
-          const cE = data.creemEnabled !== false;
-          const tE = data.tripayEnabled !== false;
-          const mE = data.manualEnabled !== false;
-
-          setCreemEnabled(cE);
-          setTripayEnabled(tE);
-          setManualEnabled(mE);
-
-          // Adjust defaults if Creem is not active
-          if (!cE) {
-            if (tE) {
-              setPaymentMethod('tripay');
-              setPaymentModalMethod('tripay');
-            } else if (mE) {
-              setPaymentMethod('manual');
-              setPaymentModalMethod('manual');
-            }
-          }
+          applyGatewayConfig(globalSnap.data());
         }
       } catch (err) {
         console.warn("Failed to load global settings in SaaSHome:", err);
@@ -1643,18 +1667,27 @@ export default function SaaSHome() {
       const successUrl = `${window.location.origin}/?upgrade_success=true&tenant=${activeWorkspace.slug}&plan=${upgradeModalPlan.slug}&interval=${upgradeModalPlan.interval || 'monthly'}`;
       
       try {
+        if (!creemEnabled) {
+          throw new Error('Credit card payments (Creem.io) are currently disabled.');
+        }
         const session = await createCreemCheckoutSession({
           productId,
           successUrl,
           email,
-          tenantId: activeWorkspace.id
+          tenantId: activeWorkspace.id,
+          billingInterval: upgradeModalPlan.interval || 'monthly',
         });
         
         if (session && session.url) {
           window.location.href = session.url;
           return;
         }
-      } catch (creemErr) {
+      } catch (creemErr: any) {
+        if (!creemEnabled || String(creemErr?.message || '').toLowerCase().includes('disabled')) {
+          setError(creemErr?.message || 'Credit card payments are currently disabled.');
+          setUpgradeModalLoading(false);
+          return;
+        }
         console.warn("Creem checkout session notice, launching sandbox checkout:", creemErr);
       }
 
@@ -3911,16 +3944,6 @@ export default function SaaSHome() {
                         <CreditCard className="w-4 h-4 text-emerald-600" />
                         <span>Current Package Summary</span>
                       </h2>
-                      <Link 
-                        to="/redeem" 
-                        className={cn(
-                          "text-xs font-medium px-3.5 py-1.5 rounded-full border transition-colors flex items-center space-x-1.5",
-                          isDarkMode ? "bg-white/[0.04] border-white/[0.08] text-white hover:bg-white/[0.08]" : "bg-[#F5F5F7] border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.05]"
-                        )}
-                      >
-                        <Tag className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Redeem AppSumo Code</span>
-                      </Link>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
@@ -5105,7 +5128,7 @@ export default function SaaSHome() {
                     </div>
 
                     {/* Context Specific Inputs */}
-                    {paymentModalMethod === 'creem' && (
+                    {creemEnabled && paymentModalMethod === 'creem' && (
                       <div className={cn("p-4 rounded-xl border text-xs mb-6 flex items-start space-x-3", isDarkMode ? "bg-[#0B0D11] border-white/[0.08] text-slate-300" : "bg-emerald-50/60 border-emerald-200 text-emerald-900")}>
                         <Check className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
                         <div>
@@ -5114,7 +5137,7 @@ export default function SaaSHome() {
                       </div>
                     )}
 
-                    {paymentModalMethod === 'tripay' && (
+                    {tripayEnabled && paymentModalMethod === 'tripay' && (
                       <div className="mb-6 space-y-3">
                         <div className={cn("p-4 rounded-xl border text-xs flex items-start space-x-3", isDarkMode ? "bg-[#0B0D11] border-white/[0.08] text-slate-300" : "bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]")}>
                           <Check className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
@@ -5146,7 +5169,7 @@ export default function SaaSHome() {
                       </div>
                     )}
 
-                    {paymentModalMethod === 'manual' && (
+                    {manualEnabled && paymentModalMethod === 'manual' && (
                       <div className="mb-6 space-y-4">
                         {/* Bank transfer instructions */}
                         <div className={cn("p-4 rounded-xl border text-xs space-y-2", isDarkMode ? "bg-[#0B0D11] border-white/[0.08] text-slate-300" : "bg-amber-50/60 border-amber-200 text-amber-900")}>
@@ -5247,22 +5270,30 @@ export default function SaaSHome() {
                       </button>
                       <button
                         onClick={handleInvoicePaymentSubmit}
-                        disabled={paymentModalLoading || (paymentModalMethod === 'manual' && !paymentModalProofFile)}
+                        disabled={
+                          paymentModalLoading ||
+                          (!creemEnabled && !tripayEnabled && !manualEnabled) ||
+                          (paymentModalMethod === 'creem' && !creemEnabled) ||
+                          (paymentModalMethod === 'tripay' && !tripayEnabled) ||
+                          (paymentModalMethod === 'manual' && (!manualEnabled || !paymentModalProofFile))
+                        }
                         className={cn(
                           "flex-1 px-4 py-2.5 rounded-full text-xs font-semibold transition-all flex items-center justify-center space-x-2 cursor-pointer",
                           paymentModalMethod === 'creem'
                             ? "bg-emerald-600 hover:bg-emerald-700 text-white"
                             : (isDarkMode ? "bg-white hover:bg-[#F5F5F7] text-[#1D1D1F]" : "bg-[#1D1D1F] hover:bg-black text-white"),
-                          (paymentModalMethod === 'manual' && !paymentModalProofFile) ? "opacity-50 cursor-not-allowed" : ""
+                          (!creemEnabled && !tripayEnabled && !manualEnabled) || (paymentModalMethod === 'manual' && !paymentModalProofFile) ? "opacity-50 cursor-not-allowed" : ""
                         )}
                       >
                         {paymentModalLoading ? (
                           <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        ) : !creemEnabled && !tripayEnabled && !manualEnabled ? (
+                          <span>No Gateway Available</span>
                         ) : (
                           <>
-                            {paymentModalMethod === 'creem' && <span>Pay Securely with Card</span>}
-                            {paymentModalMethod === 'tripay' && <span>Generate Virtual Account</span>}
-                            {paymentModalMethod === 'manual' && <span>Submit Payment Proof</span>}
+                            {creemEnabled && paymentModalMethod === 'creem' && <span>Pay Securely with Card</span>}
+                            {tripayEnabled && paymentModalMethod === 'tripay' && <span>Generate Virtual Account</span>}
+                            {manualEnabled && paymentModalMethod === 'manual' && <span>Submit Payment Proof</span>}
                           </>
                         )}
                       </button>

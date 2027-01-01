@@ -1353,6 +1353,205 @@ router.post("/superadmin/email-test", requireAuth, requireRole("superadmin"), as
   }
 });
 
+const GLOBAL_BILLING_KEY = "communicationSettings_global";
+
+const DEFAULT_MANUAL_BANK_INSTRUCTIONS =
+  "Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please email your transaction receipt with your workspace name.";
+
+const globalBillingConfigPutSchema = z.object({
+  creemEnabled: z.boolean(),
+  creemMode: z.enum(["test", "live"]).default("test"),
+  creemApiKey: z.string().trim().max(500).optional(),
+  tripayEnabled: z.boolean(),
+  tripayMode: z.enum(["sandbox", "live"]).default("sandbox"),
+  tripayMerchantCode: z.string().trim().max(120).optional().default(""),
+  tripayApiKey: z.string().trim().max(500).optional(),
+  tripayPrivateKey: z.string().trim().max(500).optional(),
+  manualEnabled: z.boolean(),
+  manualBankInstructions: z.string().max(4000).optional().default(""),
+});
+
+interface DecryptedBillingSecrets {
+  creemApiKey?: string;
+  tripayApiKey?: string;
+  tripayPrivateKey?: string;
+}
+
+function readBillingSecrets(stored: Record<string, unknown>): DecryptedBillingSecrets {
+  let decrypted: DecryptedBillingSecrets = {};
+  if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
+    try {
+      decrypted = decryptSecretJson<DecryptedBillingSecrets>(stored.secretsEncrypted) || {};
+    } catch {
+      decrypted = {};
+    }
+  }
+  return {
+    creemApiKey:
+      (typeof decrypted.creemApiKey === "string" ? decrypted.creemApiKey.trim() : "") ||
+      (typeof stored.creemApiKey === "string" ? stored.creemApiKey.trim() : ""),
+    tripayApiKey:
+      (typeof decrypted.tripayApiKey === "string" ? decrypted.tripayApiKey.trim() : "") ||
+      (typeof stored.tripayApiKey === "string" ? stored.tripayApiKey.trim() : ""),
+    tripayPrivateKey:
+      (typeof decrypted.tripayPrivateKey === "string" ? decrypted.tripayPrivateKey.trim() : "") ||
+      (typeof stored.tripayPrivateKey === "string" ? stored.tripayPrivateKey.trim() : ""),
+  };
+}
+
+router.get("/public/billing-gateways", async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_BILLING_KEY))
+      .limit(1);
+    const stored = (rows[0]?.valueJson || {}) as Record<string, unknown>;
+
+    return res.json({
+      ok: true,
+      data: {
+        creemEnabled: stored.creemEnabled !== false,
+        tripayEnabled: stored.tripayEnabled !== false,
+        manualEnabled: stored.manualEnabled !== false,
+        manualBankInstructions:
+          typeof stored.manualBankInstructions === "string" && stored.manualBankInstructions.trim()
+            ? stored.manualBankInstructions
+            : DEFAULT_MANUAL_BANK_INSTRUCTIONS,
+      },
+    });
+  } catch (err) {
+    console.error("[Public] billing gateways error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to load active billing gateways." },
+    });
+  }
+});
+
+router.get("/superadmin/billing-config", requireAuth, requireRole("superadmin"), async (_req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_BILLING_KEY))
+      .limit(1);
+    const stored = (rows[0]?.valueJson || {}) as Record<string, unknown>;
+    const secrets = readBillingSecrets(stored);
+
+    return res.json({
+      ok: true,
+      data: {
+        creemEnabled: stored.creemEnabled !== false,
+        creemMode: stored.creemMode === "live" ? "live" : "test",
+        hasCreemApiKey: Boolean(secrets.creemApiKey),
+        creemApiKeyMasked: maskApiSecret(secrets.creemApiKey || ""),
+        envCreemConfigured: Boolean((process.env.CREEM_API_KEY || process.env.CREEM_KEY || "").trim()),
+        tripayEnabled: stored.tripayEnabled !== false,
+        tripayMode: stored.tripayMode === "live" ? "live" : "sandbox",
+        tripayMerchantCode:
+          typeof stored.tripayMerchantCode === "string" ? stored.tripayMerchantCode : "",
+        hasTripayApiKey: Boolean(secrets.tripayApiKey),
+        tripayApiKeyMasked: maskApiSecret(secrets.tripayApiKey || ""),
+        hasTripayPrivateKey: Boolean(secrets.tripayPrivateKey),
+        tripayPrivateKeyMasked: maskApiSecret(secrets.tripayPrivateKey || ""),
+        manualEnabled: stored.manualEnabled !== false,
+        manualBankInstructions:
+          typeof stored.manualBankInstructions === "string"
+            ? stored.manualBankInstructions
+            : DEFAULT_MANUAL_BANK_INSTRUCTIONS,
+      },
+    });
+  } catch (err) {
+    console.error("[SuperAdmin] get billing config error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to load billing gateway configuration." },
+    });
+  }
+});
+
+router.put("/superadmin/billing-config", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const parsed = globalBillingConfigPutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "VALIDATION_ERROR", message: "Invalid billing gateway configuration payload." },
+      });
+    }
+
+    const d = parsed.data;
+    const db = getMysqlDb();
+    const existingRows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_BILLING_KEY))
+      .limit(1);
+    const existingStored = (existingRows[0]?.valueJson || {}) as Record<string, unknown>;
+    const existingSecrets = readBillingSecrets(existingStored);
+
+    const nextCreemKey = (d.creemApiKey || "").trim() || existingSecrets.creemApiKey || "";
+    const nextTripayApiKey = (d.tripayApiKey || "").trim() || existingSecrets.tripayApiKey || "";
+    const nextTripayPrivateKey =
+      (d.tripayPrivateKey || "").trim() || existingSecrets.tripayPrivateKey || "";
+
+    const hasAnySecret = Boolean(nextCreemKey || nextTripayApiKey || nextTripayPrivateKey);
+    const secretsEncrypted = hasAnySecret
+      ? encryptSecretJson({
+          creemApiKey: nextCreemKey,
+          tripayApiKey: nextTripayApiKey,
+          tripayPrivateKey: nextTripayPrivateKey,
+        })
+      : null;
+
+    const valueJson: Record<string, unknown> = {
+      creemEnabled: d.creemEnabled,
+      creemMode: d.creemMode,
+      tripayEnabled: d.tripayEnabled,
+      tripayMode: d.tripayMode,
+      tripayMerchantCode: d.tripayMerchantCode || "",
+      manualEnabled: d.manualEnabled,
+      manualBankInstructions: d.manualBankInstructions || "",
+      secretsEncrypted,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await db
+      .insert(globalSettings)
+      .values({ key: GLOBAL_BILLING_KEY, valueJson })
+      .onDuplicateKeyUpdate({ set: { valueJson } });
+
+    return res.json({
+      ok: true,
+      data: {
+        saved: true,
+        creemEnabled: d.creemEnabled,
+        creemMode: d.creemMode,
+        hasCreemApiKey: Boolean(nextCreemKey),
+        creemApiKeyMasked: maskApiSecret(nextCreemKey),
+        tripayEnabled: d.tripayEnabled,
+        tripayMode: d.tripayMode,
+        tripayMerchantCode: d.tripayMerchantCode || "",
+        hasTripayApiKey: Boolean(nextTripayApiKey),
+        tripayApiKeyMasked: maskApiSecret(nextTripayApiKey),
+        hasTripayPrivateKey: Boolean(nextTripayPrivateKey),
+        tripayPrivateKeyMasked: maskApiSecret(nextTripayPrivateKey),
+        manualEnabled: d.manualEnabled,
+        manualBankInstructions: d.manualBankInstructions || "",
+      },
+    });
+  } catch (err) {
+    console.error("[SuperAdmin] save billing config error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to save billing gateway configuration." },
+    });
+  }
+});
+
 router.get("/superadmin/global-settings/:key", requireAuth, requireRole("superadmin"), async (req, res) => {
   try {
     const key = req.params.key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
@@ -1363,6 +1562,12 @@ router.get("/superadmin/global-settings/:key", requireAuth, requireRole("superad
       return res.status(403).json({
         ok: false,
         error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/email-config for email settings." },
+      });
+    }
+    if (key === GLOBAL_BILLING_KEY) {
+      return res.status(403).json({
+        ok: false,
+        error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/billing-config for billing gateway settings." },
       });
     }
     const db = getMysqlDb();
@@ -1384,6 +1589,12 @@ router.put("/superadmin/global-settings/:key", requireAuth, requireRole("superad
       return res.status(403).json({
         ok: false,
         error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/email-config for email settings." },
+      });
+    }
+    if (key === GLOBAL_BILLING_KEY) {
+      return res.status(403).json({
+        ok: false,
+        error: { code: "FORBIDDEN", message: "Use /api/v1/superadmin/billing-config for billing gateway settings." },
       });
     }
     const db = getMysqlDb();

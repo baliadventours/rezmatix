@@ -339,7 +339,6 @@ KEY PLATFORM KNOWLEDGE:
    - Professional Plan ($79/month, or $64/mo annually - Most Popular): Up to 50 tours, 1,000 bookings/month, Gemini AI Tour Studio & SEO Blog Writer, Multi-Gateway (Midtrans, Xendit, Razorpay), Guide/Driver dispatch portal, multi-language auto-translation.
    - Agency / Scale Plan ($199/month): Up to 200 tours, 5,000 bookings/month, sub-agents, multi-supplier, white-label, priority support.
    - Free Trial: 7-day full-access trial with no credit card required.
-   - AppSumo / Lifetime Deals: Lifetime code redemption supported via the /redeem page.
 
 3. LINKS & NAVIGATION:
    - Pricing comparison: [View Pricing & Plans](/pricing)
