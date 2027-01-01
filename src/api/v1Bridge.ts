@@ -203,6 +203,7 @@ export async function bridgeGetDoc(path: string): Promise<CompatDocSnapshot> {
         const resolved = await v1Api.tenant.resolve();
         if (id === "globalSEO") return makeDocSnap(resolved.globalSettings?.globalSEO || null, id);
         if (id === "globalBrand") return makeDocSnap(resolved.globalSettings?.globalBrand || null, id);
+        if (id === "general" && !resolved.siteSettings) return makeDocSnap(resolved.globalSettings?.general || null, id);
         return makeDocSnap(resolved.siteSettings || null, id);
       }
       case "paymentSettings": {
@@ -322,7 +323,7 @@ export async function bridgeUpdateDoc(path: string, data: Record<string, any>): 
       await v1Api.cms.savePage(id, data);
       return;
     case "settings":
-      if (id === "globalSEO" || id === "globalBrand") {
+      if (id === "globalSEO" || id === "globalBrand" || id === "general") {
         await v1Api.superadmin.saveGlobalSetting(id, data);
       } else if (id.startsWith("payment_")) {
         await v1Api.tenant.updatePaymentSettings(data);

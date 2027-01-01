@@ -397,6 +397,7 @@ export default function SaaSSuperAdmin() {
       console.error('Failed to upload logo:', err);
     } finally {
       setUploadingLogo(false);
+      e.target.value = '';
     }
   };
 
@@ -411,6 +412,7 @@ export default function SaaSSuperAdmin() {
       console.error('Failed to upload favicon:', err);
     } finally {
       setUploadingFavicon(false);
+      e.target.value = '';
     }
   };
 

@@ -4,6 +4,8 @@
 
 import { auth, db, storage, doc, setDoc, getActiveTenantId } from './firebase';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { detectBackendMode } from '../api/runtimeMode';
+import { v1Api } from '../api';
 
 const IMGBB_API_KEY = import.meta.env.VITE_IMGBB_API_KEY;
 const MAX_FIRESTORE_SAFE_BYTES = 680 * 1024; // ~680KB binary => ~906KB base64 (< 1MB Firestore limit)
@@ -59,7 +61,7 @@ async function optimizeAndConvertToWebP(
     return file;
   }
 
-  if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+  if (file.type === 'image/svg+xml' || file.type === 'image/gif' || file.type === 'image/x-icon' || file.type === 'image/vnd.microsoft.icon' || /\.ico$/i.test(file.name)) {
     return file;
   }
 
@@ -197,6 +199,16 @@ export async function uploadImage(file: File): Promise<string> {
     fileToUpload = await optimizeAndConvertToWebP(file);
   } catch (optError) {
     console.warn('[Image Converter] Optimization skipped, uploading original file:', optError);
+  }
+
+  // Self-hosted MySQL + VPS mode: upload directly via /api/v1/media/upload (JWT-authenticated)
+  const mode = await detectBackendMode();
+  if (mode === 'mysql') {
+    const uploaded = await v1Api.media.upload(fileToUpload);
+    if (uploaded?.publicUrl) {
+      return uploaded.publicUrl;
+    }
+    throw new Error('Server upload did not return a valid URL.');
   }
 
   // Ensure auth state is ready if initialization is in progress

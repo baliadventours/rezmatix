@@ -174,23 +174,16 @@ export const v1Api = {
     upload: async (file: File) => {
       const formData = new FormData();
       formData.append("file", file);
-      const token = getAccessToken();
-      const headers: Record<string, string> = {
-        "X-Requested-With": "tripbone-spa",
-      };
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await fetch("/api/v1/media/upload", {
+      return apiRequest<{
+        id: string;
+        publicUrl: string;
+        storageKey: string;
+        mimeType: string;
+        sizeBytes: number;
+      }>("/api/v1/media/upload", {
         method: "POST",
-        headers,
         body: formData,
-        credentials: "include",
       });
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        throw new Error(json?.error?.message || "Upload failed");
-      }
-      return json.data;
     },
     remove: (id: string) =>
       apiRequest<{ deleted: boolean }>(`/api/v1/media/${encodeURIComponent(id)}`, {

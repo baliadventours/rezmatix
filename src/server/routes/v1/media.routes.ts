@@ -19,6 +19,9 @@ const ALLOWED_MIME_TO_EXT: Record<string, string> = {
   "image/png": ".png",
   "image/webp": ".webp",
   "image/avif": ".avif",
+  "image/gif": ".gif",
+  "image/x-icon": ".ico",
+  "image/svg+xml": ".svg",
   "application/pdf": ".pdf",
 };
 
@@ -31,13 +34,14 @@ const upload = multer({
 });
 
 function detectMagicMime(buf: Buffer): string | null {
-  if (buf.length < 12) return null;
+  if (buf.length < 4) return null;
   // JPEG: FF D8 FF
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return "image/jpeg";
   }
   // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
+    buf.length >= 8 &&
     buf[0] === 0x89 &&
     buf[1] === 0x50 &&
     buf[2] === 0x4e &&
@@ -51,23 +55,50 @@ function detectMagicMime(buf: Buffer): string | null {
   }
   // WebP: RIFF .... WEBP
   if (
+    buf.length >= 12 &&
     buf.subarray(0, 4).toString("ascii") === "RIFF" &&
     buf.subarray(8, 12).toString("ascii") === "WEBP"
   ) {
     return "image/webp";
   }
+  // GIF: GIF87a or GIF89a
+  if (buf.length >= 6) {
+    const hdr = buf.subarray(0, 6).toString("ascii");
+    if (hdr === "GIF87a" || hdr === "GIF89a") {
+      return "image/gif";
+    }
+  }
+  // ICO: 00 00 01 00
+  if (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0x00) {
+    return "image/x-icon";
+  }
   // PDF: %PDF-
-  if (buf.subarray(0, 5).toString("ascii") === "%PDF-") {
+  if (buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "%PDF-") {
     return "application/pdf";
   }
   // AVIF: ISO BMFF ftyp box containing avif/avis
-  if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
+  if (buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
     const brand = buf.subarray(8, 12).toString("ascii");
     if (brand === "avif" || brand === "avis" || brand === "mif1") {
       return "image/avif";
     }
   }
+  // SVG text check
+  const headText = buf.subarray(0, Math.min(buf.length, 512)).toString("utf8").trimStart();
+  if (/^(<\?xml[\s\S]*?)?<svg[\s>]/i.test(headText)) {
+    return "image/svg+xml";
+  }
   return null;
+}
+
+function sanitizeSvgBuffer(buf: Buffer): Buffer {
+  const cleaned = buf
+    .toString("utf8")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|xlink:href)\s*=\s*(['"])\s*javascript:[^'"]*\2/gi, "");
+  return Buffer.from(cleaned, "utf8");
 }
 
 export function getUploadRootDir(): string {
@@ -122,17 +153,32 @@ router.get(
 /**
  * POST /api/v1/media/upload
  * Accepts a validated image or PDF upload, verifies magic bytes, stores on VPS disk
- * inside UPLOAD_DIR/<tenantId>/<uuid>.<ext>, and indexes in `media_assets`.
+ * inside UPLOAD_DIR/<tenantId|platform>/<uuid>.<ext>, and indexes tenant assets in `media_assets`.
  */
 router.post(
   "/upload",
-  requireTenantContext,
   requireAuth,
-  requireTenantMatch,
-  requireRole("admin", "staff", "supplier"),
+  requireRole("superadmin", "admin", "staff", "supplier"),
   upload.single("file"),
   async (req, res) => {
     try {
+      const user = req.authUser!;
+      const tenant = req.tenant ?? null;
+
+      if (tenant) {
+        if (user.role !== "superadmin" && user.tenantId !== tenant.id) {
+          return res.status(403).json({
+            ok: false,
+            error: { code: "FORBIDDEN", message: "Cross-tenant upload denied." },
+          });
+        }
+      } else if (user.role !== "superadmin") {
+        return res.status(403).json({
+          ok: false,
+          error: { code: "FORBIDDEN", message: "Platform uploads require SuperAdmin privileges." },
+        });
+      }
+
       const file = req.file;
       if (!file || !file.buffer || file.buffer.length === 0) {
         return res.status(400).json({
@@ -147,27 +193,30 @@ router.post(
           ok: false,
           error: {
             code: "UNSUPPORTED_FILE_TYPE",
-            message: "Only JPEG, PNG, WebP, AVIF images and PDF documents are permitted.",
+            message: "Only JPEG, PNG, WebP, AVIF, GIF, ICO, SVG images and PDF documents are permitted.",
           },
         });
       }
 
+      const finalBuffer =
+        detectedMime === "image/svg+xml" ? sanitizeSvgBuffer(file.buffer) : file.buffer;
+
       const safeExt = ALLOWED_MIME_TO_EXT[detectedMime];
-      const safeTenantDir = sanitizeTenantDirSegment(req.tenant!.id);
-      if (!safeTenantDir) {
+      const safeDir = tenant ? sanitizeTenantDirSegment(tenant.id) : "platform";
+      if (!safeDir) {
         return res.status(400).json({
           ok: false,
-          error: { code: "INVALID_TENANT", message: "Invalid tenant directory." },
+          error: { code: "INVALID_TENANT", message: "Invalid upload directory." },
         });
       }
 
       const assetId = generateId("med");
       const filename = `${assetId}${safeExt}`;
-      const storageKey = `${safeTenantDir}/${filename}`;
+      const storageKey = `${safeDir}/${filename}`;
       const absTarget = resolveConfinedPath(storageKey);
 
       await fs.mkdir(path.dirname(absTarget), { recursive: true });
-      await fs.writeFile(absTarget, file.buffer);
+      await fs.writeFile(absTarget, finalBuffer);
 
       const publicUrl = `/uploads/${storageKey}`;
       const cleanOriginalName = path
@@ -175,22 +224,38 @@ router.post(
         .replace(/[^\w.\-() ]+/g, "_")
         .slice(0, 200);
 
-      const db = getMysqlDb();
-      await db.insert(mediaAssets).values({
-        id: assetId,
-        tenantId: req.tenant!.id,
-        uploadedBy: req.authUser!.sub,
-        originalName: cleanOriginalName,
-        mimeType: detectedMime,
-        sizeBytes: file.buffer.length,
-        storageKey,
-        publicUrl,
-      });
+      if (tenant) {
+        const db = getMysqlDb();
+        await db.insert(mediaAssets).values({
+          id: assetId,
+          tenantId: tenant.id,
+          uploadedBy: user.sub,
+          originalName: cleanOriginalName,
+          mimeType: detectedMime,
+          sizeBytes: finalBuffer.length,
+          storageKey,
+          publicUrl,
+        });
 
-      const created = await db.select().from(mediaAssets).where(eq(mediaAssets.id, assetId)).limit(1);
+        const created = await db.select().from(mediaAssets).where(eq(mediaAssets.id, assetId)).limit(1);
+        return res.status(201).json({
+          ok: true,
+          data: created[0],
+        });
+      }
+
       return res.status(201).json({
         ok: true,
-        data: created[0],
+        data: {
+          id: assetId,
+          tenantId: null,
+          uploadedBy: user.sub,
+          originalName: cleanOriginalName,
+          mimeType: detectedMime,
+          sizeBytes: finalBuffer.length,
+          storageKey,
+          publicUrl,
+        },
       });
     } catch (err: any) {
       console.error("[Media] upload error:", err);
