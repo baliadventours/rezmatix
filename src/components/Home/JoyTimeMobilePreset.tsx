@@ -737,7 +737,7 @@ export default function JoyTimeMobilePreset({
             </span>
             <div className="flex items-center gap-1 font-bold text-gray-800">
               <LucideIcons.Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-              <span>{(tour.rating || 4.9).toFixed(1)}</span>
+              <span>{Number(tour.rating || 4.9).toFixed(1)}</span>
             </div>
           </div>
 

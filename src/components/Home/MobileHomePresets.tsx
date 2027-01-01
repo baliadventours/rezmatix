@@ -217,7 +217,7 @@ export default function MobileHomePresets({
             <div className="flex items-center gap-1">
               <LucideIcons.Star className="w-3 h-3 text-amber-400 fill-amber-400" />
               <span className="text-[11px] font-semibold text-slate-800">
-                {tour.rating ? tour.rating.toFixed(1) : '4.9'}
+                {tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}
               </span>
               <span className="text-[10px] text-slate-400">
                 ({(tour.reviewsCount || (tour as any).reviewCount) || 120})
@@ -266,7 +266,7 @@ export default function MobileHomePresets({
           )}
           <div className="absolute bottom-2.5 right-2.5 px-2 py-1 bg-black/60 backdrop-blur-md rounded-lg text-white text-[10px] font-black flex items-center gap-1">
             <LucideIcons.Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-            <span>{tour.rating ? tour.rating.toFixed(1) : '4.9'}</span>
+            <span>{tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}</span>
           </div>
         </div>
         <div className="p-3.5 space-y-1.5">
@@ -660,7 +660,7 @@ export default function MobileHomePresets({
                   <div className="flex items-center justify-between pt-1">
                     <div className="flex items-center gap-1">
                       <LucideIcons.Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                      <span className="text-xs font-black text-gray-800">{tour.rating ? tour.rating.toFixed(1) : '4.9'}</span>
+                      <span className="text-xs font-black text-gray-800">{tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}</span>
                     </div>
                     <div className="text-right">
                       <span className="text-[9px] text-gray-400 block">From</span>
@@ -793,7 +793,7 @@ export default function MobileHomePresets({
                 <div className="space-y-1">
                   <div className="flex items-center gap-1 text-xs font-bold text-gray-900">
                     <LucideIcons.Star className="w-3 h-3 text-rose-500 fill-rose-500" />
-                    <span>{tour.rating ? tour.rating.toFixed(1) : '4.95'}</span>
+                    <span>{tour.rating ? Number(tour.rating).toFixed(1) : '4.95'}</span>
                     <span className="text-gray-400">({(tour.reviewsCount || (tour as any).reviewCount) || 98})</span>
                   </div>
                   <h4 className="text-xs font-bold text-gray-800 line-clamp-1">{tour.title}</h4>
@@ -904,7 +904,7 @@ export default function MobileHomePresets({
                   <h4 className="text-xs font-bold text-gray-900 line-clamp-2 group-hover:text-[#004f44]">{tour.title}</h4>
                   <div className="flex items-center gap-1 text-[10px] text-gray-600 font-bold">
                     <LucideIcons.Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                    <span>{tour.rating ? tour.rating.toFixed(1) : '4.9'}</span>
+                    <span>{tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}</span>
                   </div>
                   <p className="text-xs font-black text-gray-900">{getTourPrice(tour)}</p>
                 </div>

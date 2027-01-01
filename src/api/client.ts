@@ -37,10 +37,27 @@ export class ApiClientError extends Error {
   }
 }
 
+function readInitialTenantSlug(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("tenant") || params.get("preview_tenant");
+    if (fromQuery) return fromQuery.trim().toLowerCase();
+    const isImpersonating = sessionStorage.getItem("tripbone_is_impersonating") === "true";
+    if (isImpersonating) {
+      const fromSession = sessionStorage.getItem("tripbone_impersonated_tenant_slug");
+      if (fromSession) return fromSession.trim().toLowerCase();
+    }
+  } catch {
+    // ignore storage/URL errors
+  }
+  return null;
+}
+
 // Keep Access JWT strictly in JavaScript memory (never localStorage or sessionStorage)
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
-let activeApiTenantSlug: string | null = null;
+let activeApiTenantSlug: string | null = readInitialTenantSlug();
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;

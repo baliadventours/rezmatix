@@ -130,7 +130,7 @@ export default function TourCard({ tour, index = 0, viewMode = 'grid', variant =
                    <span aria-hidden="true">·</span>
                    <span className="inline-flex items-center gap-1 text-slate-700 font-medium tabular-nums">
                      <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
-                     {tour.rating ? tour.rating.toFixed(1) : '4.9'}
+                     {tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}
                    </span>
                 </div>
                 <h4 className="text-[15px] font-semibold text-slate-900 leading-snug line-clamp-2 group-hover:text-primary transition-colors">{tour.title}</h4>
@@ -215,7 +215,7 @@ export default function TourCard({ tour, index = 0, viewMode = 'grid', variant =
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <span className="inline-flex items-center gap-1 text-slate-700 font-medium tabular-nums">
                   <Star className="h-3 w-3 text-amber-500 fill-amber-500 shrink-0" />
-                  {tour.rating ? tour.rating.toFixed(1) : '4.9'}
+                  {tour.rating ? Number(tour.rating).toFixed(1) : '4.9'}
                 </span>
               </div>
 

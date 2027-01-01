@@ -75,7 +75,7 @@ const SliderTourCard = ({ tour }: { tour: Tour }) => {
         />
         <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-lg text-xs font-black text-gray-900 flex items-center gap-1 shadow-sm">
           <LucideIcons.Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-          <span>{tour.rating ? tour.rating.toFixed(1) : "4.9"}</span>
+          <span>{tour.rating ? Number(tour.rating).toFixed(1) : "4.9"}</span>
         </div>
         <div className="absolute bottom-3 left-3 bg-black/50 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[10px] font-black text-white uppercase tracking-wider">
           {tour.duration}

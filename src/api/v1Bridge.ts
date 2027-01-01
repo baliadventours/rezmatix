@@ -47,6 +47,37 @@ function makeQuerySnap(rows: Record<string, any>[]): CompatQuerySnapshot {
 function normalizeRowForLegacyUi(row: Record<string, any>): Record<string, any> {
   const out: Record<string, any> = { ...row };
 
+  // Coerce MySQL DECIMAL string columns to real numbers so .toFixed() and math never crash
+  const numericFields = [
+    "rating",
+    "reviewCount",
+    "regularPrice",
+    "discountPrice",
+    "basePrice",
+    "price",
+    "totalAmount",
+    "totalPrice",
+    "subtotal",
+    "discountAmount",
+    "paidAmount",
+    "discountRate",
+    "commissionRate",
+    "monthlyPrice",
+    "annualPrice",
+    "lifetimePrice",
+    "maxTours",
+    "maxBookings",
+    "maxBookingsPerMonth",
+  ];
+  for (const field of numericFields) {
+    if (field in out && out[field] !== null && out[field] !== undefined && out[field] !== "") {
+      const n = Number(out[field]);
+      if (!Number.isNaN(n)) {
+        out[field] = n;
+      }
+    }
+  }
+
   // Tour normalization
   if ("regularPrice" in row && !("price" in row)) {
     out.price = Number(row.discountPrice ?? row.regularPrice ?? 0);
