@@ -1,5 +1,5 @@
 /**
- * PostHog Product Analytics & Session Replay Integration for Tripbone SaaS
+ * PostHog Product Analytics & Session Replay Integration for Rezmatix SaaS
  *
  * Provides:
  * - Real-time event tracking and pageviews
@@ -148,7 +148,7 @@ export const initPostHog = async (tenantId?: string | null, customConfig?: PostH
           }
         }
       } else {
-        // Main tripbone.com site context: check globalBrand and general settings
+        // Main rezmatix.com site context: check globalBrand and general settings
         const brandRef = doc(db, 'settings', 'globalBrand');
         const generalRef = doc(db, 'settings', 'general');
         const [brandSnap, generalSnap] = await Promise.all([getDoc(brandRef), getDoc(generalRef)]);
@@ -221,7 +221,7 @@ export const initPostHog = async (tenantId?: string | null, customConfig?: PostH
           site_type: isMainPlatform ? 'tripbone_main_site' : 'tenant_portal',
           is_main_site: isMainPlatform,
           domain: window.location.hostname,
-          app_name: 'Tripbone SaaS'
+          app_name: 'Rezmatix SaaS'
         });
 
         // Ensure pageview is captured immediately for the current page upon initial load
@@ -375,7 +375,7 @@ export const resetPostHogUser = () => {
 };
 
 /**
- * Domain-specific Tracking Helpers for Tripbone SaaS
+ * Domain-specific Tracking Helpers for Rezmatix SaaS
  */
 
 export const trackPostHogTourView = (tour: {
@@ -465,7 +465,7 @@ export const trackPostHogAIPlanGenerated = (plan: {
 };
 
 /**
- * Marketing & Growth Telemetry for Tripbone Main Platform (tripbone.com)
+ * Marketing & Growth Telemetry for Rezmatix Main Platform (rezmatix.com)
  */
 
 export const trackPostHogMarketingCTA = (data: {

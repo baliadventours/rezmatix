@@ -266,10 +266,10 @@ export default function SaaSSuperAdmin() {
 
   // Brand configurations
   const [globalBrand, setGlobalBrand] = useState({
-    platformName: 'Tripbone SaaS',
+    platformName: 'Rezmatix SaaS',
     tagline: 'Secure Enterprise Sandbox',
-    supportEmail: 'support@tripbone.com',
-    copyright: '© 2026 PT Tripbone Indonesia',
+    supportEmail: 'support@rezmatix.com',
+    copyright: '© 2026 PT Rezmatix Indonesia',
     logoUrl: '/api/uploads/qmsB5Y9GFJLB4jiEqEF4',
     faviconUrl: '',
     twitterUrl: '',
@@ -568,7 +568,7 @@ export default function SaaSSuperAdmin() {
     tripayApiKey: '',
     tripayPrivateKey: '',
     tripayMode: 'sandbox',
-    manualBankInstructions: 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Tripbone Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
+    manualBankInstructions: 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
     creemApiKey: '',
     creemMode: 'test',
     creemEnabled: true,
@@ -647,7 +647,7 @@ export default function SaaSSuperAdmin() {
 
         const isMasterAdminEmail = user.email && [
           'baliadventours@gmail.com',
-          'admin@tripbone.com',
+          'admin@rezmatix.com',
           'kuotabox@gmail.com',
           (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase()
         ].filter(Boolean).includes(user.email.toLowerCase());
@@ -826,7 +826,7 @@ export default function SaaSSuperAdmin() {
               tripayApiKey: data.tripayApiKey || '',
               tripayPrivateKey: data.tripayPrivateKey || '',
               tripayMode: data.tripayMode || 'sandbox',
-              manualBankInstructions: data.manualBankInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Tripbone Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
+              manualBankInstructions: data.manualBankInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please email your transaction receipt to baliadventours@gmail.com along with your workspace name.',
               creemApiKey: data.creemApiKey || '',
               creemMode: data.creemMode || 'test',
               creemEnabled: data.creemEnabled !== false,
@@ -1777,7 +1777,7 @@ export default function SaaSSuperAdmin() {
       
       const isMasterAdminEmail = user.email && [
         'baliadventours@gmail.com',
-        'admin@tripbone.com',
+        'admin@rezmatix.com',
         'kuotabox@gmail.com',
         (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase()
       ].filter(Boolean).includes(user.email.toLowerCase());
@@ -1955,7 +1955,7 @@ export default function SaaSSuperAdmin() {
 
     const isMasterAdminEmail = tempSuperadminUser?.email && [
       'baliadventours@gmail.com',
-      'admin@tripbone.com',
+      'admin@rezmatix.com',
       'kuotabox@gmail.com',
       (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase()
     ].filter(Boolean).includes(tempSuperadminUser.email.toLowerCase());
@@ -2789,7 +2789,7 @@ export default function SaaSSuperAdmin() {
                 <input
                   type="email"
                   required
-                  placeholder="admin@tripbone.com"
+                  placeholder="admin@rezmatix.com"
                   value={resetEmail || loginEmail}
                   onChange={(e) => {
                     setResetEmail(e.target.value);
@@ -2895,7 +2895,7 @@ export default function SaaSSuperAdmin() {
                     <input
                       type="email"
                       required
-                      placeholder="admin@tripbone.com"
+                      placeholder="admin@rezmatix.com"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       className="w-full px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] rounded-xl text-sm focus:outline-none focus:bg-white focus:border-[#1D1D1F] text-[#1D1D1F] placeholder-[#86868B] transition-all"
@@ -2951,7 +2951,7 @@ export default function SaaSSuperAdmin() {
                       <input
                         type="email"
                         required
-                        placeholder="admin@tripbone.com"
+                        placeholder="admin@rezmatix.com"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         className="flex-1 px-4 py-3 bg-[#F5F5F7] border border-black/[0.08] rounded-xl text-sm focus:outline-none focus:bg-white focus:border-[#1D1D1F] text-[#1D1D1F] placeholder-[#86868B] transition-all"
@@ -3208,7 +3208,7 @@ export default function SaaSSuperAdmin() {
               <Layers className="w-3.5 h-3.5" />
             </div>
             <div className="leading-tight">
-              <span className="text-xs font-semibold tracking-tight block">{globalBrand.platformName || 'Tripbone'}</span>
+              <span className="text-xs font-semibold tracking-tight block">{globalBrand.platformName || 'Rezmatix'}</span>
               <span className="text-[10px] font-medium block text-emerald-600 dark:text-emerald-400">Super Admin</span>
             </div>
           </div>
@@ -3352,7 +3352,7 @@ export default function SaaSSuperAdmin() {
                   {globalBrand.logoUrl ? (
                     <img src={globalBrand.logoUrl} alt="Logo" className="h-7 max-w-[120px] object-contain" />
                   ) : (
-                    <span className={`text-sm font-semibold tracking-tight ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{globalBrand.platformName || 'Tripbone SaaS'}</span>
+                    <span className={`text-sm font-semibold tracking-tight ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{globalBrand.platformName || 'Rezmatix SaaS'}</span>
                   )}
                   <p className="text-[10px] font-semibold tracking-wider uppercase mt-0.5 text-emerald-600 dark:text-emerald-400">Super Admin</p>
                 </div>
@@ -3376,7 +3376,7 @@ export default function SaaSSuperAdmin() {
                   </div>
                   <div className="truncate text-left">
                     <h4 className={`text-xs font-semibold truncate ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>Super Administrator</h4>
-                    <p className="text-[11px] text-[#6E6E73] truncate">{auth.currentUser?.email || 'admin@tripbone.com'}</p>
+                    <p className="text-[11px] text-[#6E6E73] truncate">{auth.currentUser?.email || 'admin@rezmatix.com'}</p>
                   </div>
                 </div>
                 <button
@@ -3413,7 +3413,7 @@ export default function SaaSSuperAdmin() {
                   {globalBrand.logoUrl ? (
                     <img src={globalBrand.logoUrl} alt="Logo" className="h-6 max-w-[120px] object-contain" />
                   ) : (
-                    <span className={`text-sm font-semibold tracking-tight block ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{globalBrand.platformName || 'Tripbone'}</span>
+                    <span className={`text-sm font-semibold tracking-tight block ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{globalBrand.platformName || 'Rezmatix'}</span>
                   )}
                   <p className={`text-[10px] font-medium mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Super Admin</p>
                 </div>
@@ -3442,7 +3442,7 @@ export default function SaaSSuperAdmin() {
               {!isSidebarCollapsed && (
                 <div className="truncate text-left">
                   <h4 className={`text-xs font-semibold truncate ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>Superadmin</h4>
-                  <p className={`text-[11px] truncate ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>{auth.currentUser?.email || 'admin@tripbone.com'}</p>
+                  <p className={`text-[11px] truncate ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>{auth.currentUser?.email || 'admin@rezmatix.com'}</p>
                 </div>
               )}
             </div>
@@ -3780,7 +3780,7 @@ export default function SaaSSuperAdmin() {
                                     </span>
                                   </div>
                                   <p className={`text-[11px] truncate mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>
-                                    {timeStr} • {(t as any).subdomain || t.customDomain || t.id}.tripbone.com
+                                    {timeStr} • {(t as any).subdomain || t.customDomain || t.id}.rezmatix.com
                                   </p>
                                 </div>
                               </div>
@@ -4180,7 +4180,7 @@ export default function SaaSSuperAdmin() {
                                     {t.companyName || 'Unnamed Workspace'}
                                   </p>
                                   <span className={`text-[11px] flex items-center gap-1 ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>
-                                    {t.customDomain || `${t.slug}.tripbone.com`}
+                                    {t.customDomain || `${t.slug}.rezmatix.com`}
                                   </span>
                                 </div>
                               </div>
@@ -4275,7 +4275,7 @@ export default function SaaSSuperAdmin() {
                                   Invoices
                                 </button>
                                 <a
-                                  href={`https://${t.customDomain || `${t.slug}.tripbone.com`}`}
+                                  href={`https://${t.customDomain || `${t.slug}.rezmatix.com`}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`p-1.5 rounded-full transition-colors cursor-pointer ${
@@ -5055,7 +5055,7 @@ export default function SaaSSuperAdmin() {
                                   {matchedTenant?.companyName || inv.tenantName || 'Operator Workspace'}
                                 </span>
                                 <span className={`block text-[10px] mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-                                  {matchedTenant?.adminEmail || matchedTenant?.email || 'N/A'} • {matchedTenant?.slug ? `${matchedTenant.slug}.tripbone.com` : 'SaaS Tenant'}
+                                  {matchedTenant?.adminEmail || matchedTenant?.email || 'N/A'} • {matchedTenant?.slug ? `${matchedTenant.slug}.rezmatix.com` : 'SaaS Tenant'}
                                 </span>
                               </td>
                               <td className="py-3.5 px-4 font-semibold text-xs">
@@ -5454,10 +5454,10 @@ export default function SaaSSuperAdmin() {
 
                     try {
                       await setDoc(doc(db, 'settings', 'globalSEO'), sanitizeFirestoreData({
-                        title: globalBrand.platformName ? `${globalBrand.platformName} - All-in-One AI Tour Operator Software & Website Builder` : 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder',
+                        title: globalBrand.platformName ? `${globalBrand.platformName} - All-in-One AI Tour Operator Software & Website Builder` : 'Rezmatix.com - All-in-One AI Tour Operator Software & Website Builder',
                         description: globalBrand.tagline || 'Modern Tour & Travel Website Builder',
                         image: globalBrand.logoUrl || 'https://i.ibb.co.com/pvLCVYkM/ALAS-HARUM8-optimized.webp',
-                        siteName: globalBrand.platformName || 'Tripbone.com',
+                        siteName: globalBrand.platformName || 'Rezmatix.com',
                         favicon: globalBrand.faviconUrl,
                         faviconUrl: globalBrand.faviconUrl,
                         updatedAt: new Date().toISOString()
@@ -5466,7 +5466,7 @@ export default function SaaSSuperAdmin() {
                       console.warn('Failed to sync globalSEO doc:', seoErr);
                     }
 
-                    // Re-initialize active PostHog instance in-memory for tripbone.com
+                    // Re-initialize active PostHog instance in-memory for rezmatix.com
                     updateTenantPostHog(null, {
                       apiKey: globalBrand.posthogKey,
                       apiHost: globalBrand.posthogHost,
@@ -5776,12 +5776,12 @@ export default function SaaSSuperAdmin() {
                         <div>
                           <div className="flex items-center space-x-2">
                             <h4 className={`text-sm font-semibold ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                              Tripbone Main Site Analytics (PostHog)
+                              Rezmatix Main Site Analytics (PostHog)
                             </h4>
                             <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
                               isDarkMode ? 'bg-white/[0.06] text-slate-300 border-white/[0.08]' : 'bg-white text-[#6E6E73] border-black/[0.06]'
                             }`}>
-                              tripbone.com
+                              rezmatix.com
                             </span>
                           </div>
                           <p className={`text-[11px] mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
@@ -5815,7 +5815,7 @@ export default function SaaSSuperAdmin() {
                       <div className={`flex items-center justify-between p-3.5 rounded-xl border ${isDarkMode ? 'border-white/[0.08] bg-[#161922]' : 'border-black/[0.06] bg-white'}`}>
                         <div>
                           <p className={`text-xs font-semibold ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-                            Enable PostHog Telemetry on tripbone.com
+                            Enable PostHog Telemetry on rezmatix.com
                           </p>
                           <p className={`text-[11px] mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
                             When active, user journeys and conversion events on the marketing site are automatically captured.
@@ -6067,7 +6067,7 @@ export default function SaaSSuperAdmin() {
                             </span>
                           </div>
                           <p className={`text-[11px] mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-                            Paste embedded HTML, directory listing verification badges (e.g. Row.so, Product Hunt, BetaList), or custom scripts to show in the footer of Tripbone.com.
+                            Paste embedded HTML, directory listing verification badges (e.g. Row.so, Product Hunt, BetaList), or custom scripts to show in the footer of Rezmatix.com.
                           </p>
                         </div>
                       </div>
@@ -6107,7 +6107,7 @@ export default function SaaSSuperAdmin() {
                         <button
                           type="button"
                           onClick={() => {
-                            const snippet = '<a href="https://www.producthunt.com" target="_blank" rel="noopener noreferrer"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=tripbone&theme=light" alt="Tripbone on Product Hunt" height="40" /></a>';
+                            const snippet = '<a href="https://www.producthunt.com" target="_blank" rel="noopener noreferrer"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=tripbone&theme=light" alt="Rezmatix on Product Hunt" height="40" /></a>';
                             setGlobalBrand({ ...globalBrand, footerEmbedCode: snippet, footerEmbedEnabled: true });
                           }}
                           className={`px-3 py-1 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
@@ -6119,7 +6119,7 @@ export default function SaaSSuperAdmin() {
                         <button
                           type="button"
                           onClick={() => {
-                            const snippet = '<a href="https://tripbone.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-300 bg-white hover:bg-gray-50 transition-all"><span>⚡ Verified Directory Partner</span></a>';
+                            const snippet = '<a href="https://rezmatix.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-300 bg-white hover:bg-gray-50 transition-all"><span>⚡ Verified Directory Partner</span></a>';
                             setGlobalBrand({ ...globalBrand, footerEmbedCode: snippet, footerEmbedEnabled: true });
                           }}
                           className={`px-3 py-1 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
@@ -6397,7 +6397,7 @@ export default function SaaSSuperAdmin() {
                                 </div>
                                 <div>
                                   <p className={`font-semibold ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{tenant.companyName || 'Operator Workspace'}</p>
-                                  <span className={`text-[11px] font-mono ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>{tenant.slug}.tripbone.com</span>
+                                  <span className={`text-[11px] font-mono ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>{tenant.slug}.rezmatix.com</span>
                                 </div>
                               </div>
                             </td>
@@ -6934,7 +6934,7 @@ export default function SaaSSuperAdmin() {
                                 {matchedTenant?.companyName || inv.tenantName || 'Operator Workspace'}
                               </span>
                               <span className={`block text-[11px] ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-                                {matchedTenant?.adminEmail || matchedTenant?.email || 'N/A'} · {matchedTenant?.slug ? `${matchedTenant.slug}.tripbone.com` : 'SaaS Tenant'}
+                                {matchedTenant?.adminEmail || matchedTenant?.email || 'N/A'} · {matchedTenant?.slug ? `${matchedTenant.slug}.rezmatix.com` : 'SaaS Tenant'}
                               </span>
                             </td>
                             <td className="py-3.5 px-5">
@@ -7501,7 +7501,7 @@ export default function SaaSSuperAdmin() {
                           <tr key={t.id} className={`text-xs transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-black/[0.02]'}`}>
                             <td className="py-3.5 px-4">
                               <span className={`font-semibold ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>{t.companyName}</span>
-                              <span className={`block text-[10px] ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>{t.slug}.tripbone.com</span>
+                              <span className={`block text-[10px] ${isDarkMode ? 'text-slate-500' : 'text-[#86868B]'}`}>{t.slug}.rezmatix.com</span>
                             </td>
                             <td className="py-3.5 px-4 uppercase font-mono font-semibold text-[10px]">
                               <span className={`px-2.5 py-0.5 rounded-full border ${
@@ -7552,7 +7552,7 @@ export default function SaaSSuperAdmin() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h2 className={`text-xl font-semibold tracking-[-0.02em] ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>Study Case & Showcase Portfolio Manager</h2>
-                <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Manage the collection of Tripbone-powered customer websites that display on the main platform directory showcase.</p>
+                <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Manage the collection of Rezmatix-powered customer websites that display on the main platform directory showcase.</p>
               </div>
             </div>
 
@@ -7597,7 +7597,7 @@ export default function SaaSSuperAdmin() {
                         value={newShowcase.url}
                         onChange={(e) => setNewShowcase({ ...newShowcase, url: e.target.value })}
                         required
-                        placeholder="https://example.tripbone.com"
+                        placeholder="https://example.rezmatix.com"
                         className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium border focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.1] text-white placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.1] text-[#1D1D1F] placeholder-[#86868B]'}`}
                       />
                     </div>
@@ -7902,7 +7902,7 @@ export default function SaaSSuperAdmin() {
               <div className="text-left">
                 <h3 className={`text-lg font-semibold tracking-[-0.02em] flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
                   <Globe className="w-5 h-5 text-emerald-500" />
-                  <span>docs.tripbone.com Documentation Engine</span>
+                  <span>docs.rezmatix.com Documentation Engine</span>
                 </h3>
                 <p className={`text-xs mt-1 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
                   Manage public, multi-tenant, and operator guides with titles, subtitles, step-by-step instructions, image uploads, and table of contents.
@@ -8365,7 +8365,7 @@ export default function SaaSSuperAdmin() {
                   }).map((u) => {
                     const matchedTenant = tenants.find(t => t.id === u.tenantId || t.slug === u.tenantId);
                     const userPhone = u.phoneNumber || u.phone || '';
-                    const waUrl = getWhatsAppUrl(userPhone, `Hi ${u.displayName || 'there'}, Tripbone SaaS Support reaching out.`);
+                    const waUrl = getWhatsAppUrl(userPhone, `Hi ${u.displayName || 'there'}, Rezmatix SaaS Support reaching out.`);
 
                     return (
                     <tr key={u.id} className={`text-sm transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-[#F5F5F7]/70'}`}>
@@ -8519,7 +8519,7 @@ export default function SaaSSuperAdmin() {
                     }
 
                     return filteredTravelers.map((trav, idx) => {
-                      const waUrl = getWhatsAppUrl(trav.phone, `Hello ${trav.name}, this is Tripbone Support.`);
+                      const waUrl = getWhatsAppUrl(trav.phone, `Hello ${trav.name}, this is Rezmatix Support.`);
                       return (
                         <tr key={trav.key || idx} className={`text-xs transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-[#F5F5F7]/70'}`}>
                           <td className="py-4 px-6">
@@ -9248,7 +9248,7 @@ export default function SaaSSuperAdmin() {
                             const isMigrationLead = lead.source === 'free_24h_ota_migration' || Boolean(lead.sourceUrl);
                             const waMessage = isMigrationLead
                               ? `Hi ${lead.name || 'there'}! We received your Free 24h Migration request for ${lead.companyName || 'your tour business'} (${lead.sourceUrl || ''}). We are setting up your preview storefront now!`
-                              : `Hi ${lead.name || 'there'}! Thank you for requesting the Tripbone SaaS demo for ${lead.companyName || 'your tour agency'}. Are you available for a quick chat?`;
+                              : `Hi ${lead.name || 'there'}! Thank you for requesting the Rezmatix SaaS demo for ${lead.companyName || 'your tour agency'}. Are you available for a quick chat?`;
                             const waUrl = getWhatsAppUrl(phoneVal, waMessage);
                             const currentStatus = lead.status || 'new';
 
@@ -9414,7 +9414,7 @@ export default function SaaSSuperAdmin() {
                       <tbody className={`divide-y ${isDarkMode ? 'divide-white/[0.06]' : 'divide-black/[0.06]'}`}>
                         {abandonedOnboardingLeads.map(u => {
                           const userPhone = u.phoneNumber || u.phone || '';
-                          const waUrl = getWhatsAppUrl(userPhone, `Hi ${u.displayName || 'there'}! We noticed you started creating your Tripbone SaaS account. Would you like a hand setting up your workspace?`);
+                          const waUrl = getWhatsAppUrl(userPhone, `Hi ${u.displayName || 'there'}! We noticed you started creating your Rezmatix SaaS account. Would you like a hand setting up your workspace?`);
 
                           return (
                             <tr key={u.id} className={`text-xs transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-[#F5F5F7]/70'}`}>
@@ -9504,7 +9504,7 @@ export default function SaaSSuperAdmin() {
                       </thead>
                       <tbody className={`divide-y ${isDarkMode ? 'divide-white/[0.06]' : 'divide-black/[0.06]'}`}>
                         {activeTrials.map(t => {
-                          const waUrl = getWhatsAppUrl(t.phone || (t as any).whatsapp, `Hi ${t.companyName}, how is your Tripbone evaluation going? Let us know if you need any assistance!`);
+                          const waUrl = getWhatsAppUrl(t.phone || (t as any).whatsapp, `Hi ${t.companyName}, how is your Rezmatix evaluation going? Let us know if you need any assistance!`);
                           const isUrgent = t.daysRemaining <= 2;
                           const isWarning = t.daysRemaining <= 5 && t.daysRemaining > 2;
 

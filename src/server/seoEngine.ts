@@ -10,9 +10,9 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
 
     // 1. Core Defaults (The "Zero-Failure" Layer)
     // Default to Master SaaS marketing details
-    let siteName = 'Tripbone';
-    let siteDescription = 'Tripbone is an enterprise multi-tenant SaaS platform for tour operators and agencies. Built with AI-powered trip planning, secure billing, and modern booking workflows.';
-    let defaultTitle = 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder';
+    let siteName = 'Rezmatix';
+    let siteDescription = 'Rezmatix is an enterprise multi-tenant SaaS platform for tour operators and agencies. Built with AI-powered trip planning, secure billing, and modern booking workflows.';
+    let defaultTitle = 'Rezmatix - All-in-One AI Tour Operator Software & Website Builder';
     
     try {
       const metaPath = path.join(process.cwd(), 'metadata.json');
@@ -25,11 +25,11 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
 
     // Helper to derive a clean brand name from a custom domain string
     const deriveBrandFromDomain = (domainStr: string) => {
-      if (!domainStr) return 'Tripbone';
+      if (!domainStr) return 'Rezmatix';
       const clean = domainStr.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(':')[0].trim().toLowerCase();
       const namePart = clean.split('.')[0];
-      if (!namePart || namePart === 'localhost' || namePart === 'tripbone' || namePart === '127' || namePart === 'app') {
-        return 'Tripbone';
+      if (!namePart || namePart === 'localhost' || namePart === 'rezmatix' || namePart === 'tripbone' || namePart === '127' || namePart === 'app') {
+        return 'Rezmatix';
       }
 
       const knownBrands: Record<string, string> = {
@@ -56,7 +56,7 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
     let tenantDoc: any = null;
     let resolvedSlug: string | null = null;
     let resolvedCustomDomain: string | null = null;
-    let resolvedHostname = 'www.tripbone.com';
+    let resolvedHostname = 'www.rezmatix.com';
     try {
       let hostname = '';
       const forwardedHost = req.headers['x-forwarded-host'] || req.get?.('x-forwarded-host');
@@ -73,7 +73,7 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
       }
 
       const queryTenant = req.query.tenant;
-      const mainDomains = ['tripbone.com', 'localhost', '127.0.0.1'];
+      const mainDomains = ['rezmatix.com', 'tripbone.com', 'localhost', '127.0.0.1'];
       const isMainDomain = mainDomains.some(domain => hostname === domain || hostname.endsWith('.' + domain));
       const isAppSubdomain = hostname.startsWith('app.') || hostname.startsWith('app-');
       const isAiStudio = hostname.includes('run.app') && !forwardedHost;
@@ -560,8 +560,8 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
     const safeImage = seo.image || 'https://i.ibb.co.com/pvLCVYkM/ALAS-HARUM8-optimized.webp';
     const safeFavicon = seo.favicon || '/api/uploads/q08dkhNCIxtWc4kuqnrv';
     const safeType = seo.isProduct ? 'product' : (seo.isArticle ? 'article' : 'website');
-    const safeSiteName = (seo.siteName || 'Tripbone').replace(/"/g, '&quot;');
-    const safeCanonical = (seo.canonicalUrl || 'https://www.tripbone.com/').replace(/"/g, '&quot;');
+    const safeSiteName = (seo.siteName || 'Rezmatix').replace(/"/g, '&quot;');
+    const safeCanonical = (seo.canonicalUrl || 'https://www.rezmatix.com/').replace(/"/g, '&quot;');
 
     const debugTag = `\n    <!-- SEO INJECTED BY SERVER (${seo.status}) - ${new Date().toISOString()} -->\n    <meta name="seo-engine" content="express-ssr-v4" />\n    <meta name="seo-status" content="${seo.status}" />`;
 
@@ -581,11 +581,11 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
         image: safeImage,
         brand: {
           '@type': 'Brand',
-          name: seo.siteName || 'Tripbone'
+          name: seo.siteName || 'Rezmatix'
         },
         offers: {
           '@type': 'Offer',
-          url: seo.canonicalUrl || 'https://www.tripbone.com/',
+          url: seo.canonicalUrl || 'https://www.rezmatix.com/',
           priceCurrency: 'USD',
           price: String(priceVal),
           availability: 'https://schema.org/InStock'
@@ -600,27 +600,27 @@ export const getSEOContent = async (req: any, type?: 'tour' | 'blog') => {
         image: safeImage,
         publisher: {
           '@type': 'Organization',
-          name: seo.siteName || 'Tripbone'
+          name: seo.siteName || 'Rezmatix'
         }
       };
     } else if (seo.isTenant) {
       jsonLdObj = {
         '@context': 'https://schema.org',
         '@type': 'TravelAgency',
-        name: seo.siteName || 'Tripbone Partner',
+        name: seo.siteName || 'Rezmatix Partner',
         description: seo.description,
-        url: seo.canonicalUrl || 'https://www.tripbone.com/',
+        url: seo.canonicalUrl || 'https://www.rezmatix.com/',
         image: safeImage
       };
     } else {
       jsonLdObj = {
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
-        name: seo.siteName || 'Tripbone',
+        name: seo.siteName || 'Rezmatix',
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         description: seo.description,
-        url: seo.canonicalUrl || 'https://www.tripbone.com/'
+        url: seo.canonicalUrl || 'https://www.rezmatix.com/'
       };
     }
     const jsonLdScript = jsonLdObj

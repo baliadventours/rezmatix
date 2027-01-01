@@ -52,7 +52,7 @@ export default function BlogPostDetail() {
   const isSaaSBlog = isMaster || !tenantId || Boolean(tenant?.isSaaS) || tenantId === 'global';
 
   const siteUrl = window.location.origin;
-  const siteName = settings?.siteName || (isSaaSBlog ? 'Tripbone' : 'Bali Adventours');
+  const siteName = settings?.siteName || (isSaaSBlog ? 'Rezmatix' : 'Bali Adventours');
   const blogSchema = post ? generateBlogSchema(post, siteUrl, settings) : null;
 
   const blogTitle = post ? 
@@ -158,7 +158,7 @@ export default function BlogPostDetail() {
     const fetchRelatedTours = async () => {
       if (!post) return;
 
-      // Do not load tenant tours on Tripbone SaaS blog posts
+      // Do not load tenant tours on Rezmatix SaaS blog posts
       if (isSaaSBlog || (post as any).isSaaS) {
         setMatchedTours([]);
         return;
@@ -353,7 +353,7 @@ export default function BlogPostDetail() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium text-[#6E6E73]">
               <div className="flex items-center gap-2">
                 <Icons.User className={cn("h-4 w-4", isSaaSBlog ? "text-emerald-600" : "text-primary")} />
-                <span className="text-[#1D1D1F] font-semibold">{post.author || (isSaaSBlog ? 'Tripbone Editorial' : 'Bali Adventours')}</span>
+                <span className="text-[#1D1D1F] font-semibold">{post.author || (isSaaSBlog ? 'Rezmatix Editorial' : 'Bali Adventours')}</span>
               </div>
               <span className="text-[#D2D2D7]" aria-hidden="true">·</span>
               <div className="flex items-center gap-2">

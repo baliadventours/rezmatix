@@ -731,7 +731,7 @@ export default function TicketManager({ isTenantPortal = false }: { isTenantPort
     if (!newTicketSubject.trim() || !newTicketMessage.trim() || newTicketSubmitting) return;
     setNewTicketSubmitting(true);
     try {
-      const currentUserEmail = auth.currentUser?.email || 'tenant@tripbone.com';
+      const currentUserEmail = auth.currentUser?.email || 'tenant@rezmatix.com';
       const currentUserName = auth.currentUser?.displayName || currentUserEmail.split('@')[0] || 'Tenant';
       const currentUserId = auth.currentUser?.uid || 'tenant';
 

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Shield, Printer, Calendar, BookOpen, Eye, Database, Share2, Lock, UserCheck, Mail } from 'lucide-react';
 
-const BRAND = 'Tripbone';
-const SUPPORT_EMAIL = 'support@tripbone.com';
+const BRAND = 'Rezmatix';
+const SUPPORT_EMAIL = 'support@rezmatix.com';
 const EFFECTIVE_DATE = 'July 1, 2025';
 
 const sections = [

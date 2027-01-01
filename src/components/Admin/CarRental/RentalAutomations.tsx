@@ -184,7 +184,7 @@ export default function RentalAutomations() {
       driverName: 'Wayan Sudarma',
       driverPhone: '+62 812-3456-7899',
       licensePlate: 'DK 1842 AB',
-      reviewLink: `https://${settings?.customDomain || 'tripbone.com'}/reviews`,
+      reviewLink: `https://${settings?.customDomain || 'rezmatix.com'}/reviews`,
     });
 
     const url = getWhatsAppLink(testPhoneNumber, formattedMsg);
@@ -445,7 +445,7 @@ export default function RentalAutomations() {
                   TB
                 </div>
                 <div>
-                  <div className="text-xs font-bold leading-tight">{settings?.siteName || 'Tripbone Rental'}</div>
+                  <div className="text-xs font-bold leading-tight">{settings?.siteName || 'Rezmatix Rental'}</div>
                   <div className="text-[10px] text-emerald-200">Verified Business Concierge</div>
                 </div>
               </div>

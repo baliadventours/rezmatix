@@ -69,8 +69,8 @@ export default function BlogArchive() {
     Boolean(tenant?.isSaaS) ||
     tenantId === 'global';
   const pageTitle = formatPageTitle(
-    isSaaSBlog ? 'Tripbone Platform Blog & Updates' : 'Travel Stories', 
-    settings?.siteName || (isSaaSBlog ? 'Tripbone' : 'Bali Adventours'), 
+    isSaaSBlog ? 'Rezmatix Platform Blog & Updates' : 'Travel Stories', 
+    settings?.siteName || (isSaaSBlog ? 'Rezmatix' : 'Bali Adventours'), 
     settings?.pageTitleFormat
   );
   
@@ -235,7 +235,7 @@ export default function BlogArchive() {
           name="description"
           content={
             isSaaSBlog
-              ? 'Actionable growth strategies, operator tips, platform guides, and booking software comparisons from Tripbone.'
+              ? 'Actionable growth strategies, operator tips, platform guides, and booking software comparisons from Rezmatix.'
               : `Discover travel stories, tips, and inspiration for your next Bali adventure from the experts at ${settings?.siteName || 'Bali Adventours'}.`
           }
         />
@@ -397,7 +397,7 @@ export default function BlogArchive() {
               </h2>
               <p className="text-slate-300 mb-8 text-base md:text-lg leading-relaxed">
                 {isSaaSBlog
-                  ? "Get zero-commission growth playbooks, operator tips, and Tripbone platform updates delivered straight to your inbox."
+                  ? "Get zero-commission growth playbooks, operator tips, and Rezmatix platform updates delivered straight to your inbox."
                   : (pageData?.newsletterSubtitle || "Get the latest travel guides and seasonal Bali offers delivered to your inbox.")}
               </p>
               <form className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto" onSubmit={(e) => e.preventDefault()}>

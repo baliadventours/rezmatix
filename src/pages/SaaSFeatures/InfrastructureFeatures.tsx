@@ -39,7 +39,7 @@ export default function InfrastructureFeatures() {
               <span className="text-[#0A0A0B]/46">Platform independence</span> &amp; ownership
             </h2>
             <p className="text-[16px] text-[#0A0A0B]/65 mb-8 leading-relaxed">
-              Legacy booking platforms take 3% to 6% on every reservation. Tripbone provides isolated cloud architecture where you maintain complete ownership of your guest database and merchant payouts.
+              Legacy booking platforms take 3% to 6% on every reservation. Rezmatix provides isolated cloud architecture where you maintain complete ownership of your guest database and merchant payouts.
             </p>
             <ul className="space-y-3.5">
               <li className="flex items-center gap-3 text-[14.5px] text-[#0A0A0B] font-medium"><Server className="w-4 h-4 text-[#0D74CE] shrink-0" /> Cloud Native Infrastructure: High-availability edge routing &amp; SSL</li>
@@ -65,7 +65,7 @@ export default function InfrastructureFeatures() {
               <span className="text-[#0A0A0B]/46">SEO friendly &amp;</span> structured data
             </h2>
             <p className="text-[16px] text-[#0A0A0B]/65 mb-8 leading-relaxed">
-              Rank higher in organic search. Tripbone automatically embeds Schema.org Tour and Event JSON-LD structured data on every tour page, surfacing rich snippets, star ratings, and pricing directly in Google results.
+              Rank higher in organic search. Rezmatix automatically embeds Schema.org Tour and Event JSON-LD structured data on every tour page, surfacing rich snippets, star ratings, and pricing directly in Google results.
             </p>
             <ul className="space-y-3.5">
               <li className="flex items-center gap-3 text-[14.5px] text-[#0A0A0B] font-medium"><Search className="w-4 h-4 text-[#0D74CE] shrink-0" /> Automatic XML Sitemap generation and canonical URLs</li>

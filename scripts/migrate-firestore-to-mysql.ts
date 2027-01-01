@@ -77,7 +77,7 @@ async function runMigration() {
         id,
         slug,
         companyName: String(d.companyName || slug),
-        adminEmail: String(d.adminEmail || d.email || "admin@tripbone.com").toLowerCase(),
+        adminEmail: String(d.adminEmail || d.email || "admin@rezmatix.com").toLowerCase(),
         status: ["active", "pending", "inactive", "suspended", "trial"].includes(d.status)
           ? d.status
           : "active",

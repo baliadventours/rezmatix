@@ -306,7 +306,7 @@ export default function DocViewer({ onOpenManageModal, isSuperAdmin = false }: D
                   <span className={`font-semibold text-base tracking-[-0.02em] transition ${
                     isDark ? 'text-white group-hover:text-emerald-400' : 'text-[#1D1D1F] group-hover:text-emerald-700'
                   }`}>
-                    docs.tripbone.com
+                    docs.rezmatix.com
                   </span>
                   <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border tabular-nums ${
                     isDark ? 'bg-[#161922] text-emerald-400 border-white/[0.08]' : 'bg-emerald-50 text-emerald-700 border-emerald-200'

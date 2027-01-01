@@ -1,5 +1,5 @@
 /**
- * Central Multi-Tenant Logging & Audit System for Tripbone SaaS
+ * Central Multi-Tenant Logging & Audit System for Rezmatix SaaS
  *
  * Automatically tags all Firestore database queries, mutations, real-time subscriptions,
  * analytics events, and workspace lifecycle transitions with the active `tenantId`

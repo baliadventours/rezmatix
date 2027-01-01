@@ -118,7 +118,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Bali ATV Jungle Quad & Buggy Adventure',
     sampleTenantSubdomain: 'baliadventours',
-    metaTitle: 'Booking System & Website Builder for ATV & Quad Bike Operators | Tripbone',
+    metaTitle: 'Booking System & Website Builder for ATV & Quad Bike Operators | Rezmatix',
     metaDesc: 'Streamline ATV quad bike bookings, digital safety waivers, RFID wristband check-in, and OCTO OTA sync with zero booking fees.'
   },
   {
@@ -186,7 +186,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Nusa Penida Luxury Catamaran & Speedboat Charters',
     sampleTenantSubdomain: 'penidaocean',
-    metaTitle: 'Booking System & Website Builder for Boat Charters & Cruises | Tripbone',
+    metaTitle: 'Booking System & Website Builder for Boat Charters & Cruises | Rezmatix',
     metaDesc: 'Manage Harbor Master passenger manifests, private yacht vs shared seat pricing, and OCTO OTA availability with zero booking fees.'
   },
   {
@@ -198,7 +198,7 @@ const INDUSTRIES_DATA: Industry[] = [
     icon: Key,
     heroImg: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1200&q=80',
     tagline: 'Multi-day fleet availability, Self-Drive vs With-Driver pricing, and hotel delivery logistics.',
-    description: 'A complete fleet management and rental booking engine built natively into Tripbone. Manage individual vehicles (`rental_vehicles`), offer Self-Drive vs Chauffeur-Driven daily rates, verify International Driving Permits prior to key handover, and automate return reminders.',
+    description: 'A complete fleet management and rental booking engine built natively into Rezmatix. Manage individual vehicles (`rental_vehicles`), offer Self-Drive vs Chauffeur-Driven daily rates, verify International Driving Permits prior to key handover, and automate return reminders.',
     keyFeatures: [
       'Dedicated Car & Scooter Rental Fleet Manager (`rental_vehicles` CRUD)',
       'Dual Pricing Mode: Self-Drive vs With Private Driver daily rates',
@@ -254,7 +254,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Island Mobility Car, Van & Scooter Rental Fleet',
     sampleTenantSubdomain: 'islandmobility',
-    metaTitle: 'Car, Scooter & Vehicle Rental Booking Software | Tripbone',
+    metaTitle: 'Car, Scooter & Vehicle Rental Booking Software | Rezmatix',
     metaDesc: 'Manage multi-day car and scooter rentals, self-drive vs chauffeur pricing, digital rental agreements, and villa delivery dispatch.'
   },
   {
@@ -322,7 +322,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Bali UNESCO Temples & Private Driver Tours',
     sampleTenantSubdomain: 'baliprivatedriver',
-    metaTitle: 'Website Builder & Booking Engine for Day Tour & Private Driver Operators | Tripbone',
+    metaTitle: 'Website Builder & Booking Engine for Day Tour & Private Driver Operators | Rezmatix',
     metaDesc: 'Launch your direct day tour website in minutes. Offer AI itinerary planning, 20% online deposits, automated driver WhatsApp dispatch, and OCTO OTA sync.'
   },
   {
@@ -390,7 +390,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Ayung River White Water Rafting & Zipline Park',
     sampleTenantSubdomain: 'ayungrafting',
-    metaTitle: 'Booking System for White Water Rafting, Ziplines & Adventure Parks | Tripbone',
+    metaTitle: 'Booking System for White Water Rafting, Ziplines & Adventure Parks | Rezmatix',
     metaDesc: 'Empower rafting centers, zipline parks, and canyoning operators with timed entry QR/RFID tickets, digital waivers, and OCTO OTA connectivity.'
   },
   {
@@ -458,7 +458,7 @@ const INDUSTRIES_DATA: Industry[] = [
     ],
     sampleSiteTitle: 'Ubud Night Market & Organic Farm Cooking School',
     sampleTenantSubdomain: 'ubudculinary',
-    metaTitle: 'Booking System & Website Builder for Food Tours & Cooking Classes | Tripbone',
+    metaTitle: 'Booking System & Website Builder for Food Tours & Cooking Classes | Rezmatix',
     metaDesc: 'Automate guest dietary restriction collection, small-group OCTO OTA sync, meeting point WhatsApp pins, and recipe follow-ups.'
   }
 ];
@@ -488,11 +488,11 @@ export default function SaaSIndustries() {
     <div className="bg-[#FFFFFF] min-h-screen text-[#0A0A0B]">
       <Helmet>
         <title>
-          {activeIndustry ? activeIndustry.metaTitle : 'Industry Solutions for Tour, Charter & Rental Operators | Tripbone'}
+          {activeIndustry ? activeIndustry.metaTitle : 'Industry Solutions for Tour, Charter & Rental Operators | Rezmatix'}
         </title>
         <meta
           name="description"
-          content={activeIndustry ? activeIndustry.metaDesc : "Discover how Tripbone powers ATV adventures, boat charters, car & scooter rentals, day tours, rafting parks, and culinary walks with OCTO OTA sync, digital waivers, and 0% direct booking fees."}
+          content={activeIndustry ? activeIndustry.metaDesc : "Discover how Rezmatix powers ATV adventures, boat charters, car & scooter rentals, day tours, rafting parks, and culinary walks with OCTO OTA sync, digital waivers, and 0% direct booking fees."}
         />
       </Helmet>
 
@@ -532,7 +532,7 @@ export default function SaaSIndustries() {
           <p className="text-[17px] sm:text-[18px] text-[#0A0A0B]/65 max-w-3xl mx-auto leading-relaxed">
             {activeIndustry
               ? activeIndustry.description
-              : "Generic booking widgets fail when confronted with Single vs Tandem ATV inventory, Harbor Master boat manifests, or Self-Drive vs Chauffeur car rental pricing. Tripbone pairs specialized workflows with native OCTO distribution and 0% direct booking fees."}
+              : "Generic booking widgets fail when confronted with Single vs Tandem ATV inventory, Harbor Master boat manifests, or Self-Drive vs Chauffeur car rental pricing. Rezmatix pairs specialized workflows with native OCTO distribution and 0% direct booking fees."}
           </p>
 
           {/* Industry Selector Bar */}
@@ -692,7 +692,7 @@ export default function SaaSIndustries() {
                       <div>
                         <p className="text-[10px] font-semibold text-[#0A0A0B]/50 uppercase tracking-[0.12em]">Reference Architecture</p>
                         <h4 className="soc-display text-[14px] font-semibold text-[#0A0A0B]">{selectedIndustry.sampleSiteTitle}</h4>
-                        <p className="text-[12px] font-mono text-[#0A5EA8] mt-0.5">{selectedIndustry.sampleTenantSubdomain}.tripbone.com</p>
+                        <p className="text-[12px] font-mono text-[#0A5EA8] mt-0.5">{selectedIndustry.sampleTenantSubdomain}.rezmatix.com</p>
                       </div>
                       <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0D74CE] shrink-0">
                         Blueprint
@@ -752,7 +752,7 @@ export default function SaaSIndustries() {
               <div>
                 <p className="soc-eyebrow mb-2">Operational Architecture</p>
                 <h3 className="soc-display text-[28px] md:text-[34px] font-semibold text-[#0A0A0B] tracking-[-0.03em]">
-                  <span className="text-[#0A0A0B]/46">How Tripbone runs</span> {selectedIndustry.shortName} operations
+                  <span className="text-[#0A0A0B]/46">How Rezmatix runs</span> {selectedIndustry.shortName} operations
                 </h3>
               </div>
               <Link to="/plugins" className="soc-capsule-paper px-5 py-2.5 text-[13px]">
@@ -815,7 +815,7 @@ export default function SaaSIndustries() {
                 <thead>
                   <tr className="border-b border-[#0A0A0B]/[0.08] bg-[#F8F9FB] text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0B]/55">
                     <th className="py-4 px-6">{selectedIndustry.shortName} Capability</th>
-                    <th className="py-4 px-6 text-[#0A5EA8] bg-[#F1F3F5] border-x border-[#0D74CE]/15">Tripbone OS</th>
+                    <th className="py-4 px-6 text-[#0A5EA8] bg-[#F1F3F5] border-x border-[#0D74CE]/15">Rezmatix OS</th>
                     <th className="py-4 px-6">Tourtify</th>
                     <th className="py-4 px-6">Legacy Engines (FareHarbor / Bokun)</th>
                   </tr>

@@ -17,7 +17,7 @@ interface DocManagerProps {
 // Preset topic suggestions for each suggested category
 const SUGGESTED_TOPICS_BY_CATEGORY: Record<string, string[]> = {
   'Getting Started': [
-    'Introduction to Tripbone Travel SaaS',
+    'Introduction to Rezmatix Travel SaaS',
     'Platform Architecture & Multi-Tenant Setup',
     'BYOPG Zero Platform Commission Model'
   ],
@@ -512,7 +512,7 @@ export default function DocManager({ isOpen, onClose }: DocManagerProps) {
             </div>
             <div>
               <h2 className="text-lg font-semibold tracking-[-0.02em] text-white">Docs Knowledge Center Manager</h2>
-              <p className="text-xs text-slate-400">Manage docs.tripbone.com articles, step-by-step guides, and categories.</p>
+              <p className="text-xs text-slate-400">Manage docs.rezmatix.com articles, step-by-step guides, and categories.</p>
             </div>
           </div>
 
@@ -611,7 +611,7 @@ export default function DocManager({ isOpen, onClose }: DocManagerProps) {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Getting Started with Tripbone SaaS"
+                        placeholder="e.g. Getting Started with Rezmatix SaaS"
                         value={articleForm.title || ''}
                         onChange={(e) => setArticleForm({ ...articleForm, title: e.target.value })}
                         className="w-full bg-[#0B0D11] border border-white/[0.08] rounded-xl px-4 py-2.5 text-xs font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"

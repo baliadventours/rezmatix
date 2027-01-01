@@ -106,13 +106,13 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
     const postsRef = collection(db, 'saas_posts');
     const unsubscribe = onSnapshot(postsRef, async (snapshot) => {
       if (snapshot.empty) {
-        // Auto-seed initial B2B Tripbone SaaS blog posts
-        console.log("[SaaSBlogManager]: Seeding initial Tripbone SaaS articles into saas_posts...");
+        // Auto-seed initial B2B Rezmatix SaaS blog posts
+        console.log("[SaaSBlogManager]: Seeding initial Rezmatix SaaS articles into saas_posts...");
         const initialSaaSPosts = [
           {
-            title: "FareHarbor Alternatives 2026: Why Modern Tour Operators Are Switching to Tripbone",
+            title: "FareHarbor Alternatives 2026: Why Modern Tour Operators Are Switching to Rezmatix",
             slug: "fareharbor-alternatives-2026-why-tour-operators-switch-to-tripbone",
-            excerpt: "Discover why tour operators and activity providers are moving away from high-commission legacy booking engines to Tripbone's zero-commission, white-label booking platform.",
+            excerpt: "Discover why tour operators and activity providers are moving away from high-commission legacy booking engines to Rezmatix's zero-commission, white-label booking platform.",
             category: "Comparisons & Software",
             content: `
               <h2>Looking for the Best FareHarbor Alternative in 2026?</h2>
@@ -125,10 +125,10 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
                 <li><strong>Complex Pricing Tier Locks:</strong> Crucial features like multi-currency support, custom domains, or automated WhatsApp reminders require expensive enterprise upgrades.</li>
               </ul>
 
-              <h3>Why Tripbone is Built for Operator Freedom</h3>
-              <p>Tripbone was engineered specifically to solve these headaches. With zero booking fees on standard plans, instant custom domain integration, multi-currency display, and automated itinerary generation, Tripbone gives you complete ownership over your brand and direct revenue.</p>
+              <h3>Why Rezmatix is Built for Operator Freedom</h3>
+              <p>Rezmatix was engineered specifically to solve these headaches. With zero booking fees on standard plans, instant custom domain integration, multi-currency display, and automated itinerary generation, Rezmatix gives you complete ownership over your brand and direct revenue.</p>
 
-              <blockquote>"Switching to Tripbone allowed our agency to capture 100% of our direct booking revenue without forcing forced customer fees on our checkout page."</blockquote>
+              <blockquote>"Switching to Rezmatix allowed our agency to capture 100% of our direct booking revenue without forcing forced customer fees on our checkout page."</blockquote>
 
               <h3>Key Features to Look For:</h3>
               <ul>
@@ -139,19 +139,19 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
               </ul>
             `,
             coverImage: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80",
-            author: "Tripbone Editorial",
+            author: "Rezmatix Editorial",
             readTime: "6 min read",
             status: "published",
             tags: ["FareHarbor Alternative", "Tour Software", "Direct Bookings", "SaaS"]
           },
           {
-            title: "Why Tripbone? The Modern All-in-One Booking & Reservation System",
+            title: "Why Rezmatix? The Modern All-in-One Booking & Reservation System",
             slug: "why-tripbone-all-in-one-tour-booking-system",
-            excerpt: "Explore how Tripbone empowers tour operators with instant multi-currency booking engines, white-label tenant subdomains, automated PDF vouchers, and built-in AI tools.",
+            excerpt: "Explore how Rezmatix empowers tour operators with instant multi-currency booking engines, white-label tenant subdomains, automated PDF vouchers, and built-in AI tools.",
             category: "Platform Guide",
             content: `
-              <h2>Why Choose Tripbone for Your Tour Business?</h2>
-              <p>Tripbone is the ultimate multi-tenant SaaS operating system designed specifically for tour operators, travel agencies, and destination management companies (DMCs).</p>
+              <h2>Why Choose Rezmatix for Your Tour Business?</h2>
+              <p>Rezmatix is the ultimate multi-tenant SaaS operating system designed specifically for tour operators, travel agencies, and destination management companies (DMCs).</p>
 
               <h3>1. Fully White-Labeled Tenant Websites</h3>
               <p>Every tenant gets a complete, high-converting agency website with customizable header navigation, custom domain support, and custom brand colors.</p>
@@ -163,10 +163,10 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
               <p>Generate SEO-friendly blog articles, tour descriptions, and customer day-by-day itineraries instantly using integrated Gemini 3.5 Flash AI technology.</p>
             `,
             coverImage: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80",
-            author: "Tripbone Product Team",
+            author: "Rezmatix Product Team",
             readTime: "5 min read",
             status: "published",
-            tags: ["Why Tripbone", "Booking Engine", "Tour Operator Tech"]
+            tags: ["Why Rezmatix", "Booking Engine", "Tour Operator Tech"]
           },
           {
             title: "7 Critical Tips for Choosing the Best Tour Booking System in 2026",
@@ -188,7 +188,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
               </ol>
             `,
             coverImage: "https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&w=1200&q=80",
-            author: "Tripbone Strategy",
+            author: "Rezmatix Strategy",
             readTime: "7 min read",
             status: "published",
             tags: ["Operator Tips", "Booking System Guide", "Travel Tech"]
@@ -210,7 +210,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
               </ul>
             `,
             coverImage: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-            author: "Tripbone Growth",
+            author: "Rezmatix Growth",
             readTime: "5 min read",
             status: "published",
             tags: ["Direct Bookings", "OTA Commissions", "Growth Strategies"]
@@ -279,7 +279,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
       category: 'Industry Insights',
       content: '',
       coverImage: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80',
-      author: 'Tripbone Editorial',
+      author: 'Rezmatix Editorial',
       readTime: '5 min read',
       status: 'published',
       tags: ['SaaS', 'Travel Tech', 'Automation']
@@ -356,11 +356,11 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
         excerpt: data.excerpt || '',
         category: data.category || 'Comparisons & Software',
         content: data.content || '<p>Article content...</p>',
-        author: data.author || 'Tripbone Editorial',
+        author: data.author || 'Rezmatix Editorial',
         readTime: data.readTime || '5 min read',
         coverImage: coverImg,
         status: 'published',
-        tags: data.seoKeywords || ['Tripbone SaaS', 'Tour Operators', 'Booking System']
+        tags: data.seoKeywords || ['Rezmatix SaaS', 'Tour Operators', 'Booking System']
       });
 
       setAiSuccess("AI blog article generated successfully! Review and edit below.");
@@ -390,7 +390,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
         content: editingPost.content || '',
         coverImage: editingPost.coverImage || editingPost.featuredImage || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80',
         featuredImage: editingPost.coverImage || editingPost.featuredImage || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80',
-        author: editingPost.author || 'Tripbone Team',
+        author: editingPost.author || 'Rezmatix Team',
         readTime: editingPost.readTime || '5 min read',
         status: editingPost.status || 'published',
         tags: editingPost.tags || [],
@@ -718,7 +718,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. FareHarbor Alternatives 2026, Why Tripbone..."
+                  placeholder="e.g. FareHarbor Alternatives 2026, Why Rezmatix..."
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
                   className={`w-full px-3.5 py-2.5 text-xs font-medium rounded-xl border focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 ${
@@ -730,7 +730,7 @@ export default function SaaSBlogManager({ isDarkMode = false }: SaaSBlogManagerP
                   <span className={`text-[10px] font-semibold ${isDarkMode ? 'text-slate-400' : 'text-[#86868B]'}`}>Presets:</span>
                   {[
                     "FareHarbor Alternatives 2026",
-                    "Why Tripbone? Tour Booking Software",
+                    "Why Rezmatix? Tour Booking Software",
                     "Tips for Choosing Best Tour Booking System",
                     "Direct Bookings vs OTAs for Tour Operators"
                   ].map((preset) => (

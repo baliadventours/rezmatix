@@ -176,7 +176,7 @@ export const EMAIL_TEMPLATES: Record<string, { subject: string; body: string; en
 
 export const emailBaseTemplate = (title: string, subtitle: string, content: string, siteSettings?: any, bookingId?: string) => {
   const primaryColor = siteSettings?.primaryColor || '#00A651';
-  const siteName = siteSettings?.siteName || 'Tripbone';
+  const siteName = siteSettings?.siteName || 'Rezmatix';
   
   let logo = siteSettings?.logo || null;
 
@@ -281,7 +281,7 @@ export const emailBaseTemplate = (title: string, subtitle: string, content: stri
                 <!-- Bottom Copyright -->
                 <div style="padding: 30px 20px; text-align: center;">
                     <p style="margin: 0; font-size: 12px; color: #94a3b8; font-weight: 500;">
-                        &copy; ${new Date().getFullYear()} ${siteName}${siteSettings?.tenantSlug && siteSettings.tenantSlug !== 'global' ? '' : '. Your Tripbone Travel Partner.'}
+                        &copy; ${new Date().getFullYear()} ${siteName}${siteSettings?.tenantSlug && siteSettings.tenantSlug !== 'global' ? '' : '. Your Rezmatix Travel Partner.'}
                     </p>
                 </div>
             </td>

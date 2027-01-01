@@ -1,5 +1,5 @@
 # 📘 PANDUAN LENGKAP MENGELOLA WEBSITE TRAVEL & TOUR OPERATOR
-**Platform Tripbone SaaS — Solusi Manajemen & Sistem Booking Agen Travel Modern**
+**Platform Rezmatix SaaS — Solusi Manajemen & Sistem Booking Agen Travel Modern**
 
 ---
 
@@ -37,13 +37,13 @@ Selamat datang di Panduan Pengelolaan Website Travel & Tour Operator. Dokumen in
 
 Untuk memulai pembuatan website tour operator Anda:
 
-1. **Akses Portal Tripbone SaaS**:
-   - Buka alamat portal utama di `https://tripbone.com` (atau domain SaaS resmi).
+1. **Akses Portal Rezmatix SaaS**:
+   - Buka alamat portal utama di `https://rezmatix.com` (atau domain SaaS resmi).
 2. **Klik Tombol "Mulai Sekarang" / "Buat Website Tour"**:
    - Anda akan diarahkan ke form pendaftaran workspace/tenant baru.
 3. **Isi Formulir Pendaftaran**:
    - **Nama Usaha / Brand**: Masukkan nama agen travel Anda (contoh: *Smart Bali Tours*).
-   - **URL Subdomain (Slug)**: Pilih kata kunci URL website Anda (contoh: `smartbalitours`). Website Anda awal akan aktif di `smartbalitours.tripbone.com`.
+   - **URL Subdomain (Slug)**: Pilih kata kunci URL website Anda (contoh: `smartbalitours`). Website Anda awal akan aktif di `smartbalitours.rezmatix.com`.
    - **Email Admin & Password**: Masukkan alamat email aktif yang akan digunakan untuk login Dashboard Admin.
 4. **Pilih Paket Berlangganan**:
    - **Starter**: Cocok untuk agen travel skala kecil/pemula (hingga 10 paket tour).
@@ -102,16 +102,16 @@ Menggunakan **Cloudflare** sangat direkomendasikan untuk keamanan HTTPS/SSL grat
 5. Buka panel kontrol tempat Anda membeli domain (misal: Niagahoster / Rumahweb), masuk ke menu **Name Server / NS Settings**, dan ganti Nameserver default dengan Nameserver dari Cloudflare tersebut.
 6. Tunggu proses propagasi DNS (biasanya 15 menit - 2 jam).
 
-##### Langkah 2: Tambahkan Record DNS untuk Tripbone
+##### Langkah 2: Tambahkan Record DNS untuk Rezmatix
 Setelah domain aktif di Cloudflare, masuk ke menu **DNS** -> **Records** pada dashboard Cloudflare Anda dan tambahkan 2 record berikut:
 
 | Type | Name / Host | Target / Value / IP | TTL | Proxy Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **A** | `@` | `76.76.21.21` *(atau IP Server Tripbone)* | Auto | **Proxied** (Awan Oranye) |
-| **CNAME** | `www` | `cname.tripbone.com` *(atau `@`)* | Auto | **Proxied** (Awan Oranye) |
+| **A** | `@` | `76.76.21.21` *(atau IP Server Rezmatix)* | Auto | **Proxied** (Awan Oranye) |
+| **CNAME** | `www` | `cname.rezmatix.com` *(atau `@`)* | Auto | **Proxied** (Awan Oranye) |
 
 ##### Langkah 3: Masukkan Domain di Dashboard Admin
-1. Buka Dashboard Admin Tripbone -> Menu **Settings** -> **General / Domain**.
+1. Buka Dashboard Admin Rezmatix -> Menu **Settings** -> **General / Domain**.
 2. Di kolom **Custom Domain**, ketik nama domain Anda: `smartbalitours.com` (atau `www.smartbalitours.com`).
 3. Klik tombol **Simpan & Verifikasi Domain**.
 4. Sistem akan otomatis memverifikasi dan menerbitkan Sertifikat SSL (HTTPS) dalam beberapa menit.
@@ -158,7 +158,7 @@ Hampir 90% wisatawan di Indonesia dan Asia Tenggara lebih menyukai konfirmasi ce
 2. Tentukan nama pengirim email konfirmasi ke tamu (misal: `Smart Bali Tours Reservations`).
 
 #### 3. Setup Payment Gateway (Pembayaran Otomatis & Manual)
-Tripbone mendukung berbagai mode pembayaran fleksibel:
+Rezmatix mendukung berbagai mode pembayaran fleksibel:
 
 - **Transfer Bank Manual**:
   - Masukkan Nama Bank, Nomor Rekening, dan Atas Nama Pemilik Rekening.
@@ -180,7 +180,7 @@ Tripbone mendukung berbagai mode pembayaran fleksibel:
 
 ### 2.1 Menambahkan Paket Tour Baru Menggunakan AI Generator
 
-Tripbone dilengkapi dengan kecerdasan buatan (AI Content Generator) yang mampu membuat deskripsi tour, itinerary harian, poin fasilitas, hingga estimasi waktu secara otomatis hanya dari satu kalimat instruksi singkat.
+Rezmatix dilengkapi dengan kecerdasan buatan (AI Content Generator) yang mampu membuat deskripsi tour, itinerary harian, poin fasilitas, hingga estimasi waktu secara otomatis hanya dari satu kalimat instruksi singkat.
 
 #### Langkah Demi Langkah Membuat Tour dengan AI:
 
@@ -313,4 +313,4 @@ Untuk menghindari *overbooking* (kelebihan kuota pemesanan pada hari libur punca
 3. **Pantau Performa SEO**: Periksa posisi kata kunci website Anda secara berkala dan pastikan deskripsi tour diperbarui dengan promo terkini.
 
 ---
-*Panduan Mengelola Website Tripbone SaaS v2.5 — Hak Cipta & Dokumen Resmi Operasional.*
+*Panduan Mengelola Website Rezmatix SaaS v2.5 — Hak Cipta & Dokumen Resmi Operasional.*

@@ -3657,7 +3657,7 @@ export const TourEditorForm: React.FC<TourEditorFormProps> = ({
                            <div className="space-y-2">
                              <label className="text-xs font-semibold text-gray-500 block">The Location Title</label>
                              <input 
-                               placeholder="e.g. Tripbone Basecamp"
+                               placeholder="e.g. Rezmatix Basecamp"
                                value={currentTitle}
                                onKeyDown={e => e.stopPropagation()}
                                onChange={e => {
@@ -4007,14 +4007,14 @@ export const TourEditorForm: React.FC<TourEditorFormProps> = ({
                     <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Google Search Preview</h4>
                     <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-1.5 max-w-xl">
                       <div className="flex items-center gap-2 text-[11px] text-gray-600">
-                        <span>tripbone.com</span>
+                        <span>rezmatix.com</span>
                         <span>›</span>
                         <span className="text-gray-400">tours</span>
                         <span>›</span>
                         <span className="text-gray-400">{formData.slug || 'tour-slug'}</span>
                       </div>
                       <h5 className="text-xl text-blue-800 hover:underline cursor-pointer font-medium leading-tight line-clamp-1">
-                        {formData.seo?.title || formData.title || 'Tour Title – Tripbone'}
+                        {formData.seo?.title || formData.title || 'Tour Title – Rezmatix'}
                       </h5>
                       <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">
                         {formData.seo?.description || (highlightsText ? highlightsText.split('\n')[0] : 'Discover the beauty of Bali with this amazing tour experience...') }

@@ -166,7 +166,7 @@ export default function SaaSPricing() {
             <h2 className="soc-display text-3xl md:text-4xl font-semibold text-[#0A0A0B] tracking-[-0.03em] mb-3" style={{ textWrap: 'balance' }}>
               <span className="text-[#0A0A0B]/46">Compare every</span> built-in capability
             </h2>
-            <p className="text-[15px] text-[#0A0A0B]/65">Everything included in your Tripbone storefront and dispatch console.</p>
+            <p className="text-[15px] text-[#0A0A0B]/65">Everything included in your Rezmatix storefront and dispatch console.</p>
           </div>
 
           <div className="soc-card overflow-hidden">
@@ -221,7 +221,7 @@ export default function SaaSPricing() {
 
           <div className="mt-8 text-center max-w-xl mx-auto">
             <p className="text-[12.5px] text-[#0A0A0B]/55 leading-relaxed">
-              All plans include zero Tripbone booking fees, custom domain SSL, and automated hosting. Upgrade, downgrade, or cancel anytime.
+              All plans include zero Rezmatix booking fees, custom domain SSL, and automated hosting. Upgrade, downgrade, or cancel anytime.
             </p>
           </div>
         </div>

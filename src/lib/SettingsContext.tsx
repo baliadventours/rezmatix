@@ -16,10 +16,10 @@ interface SettingsContextType {
 }
 
 const defaultSettings: SiteSettings = {
-  siteName: 'Tripbone',
-  siteDescription: 'Discover the best tours and experiences with Tripbone.',
+  siteName: 'Rezmatix',
+  siteDescription: 'Discover the best tours and experiences with Rezmatix.',
   siteKeywords: 'bali, tours, adventure, tripbone',
-  supportEmail: 'support@tripbone.com',
+  supportEmail: 'support@rezmatix.com',
   supportPhone: '+6281234567890',
   whatsappNumber: '+62 812-3456-7890',
   logoURL: '',
@@ -167,10 +167,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       });
 
       setGlobalBrand({
-        platformName: globalSEO?.siteName || 'Tripbone SaaS',
+        platformName: globalSEO?.siteName || 'Rezmatix SaaS',
         tagline: globalSEO?.description || 'Tour Operator Operating System',
-        supportEmail: 'support@tripbone.com',
-        copyright: '© 2026 PT Tripbone Indonesia',
+        supportEmail: 'support@rezmatix.com',
+        copyright: '© 2026 PT Rezmatix Indonesia',
         logoUrl: globalSEO?.logoUrl || '/api/uploads/qmsB5Y9GFJLB4jiEqEF4',
         faviconUrl: globalSEO?.faviconUrl || '',
       });
@@ -197,8 +197,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       } else {
         const fallback: SiteSettings = {
           ...defaultSettings,
-          siteName: tenant?.companyName || 'Tripbone',
-          siteDescription: tenant?.companyName ? `Premium Tours & Experiences with ${tenant.companyName}` : `Premium Tours & Experiences with Tripbone`,
+          siteName: tenant?.companyName || 'Rezmatix',
+          siteDescription: tenant?.companyName ? `Premium Tours & Experiences with ${tenant.companyName}` : `Premium Tours & Experiences with Rezmatix`,
           supportEmail: tenant?.email || defaultSettings.supportEmail,
           supportPhone: tenant?.phone || defaultSettings.supportPhone,
           logoURL: tenant?.logo || defaultSettings.logoURL,
@@ -232,6 +232,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       } else {
         setBuilderSettings(null);
       }
+    }, () => {
+      setBuilderSettings(null);
     });
 
     // Listen for global platform branding
@@ -245,14 +247,23 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         });
       } else {
         setGlobalBrand({
-          platformName: 'Tripbone SaaS',
+          platformName: 'Rezmatix SaaS',
           tagline: 'Secure Enterprise Sandbox',
-          supportEmail: 'support@tripbone.com',
-          copyright: '© 2026 PT Tripbone Indonesia',
+          supportEmail: 'support@rezmatix.com',
+          copyright: '© 2026 PT Rezmatix Indonesia',
           logoUrl: '/api/uploads/qmsB5Y9GFJLB4jiEqEF4',
           faviconUrl: ''
         });
       }
+    }, () => {
+      setGlobalBrand((prev: any) => prev || {
+        platformName: 'Rezmatix SaaS',
+        tagline: 'Secure Enterprise Sandbox',
+        supportEmail: 'support@rezmatix.com',
+        copyright: '© 2026 PT Rezmatix Indonesia',
+        logoUrl: '/api/uploads/qmsB5Y9GFJLB4jiEqEF4',
+        faviconUrl: ''
+      });
     });
 
     // Listen for labels

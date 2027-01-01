@@ -1,13 +1,11 @@
 {
-  email {$CADDY_ADMIN_EMAIL:ops@tripbone.com}
+  email {$CADDY_ADMIN_EMAIL:ops@rezmatix.com}
   on_demand_tls {
     ask http://app:3000/api/internal/domains/tls-ask
-    interval 2m
-    burst 10
   }
 }
 
-# Universal multi-tenant HTTPS listener (root domain, *.tripbone.com, and verified custom domains)
+# Universal multi-tenant HTTPS listener (root domain, *.rezmatix.com, and verified custom domains)
 https:// {
   tls {
     on_demand

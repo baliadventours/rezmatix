@@ -24,7 +24,7 @@ export default function Privacy() {
   }
   
   const siteName = settings?.siteName || 'Bali Adventours';
-  const supportEmail = settings?.supportEmail || 'support@tripbone.com';
+  const supportEmail = settings?.supportEmail || 'support@rezmatix.com';
   const supportPhone = settings?.supportPhone || '+62 812-3456-7890';
 
   const handlePrint = () => {

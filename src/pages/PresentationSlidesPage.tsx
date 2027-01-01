@@ -53,7 +53,7 @@ export default function PresentationSlidesPage() {
         const text = await res.text();
         await navigator.clipboard.writeText(text);
       } else {
-        await navigator.clipboard.writeText("Tripbone Presentation Deck for 12th NextDev Telkomsel 2026");
+        await navigator.clipboard.writeText("Rezmatix Presentation Deck for 12th NextDev Telkomsel 2026");
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
@@ -68,10 +68,10 @@ export default function PresentationSlidesPage() {
       <Helmet>
         <title>
           {deckMode === 'nextdev'
-            ? 'Tripbone — 12th NextDev Telkomsel Pitch Deck (3 Menit)'
+            ? 'Rezmatix — 12th NextDev Telkomsel Pitch Deck (3 Menit)'
             : deckMode === 'pitch'
-            ? 'Tripbone.com — Official Investor & Partner Pitch Deck'
-            : 'Google Cloud AI Builder Cup 2026 — Tripbone Presentation'}
+            ? 'Rezmatix.com — Official Investor & Partner Pitch Deck'
+            : 'Google Cloud AI Builder Cup 2026 — Rezmatix Presentation'}
         </title>
       </Helmet>
 
@@ -138,7 +138,7 @@ export default function PresentationSlidesPage() {
               onChange={(e) => setCurrentSlide(Number(e.target.value))}
               className="bg-slate-800 border border-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5 text-slate-300 focus:outline-none focus:ring-1 focus:ring-red-500"
             >
-              <option value={1}>1. Cover — Tripbone x 12th NextDev</option>
+              <option value={1}>1. Cover — Rezmatix x 12th NextDev</option>
               <option value={2}>2. Problem Statement & Innovation</option>
               <option value={3}>3. Market Opportunity & Feasibility</option>
               <option value={4}>4. Traction & Business Performance</option>
@@ -151,9 +151,9 @@ export default function PresentationSlidesPage() {
               onChange={(e) => setCurrentSlide(Number(e.target.value))}
               className="bg-slate-800 border border-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5 text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
             >
-              <option value={1}>1. Cover — Tripbone.com</option>
+              <option value={1}>1. Cover — Rezmatix.com</option>
               <option value={2}>2. The Problem</option>
-              <option value={3}>3. The Solution (Tripbone OS)</option>
+              <option value={3}>3. The Solution (Rezmatix OS)</option>
               <option value={4}>4. How It Works (15-Min Launch)</option>
               <option value={5}>5. AI Unfair Advantage</option>
               <option value={6}>6. 0% Commission BYOPG Model</option>
@@ -221,7 +221,7 @@ export default function PresentationSlidesPage() {
               <div className="flex items-center gap-3">
                 <span className="font-black text-base tracking-tight text-red-500">12th NextDev</span>
                 <span className="text-slate-600">|</span>
-                <span className="font-black text-sm tracking-tight text-orange-400">TRIPBONE.COM</span>
+                <span className="font-black text-sm tracking-tight text-orange-400">Rezmatix.com</span>
                 <span className="text-xs font-bold text-slate-300 hidden sm:inline">— Pitching Battle Denpasar (3 Menit)</span>
               </div>
               <div className="text-[11px] font-bold px-3 py-1 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-emerald-300">
@@ -231,7 +231,7 @@ export default function PresentationSlidesPage() {
           ) : deckMode === 'pitch' ? (
             <>
               <div className="flex items-center gap-3">
-                <span className="font-black text-base tracking-tight text-orange-500">TRIPBONE.COM</span>
+                <span className="font-black text-base tracking-tight text-orange-500">Rezmatix.com</span>
                 <span className="text-slate-600">|</span>
                 <span className="text-xs font-bold text-slate-300">The AI-Native Operating System for Tour & Car Rental Operators</span>
               </div>
@@ -272,7 +272,7 @@ export default function PresentationSlidesPage() {
                       <Sparkles className="w-4 h-4" /> AI-Native SaaS for Local Tourism & Mobility SMEs
                     </div>
                     <h1 className="text-4xl sm:text-6xl font-black tracking-tight mb-4">
-                      Tripbone.com
+                      Rezmatix.com
                     </h1>
                     <p className="text-lg sm:text-2xl font-bold text-slate-100 max-w-3xl leading-snug">
                       Sistem Operasi Berbasis AI &amp; 0% Komisi untuk Memberdayakan Operator Tur dan Rental Mobil Lokal
@@ -293,7 +293,7 @@ export default function PresentationSlidesPage() {
                     </div>
                     <div>
                       <span className="text-slate-400 block">Live Platform</span>
-                      <span className="font-black text-orange-300">https://tripbone.com</span>
+                      <span className="font-black text-orange-300">https://rezmatix.com</span>
                     </div>
                   </div>
                 </div>
@@ -325,7 +325,7 @@ export default function PresentationSlidesPage() {
 
                     {/* 2. Solusi Inovatif */}
                     <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
-                      <div className="text-xs font-black uppercase text-emerald-800 tracking-wide">2. Solusi Inovatif (Tripbone OS)</div>
+                      <div className="text-xs font-black uppercase text-emerald-800 tracking-wide">2. Solusi Inovatif (Rezmatix OS)</div>
                       <h3 className="font-black text-slate-900 text-sm">Instant Direct-Booking SaaS + AI Co-Pilot</h3>
                       <ul className="space-y-2 text-slate-700 leading-relaxed">
                         <li>• <strong>Web Booking &amp; Custom Domain 15 Menit:</strong> Operator langsung punya website sendiri untuk paket tur &amp; sewa mobil (Lepas Kunci / Dengan Sopir).</li>
@@ -337,10 +337,10 @@ export default function PresentationSlidesPage() {
                     {/* 3. Perbedaan di Pasar */}
                     <div className="p-5 rounded-2xl bg-slate-900 text-white space-y-2.5">
                       <div className="text-xs font-black uppercase text-orange-400 tracking-wide">3. Perbedaan Utama (Differentiator)</div>
-                      <h3 className="font-black text-white text-sm">Mengapa Tripbone Berbeda?</h3>
+                      <h3 className="font-black text-white text-sm">Mengapa Rezmatix Berbeda?</h3>
                       <ul className="space-y-2 text-slate-200 leading-relaxed">
                         <li>• <strong className="text-emerald-400">0% Komisi Booking (BYOPG):</strong> Berbeda dengan FareHarbor/Bokun (potong 3%–6%), uang turis 100% langsung masuk ke rekening operator via Midtrans, Xendit, atau Stripe.</li>
-                        <li>• <strong className="text-emerald-400">Tur + Rental Mobil + E-Waiver:</strong> Kompetitor hanya fokus tur; Tripbone menyatukan paket wisata, manajemen armada mobil, kontrak digital, dan otomatisasi WhatsApp dalam 1 dashboard.</li>
+                        <li>• <strong className="text-emerald-400">Tur + Rental Mobil + E-Waiver:</strong> Kompetitor hanya fokus tur; Rezmatix menyatukan paket wisata, manajemen armada mobil, kontrak digital, dan otomatisasi WhatsApp dalam 1 dashboard.</li>
                       </ul>
                     </div>
                   </div>
@@ -374,7 +374,7 @@ export default function PresentationSlidesPage() {
                       <div className="text-lg font-black text-slate-900">Dirancang Sesuai Realita Lokal</div>
                       <p className="text-slate-600 leading-relaxed pt-1">
                         • <strong>Local Payment Native:</strong> Terintegrasi langsung dengan QRIS, Virtual Account, Midtrans, &amp; Xendit + Kartu Kredit global.<br/>
-                        • <strong>WhatsApp-First Culture:</strong> Mayoritas transaksi wisata di Indonesia terjadi di WhatsApp—Tripbone mengotomatisasi pengingat H-1, penugasan sopir, dan balasan AI via WhatsApp.<br/>
+                        • <strong>WhatsApp-First Culture:</strong> Mayoritas transaksi wisata di Indonesia terjadi di WhatsApp—Rezmatix mengotomatisasi pengingat H-1, penugasan sopir, dan balasan AI via WhatsApp.<br/>
                         • <strong>Tanpa Skill Koding:</strong> Operator cukup klik preset desain dan langsung live.
                       </p>
                     </div>
@@ -451,7 +451,7 @@ export default function PresentationSlidesPage() {
                       <h3 className="text-base font-black text-white">I Kadek Didi Suprapta</h3>
                       <p className="text-emerald-400 font-bold">Founder &amp; CEO / Product Architect</p>
                       <p className="text-slate-300 leading-relaxed">
-                        Praktisi industri pariwisata Bali sekaligus <em>Builder</em> produk teknologi yang membangun dan mengoperasikan langsung agen perjalanan <strong>Bali Adventours</strong> sebelum menciptakan Tripbone.com.
+                        Praktisi industri pariwisata Bali sekaligus <em>Builder</em> produk teknologi yang membangun dan mengoperasikan langsung agen perjalanan <strong>Bali Adventours</strong> sebelum menciptakan Rezmatix.com.
                       </p>
                     </div>
 
@@ -486,11 +486,11 @@ export default function PresentationSlidesPage() {
                       Let’s Have A Good Discussion!
                     </h2>
                     <p className="text-sm sm:text-lg text-slate-200 max-w-2xl mx-auto leading-relaxed">
-                      Bersama Tripbone &amp; 12th NextDev Telkomsel, mari berdayakan ribuan UMKM Tur &amp; Rental Mobil Indonesia menjadi tuan rumah di negerinya sendiri.
+                      Bersama Rezmatix &amp; 12th NextDev Telkomsel, mari berdayakan ribuan UMKM Tur &amp; Rental Mobil Indonesia menjadi tuan rumah di negerinya sendiri.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/15 text-xs">
-                    <div><strong>Live App:</strong> <a href="https://tripbone.com" className="text-orange-300 underline">https://tripbone.com</a></div>
+                    <div><strong>Live App:</strong> <a href="https://rezmatix.com" className="text-orange-300 underline">https://rezmatix.com</a></div>
                     <div><strong>Founder:</strong> I Kadek Didi Suprapta</div>
                     <div><strong>Email:</strong> baliadventours@gmail.com</div>
                   </div>
@@ -506,7 +506,7 @@ export default function PresentationSlidesPage() {
                     <Sparkles className="w-4 h-4" /> Seed & Strategic Partner Pitch Deck
                   </div>
                   <h1 className="text-4xl sm:text-6xl font-black tracking-tight mb-4">
-                    Tripbone.com
+                    Rezmatix.com
                   </h1>
                   <p className="text-lg sm:text-2xl text-slate-200 font-bold mb-4 max-w-3xl">
                     Shopify + AI Workforce for Tour, Activity & Car Rental Operators.
@@ -525,7 +525,7 @@ export default function PresentationSlidesPage() {
                     </div>
                     <div>
                       <div className="text-slate-400 uppercase font-bold">Live Platform</div>
-                      <div className="text-orange-400 font-black text-sm mt-0.5">https://tripbone.com</div>
+                      <div className="text-orange-400 font-black text-sm mt-0.5">https://rezmatix.com</div>
                     </div>
                   </div>
                 </div>
@@ -572,7 +572,7 @@ export default function PresentationSlidesPage() {
                 <div className="space-y-6">
                   <div>
                     <span className="text-[11px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-1 rounded-md">The Solution</span>
-                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">Meet Tripbone: The All-in-One AI Tour & Car Rental OS</h2>
+                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">Meet Rezmatix: The All-in-One AI Tour & Car Rental OS</h2>
                     <p className="text-sm text-slate-600 mt-1">
                       Everything a travel operator needs to launch their own direct-booking brand, keep 100% of their revenue, and automate operations.
                     </p>
@@ -581,7 +581,7 @@ export default function PresentationSlidesPage() {
                     <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
                       <h3 className="font-black text-sm text-slate-900 mb-1.5">1. Instant Multi-Tenant Storefront & Builder</h3>
                       <p className="text-slate-600 leading-relaxed">
-                        High-converting storefront (`slug.tripbone.com` or custom domain) with travel-optimized themes (*Default, Joytime, Luxury, Airbnb*), custom pages, and SEO schema out of the box.
+                        High-converting storefront (`slug.rezmatix.com` or custom domain) with travel-optimized themes (*Default, Joytime, Luxury, Airbnb*), custom pages, and SEO schema out of the box.
                       </p>
                     </div>
                     <div className="p-5 rounded-2xl bg-orange-50 border border-orange-200">
@@ -617,7 +617,7 @@ export default function PresentationSlidesPage() {
                     <div className="p-5 rounded-2xl bg-slate-900 text-white">
                       <div className="text-orange-400 font-black text-lg mb-2">Step 01</div>
                       <div className="font-bold text-sm mb-2">Create Workspace</div>
-                      <p className="text-slate-300 leading-relaxed">Sign up at Tripbone.com, pick a workspace slug, and connect a custom domain in one click.</p>
+                      <p className="text-slate-300 leading-relaxed">Sign up at Rezmatix.com, pick a workspace slug, and connect a custom domain in one click.</p>
                     </div>
                     <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
                       <div className="text-orange-600 font-black text-lg mb-2">Step 02</div>
@@ -673,7 +673,7 @@ export default function PresentationSlidesPage() {
                     <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Economic Sovereignty</span>
                     <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">Why Operators Switch: 0% Commission + BYOPG</h2>
                     <p className="text-sm text-slate-600 mt-1">
-                      Most booking engines punish operators as they grow by charging 2%–6% per booking on top of credit card fees. Tripbone charges a flat SaaS subscription and <strong>0% booking commission</strong>.
+                      Most booking engines punish operators as they grow by charging 2%–6% per booking on top of credit card fees. Rezmatix charges a flat SaaS subscription and <strong>0% booking commission</strong>.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
@@ -688,7 +688,7 @@ export default function PresentationSlidesPage() {
                         <span className="font-black text-amber-400">-$649 / month lost</span>
                       </div>
                       <div className="flex justify-between py-2">
-                        <span className="text-white font-bold">On Tripbone Pro ($79/mo, 0% Fee):</span>
+                        <span className="text-white font-bold">On Rezmatix Pro ($79/mo, 0% Fee):</span>
                         <span className="font-black text-emerald-400">Saves $44,000+ / year</span>
                       </div>
                     </div>
@@ -818,7 +818,7 @@ export default function PresentationSlidesPage() {
                       <thead>
                         <tr className="bg-slate-900 text-white">
                           <th className="p-3 rounded-tl-xl">Capability</th>
-                          <th className="p-3 text-orange-400 font-black">Tripbone.com</th>
+                          <th className="p-3 text-orange-400 font-black">Rezmatix.com</th>
                           <th className="p-3">FareHarbor / Bokun</th>
                           <th className="p-3">WordPress + Plugins</th>
                           <th className="p-3 rounded-tr-xl">OTAs (Viator / GYG)</th>
@@ -877,7 +877,7 @@ export default function PresentationSlidesPage() {
                     <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                       <h3 className="font-black text-slate-900 text-base">Origin Story: Battle-Tested in Bali</h3>
                       <p className="text-slate-600 leading-relaxed">
-                        Founder <strong>I Kadek Didi Suprapta</strong> built and operated real tour operations in Bali (<em>Bali Adventours</em>). Experiencing firsthand the pain of 25% OTA commissions, expensive web agencies, and late-night WhatsApp dispatch, he engineered Tripbone from the ground up to solve every operational bottleneck local operators face.
+                        Founder <strong>I Kadek Didi Suprapta</strong> built and operated real tour operations in Bali (<em>Bali Adventours</em>). Experiencing firsthand the pain of 25% OTA commissions, expensive web agencies, and late-night WhatsApp dispatch, he engineered Rezmatix from the ground up to solve every operational bottleneck local operators face.
                       </p>
                       <p className="text-slate-600 leading-relaxed">
                         Because we sit in Bali—one of the world's densest ecosystems of independent tour, activity, and car charter operators—we have direct, on-the-ground access to thousands of operators for rapid onboarding and word-of-mouth growth.
@@ -906,7 +906,7 @@ export default function PresentationSlidesPage() {
                     Empowering 100,000 Local Travel Operators to Own Their Future.
                   </h2>
                   <p className="text-sm sm:text-base text-slate-300 max-w-2xl mb-8 leading-relaxed">
-                    We are scaling Tripbone from Bali across Southeast Asia and globally—turning independent tour, activity, and car rental operators into AI-powered direct-booking brands.
+                    We are scaling Rezmatix from Bali across Southeast Asia and globally—turning independent tour, activity, and car rental operators into AI-powered direct-booking brands.
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs">
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10">
@@ -923,7 +923,7 @@ export default function PresentationSlidesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/10 text-xs sm:text-sm">
-                    <div><strong>Website:</strong> <a href="https://tripbone.com" className="text-orange-400 underline">https://tripbone.com</a></div>
+                    <div><strong>Website:</strong> <a href="https://rezmatix.com" className="text-orange-400 underline">https://rezmatix.com</a></div>
                     <div><strong>Founder:</strong> I Kadek Didi Suprapta</div>
                     <div><strong>Contact:</strong> baliadventours@gmail.com</div>
                   </div>
@@ -939,14 +939,14 @@ export default function PresentationSlidesPage() {
                 Track: Retail & Commerce (Intelligent Customer & Business Experiences)
               </div>
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-3">
-                Tripbone
+                Rezmatix
               </h1>
               <p className="text-base sm:text-lg text-slate-400 font-medium mb-8 max-w-2xl">
                 The AI-Native Tour & Car Rental Commerce Engine built 100% on Google Cloud
               </p>
 
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-2 text-xs sm:text-sm text-slate-300">
-                <div><strong className="text-white">a. Team name:</strong> Tripbone Team</div>
+                <div><strong className="text-white">a. Team name:</strong> Rezmatix Team</div>
                 <div><strong className="text-white">b. Team leader name:</strong> I Kadek Didi Suprapta (baliadventours@gmail.com)</div>
                 <div>
                   <strong className="text-white">c. Problem Statement:</strong> Independent tour, activity, and private car charter operators across JAPAC power a $300B tourism economy, yet over 80% still rely on manual WhatsApp chats and paper spreadsheets—losing up to 25% of gross revenue to OTA commissions (Viator, GetYourGuide, Klook) and 30–40% of international direct sales to timezone friction.
@@ -975,7 +975,7 @@ export default function PresentationSlidesPage() {
                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Idea Brief</span>
                 <h2 className="text-2xl font-black text-slate-900 mt-2">Brief About the Idea</h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Tripbone provides independent tour operators and private car rental businesses with an enterprise-grade digital storefront and autonomous AI workforce—democratizing direct commerce.
+                  Rezmatix provides independent tour operators and private car rental businesses with an enterprise-grade digital storefront and autonomous AI workforce—democratizing direct commerce.
                 </p>
               </div>
 
@@ -1024,7 +1024,7 @@ export default function PresentationSlidesPage() {
                   <ul className="text-xs text-slate-700 space-y-2 list-disc pl-4 leading-relaxed">
                     <li><strong>Legacy Engines (Bókun, FareHarbor):</strong> Clunky desktop interfaces, take 2–6% booking cuts, zero native Gen AI.</li>
                     <li><strong>Generic CMS (Shopify, Wix):</strong> Lack travel logistics (pickup zones, tiered group rates, vehicle fleet specs, guide dispatch).</li>
-                    <li><strong>Tripbone:</strong> First unified platform combining an Airbnb-grade booking UX, dual tour & car rental engines, autonomous Gemini agents, and 0% commission.</li>
+                    <li><strong>Rezmatix:</strong> First unified platform combining an Airbnb-grade booking UX, dual tour & car rental engines, autonomous Gemini agents, and 0% commission.</li>
                   </ul>
                 </div>
 
@@ -1054,7 +1054,7 @@ export default function PresentationSlidesPage() {
             <div className="space-y-4">
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Feature Suite</span>
-                <h2 className="text-2xl font-black text-slate-900 mt-1">List of Features Offered by Tripbone</h2>
+                <h2 className="text-2xl font-black text-slate-900 mt-1">List of Features Offered by Rezmatix</h2>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
@@ -1237,7 +1237,7 @@ Inbound Partner Email ──► Gemini AI Extractor ──► Booking Ledger ─
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Cost Efficiency</span>
                 <h2 className="text-2xl font-black text-slate-900 mt-1">Estimated Implementation Cost (Scale-to-Zero)</h2>
-                <p className="text-xs text-slate-500">Tripbone's serverless Google Cloud architecture incurs near-zero idle cost, making it viable for SME operators.</p>
+                <p className="text-xs text-slate-500">Rezmatix's serverless Google Cloud architecture incurs near-zero idle cost, making it viable for SME operators.</p>
               </div>
 
               <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
@@ -1424,7 +1424,7 @@ Inbound Partner Email ──► Gemini AI Extractor ──► Booking Ledger ─
             <div className="space-y-5">
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Impact Manifesto</span>
-                <h2 className="text-2xl font-black text-slate-900 mt-1">Why Tripbone Matters</h2>
+                <h2 className="text-2xl font-black text-slate-900 mt-1">Why Rezmatix Matters</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                 <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
@@ -1450,11 +1450,11 @@ Inbound Partner Email ──► Gemini AI Extractor ──► Booking Ledger ─
                 Thank You!
               </h1>
               <p className="text-base sm:text-lg text-slate-400 font-medium mb-6">
-                Tripbone: The AI-Native Tour & Car Rental Commerce Engine
+                Rezmatix: The AI-Native Tour & Car Rental Commerce Engine
               </p>
 
               <div className="flex flex-wrap justify-center gap-4 text-xs sm:text-sm text-slate-300 mb-8">
-                <div><strong>Team:</strong> Tripbone Team</div>
+                <div><strong>Team:</strong> Rezmatix Team</div>
                 <div>•</div>
                 <div><strong>Lead:</strong> I Kadek Didi Suprapta</div>
                 <div>•</div>
@@ -1474,7 +1474,7 @@ Inbound Partner Email ──► Gemini AI Extractor ──► Booking Ledger ─
         {/* Slide Footer */}
         <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-400 shrink-0">
           <span>Slide {currentSlide} of {totalSlides}</span>
-          <span>{deckMode === 'pitch' ? 'Tripbone.com — Investor & Partner Pitch Deck' : 'Google Cloud AI Builder Cup 2026 Submission'}</span>
+          <span>{deckMode === 'pitch' ? 'Rezmatix.com — Investor & Partner Pitch Deck' : 'Google Cloud AI Builder Cup 2026 Submission'}</span>
         </div>
 
       </div>

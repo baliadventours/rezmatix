@@ -45,7 +45,7 @@ async function resolveOctoContext(req: Request): Promise<{
     ? authHeader.slice(7).trim()
     : String(req.headers["x-api-key"] || req.query.apiKey || "").trim();
 
-  // Check if user is an authenticated Tripbone Admin testing from ChannelManager UI
+  // Check if user is an authenticated Rezmatix Admin testing from ChannelManager UI
   let isAdminTester = false;
   if (bearerToken && bearerToken.length > 40) {
     try {
@@ -128,7 +128,7 @@ async function resolveOctoContext(req: Request): Promise<{
 }
 
 /**
- * Convert a Tripbone Tour document into an official OCTO Product object
+ * Convert a Rezmatix Tour document into an official OCTO Product object
  */
 function mapTourToOctoProduct(tour: any, currency: string, markupPercent: number) {
   const multiplier = 1 + (markupPercent || 0) / 100;
@@ -427,9 +427,9 @@ router.get(["/supplier", "/v1/supplier", "/:tenantId/supplier", "/:tenantId/supp
   }
 
   const db = getAdminDb();
-  let supplierName = `Tripbone Operator (${ctx.tenantId})`;
-  let website = `https://${req.get("host") || "tripbone.com"}`;
-  let email = "reservations@tripbone.com";
+  let supplierName = `Rezmatix Operator (${ctx.tenantId})`;
+  let website = `https://${req.get("host") || "rezmatix.com"}`;
+  let email = "reservations@rezmatix.com";
   let phone = "+628123456789";
 
   try {

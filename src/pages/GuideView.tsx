@@ -234,7 +234,7 @@ export default function GuideView() {
                   </div>
                   <div>
                     <span className="text-xs font-bold text-sky-600 tracking-wider uppercase block">
-                      TRIPBONE SAAS PLATFORM
+                      REZMATIX SAAS PLATFORM
                     </span>
                     <span className="text-[11px] text-slate-500 font-medium">
                       Travel & Tour Operator System
@@ -321,11 +321,11 @@ export default function GuideView() {
                   <span>1.1 Pendaftaran, Pemilihan Paket, dan Pembayaran</span>
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Untuk memulai pembuatan website tour operator Anda di platform Tripbone SaaS:
+                  Untuk memulai pembuatan website tour operator Anda di platform Rezmatix SaaS:
                 </p>
                 <ol className="list-decimal pl-5 space-y-2 text-xs text-slate-700 font-medium">
                   <li>
-                    <strong>Akses Portal Tripbone SaaS</strong>: Buka alamat portal utama di <code className="bg-slate-100 text-sky-700 px-1.5 py-0.5 rounded border border-slate-200">https://tripbone.com</code> (atau domain resmi yang ditentukan).
+                    <strong>Akses Portal Rezmatix SaaS</strong>: Buka alamat portal utama di <code className="bg-slate-100 text-sky-700 px-1.5 py-0.5 rounded border border-slate-200">https://rezmatix.com</code> (atau domain resmi yang ditentukan).
                   </li>
                   <li>
                     <strong>Klik Tombol "Mulai Sekarang" / "Buat Website Tour"</strong>: Anda akan diarahkan langsung ke formulir pendaftaran tenant/workspace baru.
@@ -334,7 +334,7 @@ export default function GuideView() {
                     <strong>Isi Formulir Pendaftaran Workspace</strong>:
                     <ul className="list-disc pl-5 mt-1 text-slate-600 space-y-1">
                       <li><strong>Nama Usaha / Brand</strong>: Masukkan nama agen travel Anda (contoh: <em>Smart Bali Tours</em>).</li>
-                      <li><strong>URL Subdomain (Slug)</strong>: Pilih kata kunci URL unik (contoh: <code className="text-sky-600 font-mono">smartbalitours</code>). Website awal Anda akan aktif di <code className="text-sky-600 font-mono">smartbalitours.tripbone.com</code>.</li>
+                      <li><strong>URL Subdomain (Slug)</strong>: Pilih kata kunci URL unik (contoh: <code className="text-sky-600 font-mono">smartbalitours</code>). Website awal Anda akan aktif di <code className="text-sky-600 font-mono">smartbalitours.rezmatix.com</code>.</li>
                       <li><strong>Email Admin & Password</strong>: Masukkan alamat email aktif untuk akses login Dashboard Admin.</li>
                     </ul>
                   </li>
@@ -445,13 +445,13 @@ export default function GuideView() {
                             <tr>
                               <td className="p-2 font-bold text-blue-600">A</td>
                               <td className="p-2">@</td>
-                              <td className="p-2">76.76.21.21 <span className="text-slate-400 text-[10px]">(Server Tripbone)</span></td>
+                              <td className="p-2">76.76.21.21 <span className="text-slate-400 text-[10px]">(Server Rezmatix)</span></td>
                               <td className="p-2 text-amber-600 font-bold">Proxied (Awan Oranye)</td>
                             </tr>
                             <tr>
                               <td className="p-2 font-bold text-blue-600">CNAME</td>
                               <td className="p-2">www</td>
-                              <td className="p-2">cname.tripbone.com</td>
+                              <td className="p-2">cname.rezmatix.com</td>
                               <td className="p-2 text-amber-600 font-bold">Proxied (Awan Oranye)</td>
                             </tr>
                           </tbody>
@@ -461,7 +461,7 @@ export default function GuideView() {
 
                     <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-1">
                       <span className="font-bold text-slate-900 block text-sky-700">Langkah 3: Masukkan Domain di Dashboard Admin</span>
-                      <p className="text-slate-600">Buka Dashboard Admin Tripbone ➔ <strong>Settings ➔ General / Domain</strong>. Ketikkan nama domain Anda (<code className="font-mono">smartbalitours.com</code>) lalu klik <strong>"Simpan & Verifikasi Domain"</strong>. Sistem akan otomatis menerbitkan SSL gratis dalam beberapa menit.</p>
+                      <p className="text-slate-600">Buka Dashboard Admin Rezmatix ➔ <strong>Settings ➔ General / Domain</strong>. Ketikkan nama domain Anda (<code className="font-mono">smartbalitours.com</code>) lalu klik <strong>"Simpan & Verifikasi Domain"</strong>. Sistem akan otomatis menerbitkan SSL gratis dalam beberapa menit.</p>
                     </div>
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export default function GuideView() {
                   <span>2.1 Menambahkan Paket Tour Baru Menggunakan AI Generator</span>
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Platform Tripbone dilengkapi fitur AI Content Generator yang secara otomatis menyusun deskripsi menarik, itinerary harian, poin fasilitas, hingga saran harga hanya dari 1 kalimat instruksi.
+                  Platform Rezmatix dilengkapi fitur AI Content Generator yang secara otomatis menyusun deskripsi menarik, itinerary harian, poin fasilitas, hingga saran harga hanya dari 1 kalimat instruksi.
                 </p>
 
                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
@@ -836,7 +836,7 @@ export default function GuideView() {
                 </li>
               </ul>
               <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Dokumen Resmi Operasional Tripbone SaaS</span>
+                <span>Dokumen Resmi Operasional Rezmatix SaaS</span>
                 <span>Dokumen Dicetak: {new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
               </div>
             </div>

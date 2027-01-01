@@ -1187,7 +1187,7 @@ export default function CarRentalBookingManager({ allGuides = [] }: CarRentalBoo
                 <div className="flex justify-between items-start border-b pb-4">
                   <div>
                     <h2 className="text-xl font-black text-primary tracking-tight">
-                      {settings?.siteName || 'Tripbone Car Rentals'}
+                      {settings?.siteName || 'Rezmatix Car Rentals'}
                     </h2>
                     <p className="text-xs text-gray-500">{settings?.officeAddress || 'Bali, Indonesia'}</p>
                     <p className="text-xs text-gray-500">Contact: {settings?.whatsappNumber || settings?.supportPhone}</p>

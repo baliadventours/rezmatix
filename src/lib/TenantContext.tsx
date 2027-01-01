@@ -102,6 +102,8 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             logoUrl: b.logoUrl || prev?.logoUrl || ''
           }));
         }
+      }, () => {
+        setGlobalSEO((prev: any) => prev || defaultSeo);
       });
 
       unsubscribeSeo = onSnapshot(seoRef, (docSnap) => {
@@ -163,27 +165,21 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       let baseDomain = hostname;
       const parts = hostname.split('.');
       
-      // If we are on a tenant subdomain or custom domain, we need to go back to main domain
-      // We assume main domains are either tripbone.com or localhost
+      // If we are on a tenant subdomain or custom domain, return to the master platform domain
       if (hostname === 'localhost' || hostname === '127.0.0.1') {
         window.location.href = `${protocol}localhost:3000/superadmin`;
       } else if (hostname.endsWith('localhost')) {
         window.location.href = `${protocol}localhost:3000/superadmin`;
-      } else {
-        // Production: go back to app.tripbone.com/superadmin or tripbone.com/superadmin
-        if (parts.length > 2 && parts[parts.length - 1] !== 'localhost') {
-           // We are likely on something.tripbone.com or a custom domain
-           // Find the base domain (tripbone.com)
-           const isTripbone = hostname.includes('tripbone.com');
-           if (isTripbone) {
-              window.location.href = `${protocol}tripbone.com/superadmin`;
-           } else {
-              // Custom domain - we don't know the master domain, fallback to tripbone.com or relative
-              window.location.href = `${protocol}tripbone.com/superadmin`;
-           }
+      } else if (parts.length > 2 && parts[parts.length - 1] !== 'localhost') {
+        if (hostname.includes('rezmatix.com')) {
+          window.location.href = `${protocol}rezmatix.com/superadmin`;
+        } else if (hostname.includes('tripbone.com')) {
+          window.location.href = `${protocol}tripbone.com/superadmin`;
         } else {
-           window.location.href = '/superadmin';
+          window.location.href = '/superadmin';
         }
+      } else {
+        window.location.href = '/superadmin';
       }
     }
   };
@@ -325,7 +321,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 4. Resolve subdomain or custom domain
-    const mainDomains = ['tripbone.com', 'localhost', '127.0.0.1', 'ai.studio', 'run.app', 'vercel.app', 'web.app', 'firebaseapp.com'];
+    const mainDomains = ['rezmatix.com', 'tripbone.com', 'localhost', '127.0.0.1', 'ai.studio', 'run.app', 'vercel.app', 'web.app', 'firebaseapp.com'];
     const RESERVED_SUBDOMAINS = ['www', 'app', 'docs', 'api', 'admin', 'system', 'superadmin', 'status', 'guide', 'panduan'];
     const isMainDomain = mainDomains.some(domain => hostname === domain || hostname.endsWith('.' + domain));
 

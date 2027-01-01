@@ -1529,7 +1529,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <Info className="w-4 h-4 text-slate-500" /> Step-by-Step OCTO Setup Instructions by OTA
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Follow the portal instructions below for each OTA to link your Tripbone OCTO Endpoint and Bearer Token.
+                  Follow the portal instructions below for each OTA to link your Rezmatix OCTO Endpoint and Bearer Token.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
@@ -1554,7 +1554,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <li>Log in to <strong className="text-slate-900 font-medium">GetYourGuide Supplier Administration</strong> and open <strong className="text-slate-900 font-medium">Products &rarr; Manage Products</strong>.</li>
                   <li>Click <strong className="text-slate-900 font-medium">Edit</strong> on your tour &rarr; <strong className="text-slate-900 font-medium">Options &rarr; Connectivity Settings</strong>.</li>
                   <li>Select <strong className="text-slate-900 font-medium">Yes, I use a reservation system</strong> and choose <strong className="text-slate-900 font-medium">OCTO / Custom OCTO REST API</strong>.</li>
-                  <li>Paste your Tripbone OCTO Base URL: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">{window.location.origin}/api/octo/{tenantId}</code> and Bearer Token: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-emerald-700">{octoApiKey}</code>.</li>
+                  <li>Paste your Rezmatix OCTO Base URL: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">{window.location.origin}/api/octo/{tenantId}</code> and Bearer Token: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-emerald-700">{octoApiKey}</code>.</li>
                   <li>Select your matching <strong className="text-slate-900 font-medium">External Product ID</strong> (Tour ID) &amp; Option (<code className="font-mono">DEFAULT</code>) to activate live inventory sync.</li>
                 </ol>
               </div>
@@ -1575,7 +1575,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <li>Log in to <strong className="text-slate-900 font-medium">Viator Management Center</strong> &rarr; <strong className="text-slate-900 font-medium">Account &rarr; Connectivity</strong>.</li>
                   <li>Click <strong className="text-slate-900 font-medium">Connect Now</strong> and choose <strong className="text-slate-900 font-medium">OCTO Standard / In-House Custom Reservation System</strong>.</li>
                   <li>Enter Supplier Endpoint: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">{window.location.origin}/api/octo/{tenantId}</code> and API Key: <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-emerald-700">{octoApiKey}</code>.</li>
-                  <li>Go to <strong className="text-slate-900 font-medium">Products &rarr; Product Connection</strong>, click <strong className="text-slate-900 font-medium">Connect</strong> next to each tour, and map it to your Tripbone Tour ID.</li>
+                  <li>Go to <strong className="text-slate-900 font-medium">Products &rarr; Product Connection</strong>, click <strong className="text-slate-900 font-medium">Connect</strong> next to each tour, and map it to your Rezmatix Tour ID.</li>
                   <li>Viator will run an automatic <code className="font-mono">POST /availability</code> check and switch the listing to <strong className="text-slate-900 font-medium">Connected</strong>.</li>
                 </ol>
               </div>
@@ -1596,7 +1596,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <li>Log in to <strong className="text-slate-900 font-medium">Klook Merchant Portal</strong> and open <strong className="text-slate-900 font-medium">Case Management / Get Help</strong> (bottom right).</li>
                   <li>Request <strong className="text-slate-900 font-medium">&ldquo;OCTO Standard API Connectivity Activation&rdquo;</strong> for your Merchant ID.</li>
                   <li>Provide Klook&apos;s API Connectivity team with your Supplier Endpoint (<code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">{window.location.origin}/api/octo/{tenantId}</code>) and Bearer Key (<code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-emerald-700">{octoApiKey}</code>).</li>
-                  <li>Once enabled in Klook Merchant Portal under <strong className="text-slate-900 font-medium">Products &rarr; API Mapping</strong>, select your Tripbone Product ID and Unit IDs (<code className="font-mono">adult</code>, <code className="font-mono">child</code>, <code className="font-mono">infant</code>).</li>
+                  <li>Once enabled in Klook Merchant Portal under <strong className="text-slate-900 font-medium">Products &rarr; API Mapping</strong>, select your Rezmatix Product ID and Unit IDs (<code className="font-mono">adult</code>, <code className="font-mono">child</code>, <code className="font-mono">infant</code>).</li>
                 </ol>
               </div>
 
@@ -1636,7 +1636,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <li>Sign in to <strong className="text-slate-900 font-medium">TUI Musement Supplier Hub</strong> and navigate to <strong className="text-slate-900 font-medium">Connectivity &rarr; Reservation Systems</strong>.</li>
                   <li>Select <strong className="text-slate-900 font-medium">OCTO API</strong> and enter Supplier ID <code className="font-mono">{tenantId}</code>.</li>
                   <li>Set the OCTO Endpoint to <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">{window.location.origin}/api/octo/{tenantId}</code> with Authorization header <code className="font-mono">Bearer {octoApiKey}</code>.</li>
-                  <li>Map each Musement activity option to your Tripbone Tour ID and enable <strong className="text-slate-900 font-medium">Instant Confirmation</strong>.</li>
+                  <li>Map each Musement activity option to your Rezmatix Tour ID and enable <strong className="text-slate-900 font-medium">Instant Confirmation</strong>.</li>
                 </ol>
               </div>
 
@@ -1831,7 +1831,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
               <div className="p-4 rounded-xl bg-slate-900 text-white space-y-2.5 border border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-slate-300">
-                    Tripbone OCTO v2 Credentials for {editingChannel.name}
+                    Rezmatix OCTO v2 Credentials for {editingChannel.name}
                   </span>
                   <span className="text-[11px] font-mono text-emerald-400">Ready</span>
                 </div>
@@ -1887,7 +1887,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                     <li>Go to <strong className="text-slate-900 font-medium">Products &rarr; Manage Products</strong>, select your tour, and click <strong className="text-slate-900 font-medium">Edit &rarr; Options &rarr; Connectivity Settings</strong>.</li>
                     <li>Under <em>&ldquo;Do you use a reservation system?&rdquo;</em>, select <strong className="text-slate-900 font-medium">Yes</strong> and choose <strong className="text-slate-900 font-medium">OCTO / Custom OCTO API</strong>.</li>
                     <li>Paste the <strong className="text-slate-900 font-medium">OCTO Supplier Endpoint URL</strong> and <strong className="text-slate-900 font-medium">OCTO Bearer API Key</strong> shown above.</li>
-                    <li>Select your Tripbone Tour ID from the auto-fetched product list and map Option <code className="font-mono">DEFAULT</code> (or your package option ID).</li>
+                    <li>Select your Rezmatix Tour ID from the auto-fetched product list and map Option <code className="font-mono">DEFAULT</code> (or your package option ID).</li>
                     <li>Enter your GYG Supplier ID below and click <strong className="text-slate-900 font-medium">Save Changes</strong>.</li>
                   </ol>
                 )}
@@ -1897,7 +1897,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                     <li>Navigate to <strong className="text-slate-900 font-medium">Account &rarr; Connectivity</strong> and click <strong className="text-slate-900 font-medium">Connect Now</strong>.</li>
                     <li>Select <strong className="text-slate-900 font-medium">OCTO Standard / In-House Custom</strong> as your reservation system.</li>
                     <li>Provide your <strong className="text-slate-900 font-medium">OCTO Supplier Endpoint URL</strong> (<code className="font-mono">{window.location.origin}/api/octo/{tenantId}</code>) and <strong className="text-slate-900 font-medium">Bearer API Key</strong>.</li>
-                    <li>Open <strong className="text-slate-900 font-medium">Products &rarr; Product Connection</strong>, click <strong className="text-slate-900 font-medium">Connect</strong> on each Viator product, and select your matching Tripbone Tour ID.</li>
+                    <li>Open <strong className="text-slate-900 font-medium">Products &rarr; Product Connection</strong>, click <strong className="text-slate-900 font-medium">Connect</strong> on each Viator product, and select your matching Rezmatix Tour ID.</li>
                   </ol>
                 )}
                 {editingChannel.id === 'klook' && (
@@ -1905,7 +1905,7 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                     <li>Log in to <strong className="text-slate-900 font-medium">Klook Merchant Portal</strong> (<code className="font-mono">merchant.klook.com</code>).</li>
                     <li>Click <strong className="text-slate-900 font-medium">Get Help / Case Management</strong> and submit a request: <em>&ldquo;Enable OCTO v2 API Connectivity for Merchant Account&rdquo;</em>.</li>
                     <li>Share your <strong className="text-slate-900 font-medium">OCTO Supplier Endpoint URL</strong> (<code className="font-mono">{window.location.origin}/api/octo/{tenantId}</code>) and <strong className="text-slate-900 font-medium">OCTO Bearer API Key</strong> (<code className="font-mono">{octoApiKey}</code>).</li>
-                    <li>Once enabled by Klook Connectivity, open <strong className="text-slate-900 font-medium">Products &rarr; API Mapping</strong> and link each Klook package to your Tripbone Tour ID and units (<code className="font-mono">adult</code>, <code className="font-mono">child</code>).</li>
+                    <li>Once enabled by Klook Connectivity, open <strong className="text-slate-900 font-medium">Products &rarr; API Mapping</strong> and link each Klook package to your Rezmatix Tour ID and units (<code className="font-mono">adult</code>, <code className="font-mono">child</code>).</li>
                   </ol>
                 )}
                 {editingChannel.id === 'tiqets' && (
@@ -1934,13 +1934,13 @@ export default function ChannelManager({ allTours = [] }: { allTours?: any[] }) 
                   <ol className="list-decimal list-inside space-y-1.5 text-slate-600 text-[11px] leading-relaxed">
                     <li>In <strong className="text-slate-900 font-medium">Bókun Extranet</strong>, navigate to <strong className="text-slate-900 font-medium">App Store / Connectivity &rarr; OCTO Supplier Plugin</strong>.</li>
                     <li>Add a new OCTO Connection using Endpoint <code className="font-mono">{window.location.origin}/api/octo/{tenantId}</code> and Token <code className="font-mono">{octoApiKey}</code>.</li>
-                    <li>Bókun will import your Tripbone tours and broadcast live availability across all Bókun Marketplace resellers.</li>
+                    <li>Bókun will import your Rezmatix tours and broadcast live availability across all Bókun Marketplace resellers.</li>
                   </ol>
                 )}
                 {editingChannel.id === 'airbnb' && (
                   <ol className="list-decimal list-inside space-y-1.5 text-slate-600 text-[11px] leading-relaxed">
                     <li>Open your <strong className="text-slate-900 font-medium">Airbnb Experience Host Dashboard</strong>.</li>
-                    <li>For OCTO partner connectivity, authorize Tripbone using your <strong className="text-slate-900 font-medium">OCTO Supplier Endpoint URL</strong> and <strong className="text-slate-900 font-medium">Bearer Key</strong>.</li>
+                    <li>For OCTO partner connectivity, authorize Rezmatix using your <strong className="text-slate-900 font-medium">OCTO Supplier Endpoint URL</strong> and <strong className="text-slate-900 font-medium">Bearer Key</strong>.</li>
                     <li>For instant calendar blocking, also copy your <strong className="text-slate-900 font-medium">Master iCal Feed URL</strong> from the <em>iCal Feeds</em> tab into Airbnb&apos;s <strong className="text-slate-900 font-medium">Availability &rarr; Sync Calendars</strong>.</li>
                   </ol>
                 )}

@@ -17,6 +17,7 @@ service cloud.firestore {
         (request.auth.token.email != null &&
           request.auth.token.email_verified == true &&
           (request.auth.token.email == 'baliadventours@gmail.com' || 
+           request.auth.token.email == 'admin@rezmatix.com' ||
            request.auth.token.email == 'admin@tripbone.com' ||
           request.auth.token.email == 'kuotabox@gmail.com')) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 

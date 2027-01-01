@@ -41,10 +41,10 @@ export default function SaaSPluginsShowcase() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0A0A0B]">
       <Helmet>
-        <title>Modular Plugins & Add-Ons Directory | Tripbone SaaS</title>
+        <title>Modular Plugins & Add-Ons Directory | Rezmatix SaaS</title>
         <meta
           name="description"
-          content="Explore Tripbone's 30+ modular plugins. From BYOPG payments to AI Trip Planners, Car Rental fleets, WhatsApp dispatch, and RFID/NFC wristband hardware."
+          content="Explore Rezmatix's 30+ modular plugins. From BYOPG payments to AI Trip Planners, Car Rental fleets, WhatsApp dispatch, and RFID/NFC wristband hardware."
         />
       </Helmet>
 
@@ -130,15 +130,15 @@ export default function SaaSPluginsShowcase() {
             <div className="space-y-2">
               <p className="soc-eyebrow">Compare vs Tourtify &amp; Competitors</p>
               <h2 className="soc-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#0A0A0B]">
-                Why operators choose Tripbone&apos;s open plugin architecture
+                Why operators choose Rezmatix&apos;s open plugin architecture
               </h2>
               <p className="text-[14px] text-[#0A0A0B]/65 max-w-2xl leading-relaxed">
-                Instead of rigid templates, 6% booking cuts, or paid basic add-ons, Tripbone gives you an open theme standard with 1-click JSON import/export and direct multi-gateway payouts.
+                Instead of rigid templates, 6% booking cuts, or paid basic add-ons, Rezmatix gives you an open theme standard with 1-click JSON import/export and direct multi-gateway payouts.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
               <Link to="/compare/tourtify" className="w-full sm:w-auto soc-capsule-paper px-5 py-2.5 text-[13px] justify-center">
-                Tripbone vs Tourtify
+                Rezmatix vs Tourtify
               </Link>
               <Link to="/signup" className="w-full sm:w-auto soc-capsule-brand px-5 py-2.5 text-[13px] justify-center">
                 Start Free Trial
@@ -222,7 +222,7 @@ export default function SaaSPluginsShowcase() {
             </h3>
 
             <p className="text-white/65 text-[15px] leading-relaxed">
-              Tripbone includes a complete Developer Theme Specification. External agencies and developers can build customized JSON theme packages and deploy them directly to operator storefronts.
+              Rezmatix includes a complete Developer Theme Specification. External agencies and developers can build customized JSON theme packages and deploy them directly to operator storefronts.
             </p>
 
             <div className="pt-3 flex flex-wrap items-center gap-3">

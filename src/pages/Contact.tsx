@@ -86,7 +86,7 @@ export default function Contact() {
               <div className="grid md:grid-cols-3 gap-6 mb-10">
                  {[
                    { icon: MessageSquare, label: 'Direct Chat', val: 'WhatsApp & Concierge' },
-                   { icon: Mail, label: 'Email', val: settings?.supportEmail || 'support@tripbone.com' },
+                   { icon: Mail, label: 'Email', val: settings?.supportEmail || 'support@rezmatix.com' },
                    { icon: Phone, label: 'Phone', val: settings?.supportPhone || '+62 812 3456 7890' }
                  ].map((item, i) => (
                     <div key={i} className={cn(
@@ -143,7 +143,7 @@ export default function Contact() {
                       <div className="grid grid-cols-2 gap-8">
                          <div>
                             <h4 className="text-xs font-semibold uppercase tracking-wider mb-3 text-slate-400">Direct</h4>
-                            <p className="text-sm font-medium text-slate-900 underline underline-offset-4 mb-2 break-all">{settings?.supportEmail || 'support@tripbone.com'}</p>
+                            <p className="text-sm font-medium text-slate-900 underline underline-offset-4 mb-2 break-all">{settings?.supportEmail || 'support@rezmatix.com'}</p>
                             <p className="text-sm font-medium text-slate-900 underline underline-offset-4 tabular-nums">{settings?.supportPhone || '+62 812 3456 7890'}</p>
                          </div>
                          <div>
@@ -203,7 +203,7 @@ export default function Contact() {
                            <p className="text-base leading-relaxed opacity-75 mb-4">
                              For bespoke itinerary design or private group arrangements, reach our dedicated concierge desk directly.
                            </p>
-                           <p className="text-lg font-serif italic text-amber-500">{settings?.supportEmail || 'concierge@tripbone.com'}</p>
+                           <p className="text-lg font-serif italic text-amber-500">{settings?.supportEmail || 'concierge@rezmatix.com'}</p>
                         </section>
                         <section>
                            <h3 className="font-serif text-2xl italic mb-4">Headquarters</h3>

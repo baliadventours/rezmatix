@@ -53,10 +53,10 @@ export default function SaaSShowcase() {
               className="soc-display text-4xl sm:text-5xl md:text-[54px] font-semibold text-[#0A0A0B] tracking-[-0.03em] leading-[1.06] mb-5"
               style={{ textWrap: 'balance' }}
             >
-              <span className="text-[#0A0A0B]/46">Live websites</span> built with Tripbone.
+              <span className="text-[#0A0A0B]/46">Live websites</span> built with Rezmatix.
             </h1>
             <p className="text-[17px] text-[#0A0A0B]/65 leading-relaxed">
-              Explore how local tour operators, private charter fleets, and excursion brands run direct, custom-branded booking engines powered by Tripbone.
+              Explore how local tour operators, private charter fleets, and excursion brands run direct, custom-branded booking engines powered by Rezmatix.
             </p>
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function SaaSShowcase() {
                       </div>
 
                       <p className="text-[13px] text-[#0A0A0B]/65 leading-relaxed mb-4 line-clamp-3">
-                        {item.description || 'Verified Tripbone travel partner workspace platform live site.'}
+                        {item.description || 'Verified Rezmatix travel partner workspace platform live site.'}
                       </p>
                     </div>
                   </div>
@@ -165,7 +165,7 @@ export default function SaaSShowcase() {
             <span className="text-[#0A0A0B]/46">Want your storefront</span> featured here next?
           </h2>
           <p className="text-[15.5px] text-[#0A0A0B]/65 mb-8">
-            Create your Tripbone workspace in two minutes and connect your own custom domain.
+            Create your Rezmatix workspace in two minutes and connect your own custom domain.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link to="/pricing" className="soc-capsule-brand px-7 py-3.5 text-[14px]">

@@ -159,10 +159,10 @@ export default function GeneralSettings({ activeTab = 'all' }: { activeTab?: 'co
   };
 
   const defaultSettings: SiteSettings = {
-    siteName: tenant?.companyName || 'Tripbone',
+    siteName: tenant?.companyName || 'Rezmatix',
     siteDescription: tenant?.companyName ? `Premium Tours & Adventure Experiences with ${tenant.companyName}` : 'Premium Tours & Adventure Experiences',
     siteKeywords: 'tours, adventure, travel, booking, vacation',
-    supportEmail: tenant?.email || 'support@tripbone.com',
+    supportEmail: tenant?.email || 'support@rezmatix.com',
     supportPhone: tenant?.phone || '+62 812-3456-7890',
     whatsappNumber: tenant?.phone || '+62 812-3456-7890',
     logoURL: tenant?.logo || '',
@@ -463,7 +463,7 @@ export default function GeneralSettings({ activeTab = 'all' }: { activeTab?: 'co
                       <div>
                         <h3 className="text-xs font-semibold text-slate-900">Custom domain pointing</h3>
                         <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                          Point your custom domain (<code className="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-mono text-[11px]">www</code>) to <code className="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800 font-mono text-[11px]">{tenant?.slug ? `${tenant.slug}.tripbone.com` : 'youragency.tripbone.com'}</code>.
+                          Point your custom domain (<code className="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-mono text-[11px]">www</code>) to <code className="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800 font-mono text-[11px]">{tenant?.slug ? `${tenant.slug}.rezmatix.com` : 'youragency.rezmatix.com'}</code>.
                         </p>
                       </div>
                     </div>

@@ -1332,9 +1332,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {/* Branding and Invoice No */}
               <div className="flex justify-between items-start gap-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Tripbone SaaS Platform</h2>
+                  <h2 className="text-base font-semibold text-slate-900">Rezmatix SaaS Platform</h2>
                   <p className="text-xs text-slate-500">Enterprise Tour Operator &amp; Booking OS</p>
-                  <p className="text-xs text-slate-400 mt-1">support@tripbone.com</p>
+                  <p className="text-xs text-slate-400 mt-1">support@rezmatix.com</p>
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-semibold font-mono text-slate-900">

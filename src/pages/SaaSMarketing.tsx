@@ -57,7 +57,7 @@ const WORKFLOW_BLOCKS: Array<{
   {
     id: 'collect',
     title: 'Collect',
-    desc: 'Connect your own Stripe, Midtrans (QRIS/VA), Xendit, Razorpay, or PayPal account. Funds settle directly into your bank with 0% Tripbone booking commission.',
+    desc: 'Connect your own Stripe, Midtrans (QRIS/VA), Xendit, Razorpay, or PayPal account. Funds settle directly into your bank with 0% Rezmatix booking commission.',
     cta: 'View payment gateways',
     href: '/plugins'
   }
@@ -193,10 +193,10 @@ export default function SaaSMarketing() {
         source: 'marketing_demo_modal',
         createdAt: new Date().toISOString()
       });
-      window.location.href = 'https://demo.tripbone.com';
+      window.location.href = `https://demo.rezmatix.com`;
     } catch (err) {
       console.error('Error saving lead:', err);
-      window.location.href = 'https://demo.tripbone.com';
+      window.location.href = `https://demo.rezmatix.com`;
     } finally {
       setSubmittingLead(false);
       setShowDemoModal(false);
@@ -210,23 +210,7 @@ export default function SaaSMarketing() {
       destination: '/signup',
       section: 'savings_calculator'
     });
-    const hostname = window.location.hostname;
-    const port = window.location.port ? `:${window.location.port}` : '';
-    const isAiStudioPlatform =
-      hostname.includes('run.app') ||
-      hostname.includes('ai.studio') ||
-      hostname.includes('aistudio.google.com') ||
-      hostname.includes('vercel.app') ||
-      hostname.includes('web.app') ||
-      hostname.includes('firebaseapp.com');
-
-    if (isAiStudioPlatform) {
-      window.location.href = '/signup';
-    } else {
-      window.location.href = hostname === 'localhost'
-        ? `http://app.localhost${port}/signup`
-        : 'https://app.tripbone.com/signup';
-    }
+    window.location.href = '/signup';
   };
 
   const toggleFaq = (index: number) => {
@@ -270,23 +254,23 @@ export default function SaaSMarketing() {
   const faqs = [
     {
       q: 'Can you migrate my existing tours from Viator, GetYourGuide, or my old website?',
-      a: "Yes! With Tripbone's 1-Click OTA Importer, you can paste any Viator, GetYourGuide, or website URL to extract your photos, itineraries, inclusions, and pricing in seconds. Or request our Free 24-Hour Done-For-You Migration and our team will set up your top 5 tours for you."
+      a: "Yes! With Rezmatix's 1-Click OTA Importer, you can paste any Viator, GetYourGuide, or website URL to extract your photos, itineraries, inclusions, and pricing in seconds. Or request our Free 24-Hour Done-For-You Migration and our team will set up your top 5 tours for you."
     },
     {
-      q: 'How does Tripbone compare to FareHarbor, Bokun, or Rezdy?',
-      a: 'FareHarbor charges up to 6% booking fees and holds your payouts, while Bokun and Rezdy charge monthly fees plus transaction cuts and only give you embeddable widgets. Tripbone charges 0% commission, gives you a complete storefront + booking engine, and sends 100% of funds directly to your own payment gateway.'
+      q: 'How does Rezmatix compare to FareHarbor, Bokun, or Rezdy?',
+      a: 'FareHarbor charges up to 6% booking fees and holds your payouts, while Bokun and Rezdy charge monthly fees plus transaction cuts and only give you embeddable widgets. Rezmatix charges 0% commission, gives you a complete storefront + booking engine, and sends 100% of funds directly to your own payment gateway.'
     },
     {
       q: 'Can I sell both Tours and Car Rentals / Private Drivers on the same site?',
-      a: 'Yes. Tripbone includes both a native Tour & Activity Engine and a dedicated Car Rental & Charter Fleet Module (with self-drive or with-driver pricing, security deposits, and availability calendars) under one roof.'
+      a: 'Yes. Rezmatix includes both a native Tour & Activity Engine and a dedicated Car Rental & Charter Fleet Module (with self-drive or with-driver pricing, security deposits, and availability calendars) under one roof.'
     },
     {
-      q: 'What payment gateways does Tripbone support, and when do I get paid?',
-      a: 'Tripbone supports Bring-Your-Own-Payment-Gateway (BYOPG) with Stripe, Midtrans (QRIS, Virtual Accounts, Cards), Xendit, Razorpay, PayPal, Bank Transfer, and Pay on Arrival simultaneously. Every customer payment goes directly into your merchant account with 0% Tripbone cut.'
+      q: 'What payment gateways does Rezmatix support, and when do I get paid?',
+      a: 'Rezmatix supports Bring-Your-Own-Payment-Gateway (BYOPG) with Stripe, Midtrans (QRIS, Virtual Accounts, Cards), Xendit, Razorpay, PayPal, Bank Transfer, and Pay on Arrival simultaneously. Every customer payment goes directly into your merchant account with 0% Rezmatix cut.'
     },
     {
       q: "Why shouldn't I just build my own website with WordPress or AI coding tools?",
-      a: 'Building a landing page is easy, but maintaining live payment webhooks, multi-currency checkout, PDF voucher & invoice engines, digital liability waivers, OTA email extraction, and custom domain SSL takes months of engineering. Tripbone gives you a production-tested booking system in 2 minutes.'
+      a: 'Building a landing page is easy, but maintaining live payment webhooks, multi-currency checkout, PDF voucher & invoice engines, digital liability waivers, OTA email extraction, and custom domain SSL takes months of engineering. Rezmatix gives you a production-tested booking system in 2 minutes.'
     },
     {
       q: 'Is there a free trial available?',
@@ -316,10 +300,10 @@ export default function SaaSMarketing() {
   return (
     <>
       <Helmet>
-        <title>Tripbone - Direct Booking Infrastructure for Tour Operators</title>
+        <title>Rezmatix - Direct Booking Infrastructure for Tour Operators</title>
         <meta
           name="description"
-          content="Tripbone is the 0%-commission direct booking platform for tour operators and car rental fleets with instant mobile checkout, WhatsApp dispatch, and AI itinerary tools."
+          content="Rezmatix is the 0%-commission direct booking platform for tour operators and car rental fleets with instant mobile checkout, WhatsApp dispatch, and AI itinerary tools."
         />
         <meta name="keywords" content="tour operator software, travel saas, custom booking engine, ai website builder" />
       </Helmet>
@@ -431,7 +415,7 @@ export default function SaaSMarketing() {
                     {brandLogo ? (
                       <img
                         src={brandLogo}
-                        alt={globalBrand?.platformName || 'Tripbone'}
+                        alt={globalBrand?.platformName || 'Rezmatix'}
                         className="w-16 h-16 object-contain select-none"
                       />
                     ) : (
@@ -686,7 +670,7 @@ export default function SaaSMarketing() {
         {/* --- 3. ASYMMETRIC EXPO.DEV BENTO SHOWCASE GRID --- */}
         <section id="features" className="py-4 sm:py-6 px-4 sm:px-6 lg:px-8">
           <div className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Left Tall Card: Tripbone OS */}
+            {/* Left Tall Card: Rezmatix OS */}
             <div className="lg:col-span-5 soc-bento p-8 sm:p-10 flex flex-col items-center justify-between text-center min-h-[460px]">
               <div className="flex-1 flex items-center justify-center w-full py-6">
                 <div className="relative w-44 h-44 rounded-[44px] bg-gradient-to-br from-[#0A0A0B] via-[#1E293B] to-[#0D74CE] shadow-[0_24px_50px_-18px_rgba(15,23,42,0.35)] flex items-center justify-center">
@@ -698,7 +682,7 @@ export default function SaaSMarketing() {
 
               <div className="space-y-4">
                 <h3 className="soc-display text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-[#0A0A0B]">
-                  Tripbone OS
+                  Rezmatix OS
                 </h3>
                 <p className="text-[15.5px] text-[#525866] max-w-[260px] mx-auto leading-snug">
                   Built for tour operators &amp; fleets. 0% booking commission.
@@ -974,7 +958,7 @@ export default function SaaSMarketing() {
                       <p className="font-semibold text-[#0A0A0B]">Stripe Direct</p>
                     </div>
                     <div>
-                      <p className="text-[#6B7280]">Tripbone Fee</p>
+                      <p className="text-[#6B7280]">Rezmatix Fee</p>
                       <p className="font-mono font-semibold text-[#0D74CE] tabular-nums">$0.00 (0%)</p>
                     </div>
                   </div>
@@ -1000,7 +984,7 @@ export default function SaaSMarketing() {
               <div className="lg:col-span-4 flex justify-center -mb-6">
                 <img
                   src="https://i.ibb.co.com/200fvQDY/iphone-17-pro-max-flat-mockup.png"
-                  alt="Tripbone Mobile Storefront Preview"
+                  alt="Rezmatix Mobile Storefront Preview"
                   referrerPolicy="no-referrer"
                   className="w-[245px] sm:w-[270px] h-auto object-contain select-none drop-shadow-[0_18px_36px_rgba(15,23,42,0.18)]"
                 />
@@ -1063,7 +1047,7 @@ export default function SaaSMarketing() {
                           <span className="text-[#9CA3AF]">0:08</span> 3DS card verified via Stripe
                         </p>
                         <p className="bg-[#0D74CE] text-white px-2 py-1 rounded">
-                          <span className="text-white/75">0:09</span> Tripbone commission: $0.00
+                          <span className="text-white/75">0:09</span> Rezmatix commission: $0.00
                         </p>
                         <p className="text-[#525866]">
                           <span className="text-[#9CA3AF]">T+1</span> Settled to operator bank
@@ -1087,7 +1071,7 @@ export default function SaaSMarketing() {
                   Keep 100% of every booking
                 </h2>
                 <p className="text-[14.5px] text-[#525866]">
-                  Estimate how much stays in your bank when switching from OTAs to Tripbone BYOPG.
+                  Estimate how much stays in your bank when switching from OTAs to Rezmatix BYOPG.
                 </p>
               </div>
 
@@ -1255,7 +1239,7 @@ export default function SaaSMarketing() {
               <div className="max-w-xl space-y-2">
                 <p className="soc-eyebrow">Live production storefronts</p>
                 <h2 className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.032em] leading-[1.08] text-[#0A0A0B]">
-                  Built with Tripbone
+                  Built with Rezmatix
                 </h2>
               </div>
               <Link
@@ -1306,7 +1290,7 @@ export default function SaaSMarketing() {
                             {item.location || 'Global Operations'} · {item.category || 'Tours & Excursions'}
                           </p>
                           <p className="text-[13px] text-[#525866] leading-relaxed line-clamp-2">
-                            {item.description || 'Verified Tripbone partner website.'}
+                            {item.description || 'Verified Rezmatix partner website.'}
                           </p>
                         </div>
                         <a
@@ -1387,7 +1371,7 @@ export default function SaaSMarketing() {
           </div>
         </section>
 
-        {/* --- 9. CLEAN COMPARISON TABLE (Legacy OTAs vs Tripbone) --- */}
+        {/* --- 9. CLEAN COMPARISON TABLE (Legacy OTAs vs Rezmatix) --- */}
         <section className="py-12 px-4 sm:px-6 lg:px-8">
           <div className="max-w-[1200px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="soc-bento p-8 sm:p-10 text-left">
@@ -1413,7 +1397,7 @@ export default function SaaSMarketing() {
 
             <div className="soc-card p-8 sm:p-10 text-left">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="soc-display text-[22px] font-semibold text-[#0A0A0B]">The Tripbone Platform</h3>
+                <h3 className="soc-display text-[22px] font-semibold text-[#0A0A0B]">The Rezmatix Platform</h3>
                 <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#0D74CE]">0% Fee</span>
               </div>
               <ul className="space-y-3.5">
@@ -1544,7 +1528,7 @@ export default function SaaSMarketing() {
                   Access Live Interactive Demo
                 </h3>
                 <p className="text-[#525866] text-xs mt-1.5">
-                  See how Tripbone provisions complete multi-tenant websites in under 2 minutes.
+                  See how Rezmatix provisions complete multi-tenant websites in under 2 minutes.
                 </p>
               </div>
 
@@ -1700,7 +1684,7 @@ export default function SaaSMarketing() {
                       We&rsquo;ll Migrate Your Tours for Free in 24 Hours
                     </h3>
                     <p className="text-[#525866] text-xs mt-1.5 leading-relaxed">
-                      Paste your Viator, GetYourGuide, TripAdvisor, Instagram, or current website link. We&rsquo;ll build your ready-to-book Tripbone storefront with 0% commission.
+                      Paste your Viator, GetYourGuide, TripAdvisor, Instagram, or current website link. We&rsquo;ll build your ready-to-book Rezmatix storefront with 0% commission.
                     </p>
                   </div>
 

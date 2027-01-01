@@ -118,7 +118,7 @@ export function formatRentalTemplate(
   const rental = booking.rentalDetails;
   const isSelfDrive = rental?.serviceMode === 'self_drive';
   const currency = settings?.currency || 'USD';
-  const companyName = settings?.siteName || 'Tripbone Rental';
+  const companyName = settings?.siteName || 'Rezmatix Rental';
   const supportPhone = settings?.whatsappNumber || settings?.supportPhone || '+6281234567890';
   const totalAmount = booking.totalAmount || 0;
   const depositAmount = rental?.depositPaidAmount || (rental?.securityDeposit ? rental.securityDeposit : 0);
@@ -146,7 +146,7 @@ export function formatRentalTemplate(
     ? `✅ *Deposit Status:* Vehicle check-in completed. Any remaining deposit balance is processed as per handover policy.`
     : `We truly appreciate your patronage and hope your journey was smooth and memorable.`;
 
-  const reviewLink = additionalData?.reviewLink || settings?.googleReviewUrl || settings?.tripadvisorUrl || `https://${settings?.customDomain || 'tripbone.com'}/reviews`;
+  const reviewLink = additionalData?.reviewLink || settings?.googleReviewUrl || settings?.tripadvisorUrl || `https://${settings?.customDomain || 'rezmatix.com'}/reviews`;
 
   const placeholders: Record<string, string> = {
     '{customer_name}': booking.customerData?.fullName || 'Valued Guest',

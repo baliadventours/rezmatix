@@ -158,7 +158,7 @@ export default function DesignFeatures() {
             <span className="text-[#0A0A0B]/46">Launch your branded storefront</span> in minutes.
           </h2>
           <p className="text-[15.5px] text-[#0A0A0B]/65 mb-8">
-            Preview live operator storefronts built on Tripbone or start your free trial today.
+            Preview live operator storefronts built on Rezmatix or start your free trial today.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link to="/pricing" className="soc-capsule-brand px-7 py-3.5 text-[14px]">

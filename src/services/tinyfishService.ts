@@ -25,7 +25,7 @@ interface CompetitorRateResult {
 
 /**
  * Normalizes and sanitizes extracted tour data to ensure strict compliance
- * with Tripbone Tour schema and Firestore guidelines (no undefined fields).
+ * with Rezmatix Tour schema and Firestore guidelines (no undefined fields).
  */
 function sanitizeTourData(extracted: any, originalUrl: string): Partial<Tour> {
   const safeTitle = String(extracted.title || 'Imported Adventure Experience').trim();
@@ -292,13 +292,13 @@ export async function extractTourFromUrl(
     }
   }
 
-  // Step 3: Parse extracted web contents into Tripbone Tour schema via Gemini
+  // Step 3: Parse extracted web contents into Rezmatix Tour schema via Gemini
   try {
     const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
     const { GoogleGenAI } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: geminiKey });
 
-    const prompt = `You are Tripbone's Tour Extraction Engine. 
+    const prompt = `You are Rezmatix's Tour Extraction Engine. 
 The user provided a live travel/tour URL: "${url}".
 ${pageMarkdown.length > 100 ? `Here is the extracted content from the webpage:
 """

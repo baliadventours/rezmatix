@@ -207,7 +207,7 @@ export const PLUGINS_REGISTRY: TripbonePlugin[] = [
     configureTarget: { menu: 'payment-settings' }
   },
 
-  // ─── AI & AUTOMATION (TRIPBONE SPECIALTIES) ───
+  // ─── AI & AUTOMATION (REZMATIX SPECIALTIES) ───
   {
     id: 'gemini_ai_magic',
     name: 'AI Tour Magic (Gemini Flash)',

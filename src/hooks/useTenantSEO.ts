@@ -4,11 +4,11 @@ import { useTenant } from '../lib/TenantContext';
 import { useSettings } from '../lib/SettingsContext';
 
 function deriveBrandFromHostname(hostname: string): string {
-  if (!hostname) return 'Tripbone';
+  if (!hostname) return 'Rezmatix';
   const clean = hostname.replace(/^www\./i, '').split(':')[0].trim().toLowerCase();
   const namePart = clean.split('.')[0]; // e.g. smartbalitours or baliwanderlust
   if (!namePart || namePart === 'localhost' || namePart === 'tripbone' || namePart === '127' || namePart === 'app') {
-    return 'Tripbone';
+    return 'Rezmatix';
   }
 
   const knownBrands: Record<string, string> = {
@@ -37,9 +37,9 @@ export function useTenantSEO() {
 
     const hostname = window.location.hostname;
     const derivedBrand = deriveBrandFromHostname(hostname);
-    const isCustomDomain = derivedBrand !== 'Tripbone';
+    const isCustomDomain = derivedBrand !== 'Rezmatix';
 
-    const siteName = settings?.siteName || tenant?.companyName || (isCustomDomain ? derivedBrand : (globalBrand?.platformName || globalSEO?.siteName || 'Tripbone'));
+    const siteName = settings?.siteName || tenant?.companyName || (isCustomDomain ? derivedBrand : (globalBrand?.platformName || globalSEO?.siteName || 'Rezmatix'));
     const siteDescription = settings?.metaDescription || settings?.siteDescription || (tenant as any)?.description || 
         (!isMaster || isCustomDomain ? `Explore amazing tours and travel packages curated by ${siteName}. Book directly online with instant confirmation.` : (globalBrand?.tagline || globalSEO?.description));
     const siteKeywords = settings?.siteKeywords || globalSEO?.keywords || '';
@@ -47,7 +47,7 @@ export function useTenantSEO() {
 
     let title = siteName;
     if (isMaster && !isCustomDomain) {
-      title = globalSEO?.title || (globalBrand?.platformName ? `${globalBrand.platformName} - All-in-One AI Tour Operator Software & Website Builder` : 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder');
+      title = globalSEO?.title || (globalBrand?.platformName ? `${globalBrand.platformName} - All-in-One AI Tour Operator Software & Website Builder` : 'Rezmatix.com - All-in-One AI Tour Operator Software & Website Builder');
     } else {
       const isTourDetail = location.pathname.startsWith('/tour/');
       if (location.pathname === '/') {

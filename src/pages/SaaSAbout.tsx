@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 
 export default function SaaSAbout() {
   const { settings } = useSettings();
-  const siteName = settings?.siteName || 'Tripbone';
+  const siteName = settings?.siteName || 'Rezmatix';
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -36,7 +36,7 @@ export default function SaaSAbout() {
     <div className="bg-[#FFFFFF] text-[#0A0A0B]">
       <Helmet>
         <title>{`Our Story & Vision | ${siteName}`}</title>
-        <meta name="description" content="Discover the story behind Tripbone: a tour booking platform built by travel industry veterans for operators demanding direct ownership." />
+        <meta name="description" content="Discover the story behind Rezmatix: a tour booking platform built by travel industry veterans for operators demanding direct ownership." />
       </Helmet>
 
       {/* Atmospheric Editorial Hero */}
@@ -68,7 +68,7 @@ export default function SaaSAbout() {
               <div>
                 <p className="soc-eyebrow mb-3">Our Origin</p>
                 <h2 className="soc-display text-[30px] sm:text-[40px] font-semibold text-[#0A0A0B] tracking-[-0.03em] leading-[1.1]" style={{ textWrap: 'balance' }}>
-                  <span className="text-[#0A0A0B]/46">Why we built</span> Tripbone.
+                  <span className="text-[#0A0A0B]/46">Why we built</span> Rezmatix.
                 </h2>
               </div>
 
@@ -80,7 +80,7 @@ export default function SaaSAbout() {
                   Our weeks were consumed by fragile website plugins, scattered spreadsheets, double-booking emergencies, and endless manual WhatsApp threads with drivers. Meanwhile, centralized marketplaces demanded up to <strong className="font-semibold text-[#0A0A0B] tabular-nums">25% of revenue</strong> per booking.
                 </p>
                 <p>
-                  Existing booking software felt dated and disconnected from field realities. So we engineered <strong className="font-semibold text-[#0A0A0B]">Tripbone</strong> to act as a reliable digital backbone—quietly powering your storefront, domain, and guest relationships under your own brand.
+                  Existing booking software felt dated and disconnected from field realities. So we engineered <strong className="font-semibold text-[#0A0A0B]">Rezmatix</strong> to act as a reliable digital backbone—quietly powering your storefront, domain, and guest relationships under your own brand.
                 </p>
               </div>
 
@@ -123,7 +123,7 @@ export default function SaaSAbout() {
                   </div>
                   <div>
                     <div className="font-semibold text-white text-[14px]">Bali Tour Operators</div>
-                    <div className="text-[12px] text-white/55">Creators of Tripbone</div>
+                    <div className="text-[12px] text-white/55">Creators of Rezmatix</div>
                   </div>
                 </div>
               </div>
@@ -170,7 +170,7 @@ export default function SaaSAbout() {
           <div className="text-center max-w-2xl mx-auto mb-14">
             <p className="soc-eyebrow mb-3">Philosophy</p>
             <h2 className="soc-display text-[32px] sm:text-[44px] font-semibold text-[#0A0A0B] tracking-[-0.03em] leading-[1.08]" style={{ textWrap: 'balance' }}>
-              <span className="text-[#0A0A0B]/46">The principles</span> behind Tripbone.
+              <span className="text-[#0A0A0B]/46">The principles</span> behind Rezmatix.
             </h2>
             <p className="mt-4 text-[16px] text-[#0A0A0B]/65">
               Independent infrastructure designed for direct operator ownership.
@@ -219,7 +219,7 @@ export default function SaaSAbout() {
               Our Golden Rule
             </p>
             <p className="soc-display text-[20px] sm:text-[26px] font-medium text-white/95 leading-[1.4] max-w-3xl mx-auto" style={{ textWrap: 'balance' }}>
-              &ldquo;If a software feature isn&apos;t useful to a tour operator guiding a group in the field with limited signal, it doesn&apos;t belong in Tripbone.&rdquo;
+              &ldquo;If a software feature isn&apos;t useful to a tour operator guiding a group in the field with limited signal, it doesn&apos;t belong in Rezmatix.&rdquo;
             </p>
           </div>
         </div>

@@ -234,8 +234,8 @@ export const CommunicationManager: React.FC<CommunicationManagerProps> = ({ init
       const defaults: CommunicationSettings = {
         id: 'settings',
         emailProvider: 'resend',
-        senderEmail: 'booking@tripbone.com',
-        senderName: 'Tripbone Bookings',
+        senderEmail: 'booking@rezmatix.com',
+        senderName: 'Rezmatix Bookings',
         adminNotificationEmail: import.meta.env.VITE_ADMIN_EMAIL || 'baliadventours@gmail.com',
         adminNotificationPhone: '+628123456789',
         whatsappEnabled: false,
@@ -371,7 +371,7 @@ export const CommunicationManager: React.FC<CommunicationManagerProps> = ({ init
             <p><strong>Configured Provider:</strong> ${settings.emailProvider.toUpperCase()}</p>
             <p><strong>Sender Email:</strong> ${settings.senderEmail}</p>
             <p><strong>Recipient:</strong> ${targetEmail}</p>
-            <p style="color: #64748b; font-size: 13px;">Sent from your Tripbone Admin Panel at ${new Date().toLocaleString()}</p>
+            <p style="color: #64748b; font-size: 13px;">Sent from your Rezmatix Admin Panel at ${new Date().toLocaleString()}</p>
           </div>`,
           type: 'test'
         })
@@ -574,7 +574,7 @@ export const CommunicationManager: React.FC<CommunicationManagerProps> = ({ init
         },
         body: JSON.stringify({
           receiver: phoneToUse,
-          customMessage: whapiTestMessage.trim() || 'Hello! Automated test message from Tripbone.',
+          customMessage: whapiTestMessage.trim() || 'Hello! Automated test message from Rezmatix.',
           provider: 'wautomation',
           wautomationApiKey: settings.wautomationApiKey,
           wautomationBaseUrl: settings.wautomationBaseUrl || 'https://wautomation.ai.studio',
@@ -1779,7 +1779,7 @@ export const CommunicationManager: React.FC<CommunicationManagerProps> = ({ init
                     type={showGeminiKey ? "text" : "password"}
                     value={settings.geminiApiKey || ''}
                     onChange={e => setSettings({ ...settings, geminiApiKey: e.target.value })}
-                    placeholder="AIzaSy... (leave blank to use Tripbone Platform Engine)"
+                    placeholder="AIzaSy... (leave blank to use Rezmatix Platform Engine)"
                     className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   {!settings.geminiApiKey?.trim() && (
@@ -1788,7 +1788,7 @@ export const CommunicationManager: React.FC<CommunicationManagerProps> = ({ init
                       <div className="space-y-0.5">
                         <p className="font-semibold text-emerald-900 text-xs">Platform Managed Gemini Engine: Active &amp; Ready</p>
                         <p className="text-[11px] text-emerald-700 leading-relaxed font-normal">
-                          All AI tools (1-Click Tour Builder, AI Itinerary Planner, Grounded Concierge, AI Proposal Builder, and Email Extractor) run using Tripbone&apos;s built-in Google Gemini engine. Enter a custom key only if you wish to use your own Google Cloud quotas.
+                          All AI tools (1-Click Tour Builder, AI Itinerary Planner, Grounded Concierge, AI Proposal Builder, and Email Extractor) run using Rezmatix&apos;s built-in Google Gemini engine. Enter a custom key only if you wish to use your own Google Cloud quotas.
                         </p>
                       </div>
                     </div>

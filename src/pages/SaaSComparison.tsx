@@ -194,12 +194,12 @@ export default function SaaSComparison() {
       <Helmet>
         <title>
           {matchedCompetitor
-            ? `Tripbone vs ${matchedCompetitor.name} | Direct Tour Booking Software Comparison`
-            : 'Tripbone vs Legacy Tour Booking Systems | Compare FareHarbor, Peek Pro & Bokun'}
+            ? `Rezmatix vs ${matchedCompetitor.name} | Direct Tour Booking Software Comparison`
+            : 'Rezmatix vs Legacy Tour Booking Systems | Compare FareHarbor, Peek Pro & Bokun'}
         </title>
         <meta
           name="description"
-          content={`Compare Tripbone against ${competitor.name}. Save thousands in booking fees with 0% commission option, AI website builder, and WhatsApp automation.`}
+          content={`Compare Rezmatix against ${competitor.name}. Save thousands in booking fees with 0% commission option, AI website builder, and WhatsApp automation.`}
         />
       </Helmet>
 
@@ -221,7 +221,7 @@ export default function SaaSComparison() {
             className="soc-display text-4xl sm:text-5xl md:text-[58px] font-semibold tracking-[-0.03em] text-[#0A0A0B] leading-[1.06] mb-6"
             style={{ textWrap: 'balance' }}
           >
-            <span className="text-[#0A0A0B]/46">Tripbone vs</span> {competitor.name}
+            <span className="text-[#0A0A0B]/46">Rezmatix vs</span> {competitor.name}
           </h1>
 
           <p className="text-[17px] sm:text-[18px] text-[#0A0A0B]/65 max-w-2xl mx-auto leading-relaxed">
@@ -240,7 +240,7 @@ export default function SaaSComparison() {
               </div>
               <div>
                 <h2 className="soc-display text-[22px] font-semibold tracking-[-0.02em] text-[#0A0A0B]">Annual Commission Savings Calculator</h2>
-                <p className="text-[13.5px] text-[#0A0A0B]/60">Estimate how much revenue stays with your business when switching to Tripbone</p>
+                <p className="text-[13.5px] text-[#0A0A0B]/60">Estimate how much revenue stays with your business when switching to Rezmatix</p>
               </div>
             </div>
 
@@ -301,7 +301,7 @@ export default function SaaSComparison() {
                   <span className="text-[13px] font-medium text-white/60 block mt-2">retained every year</span>
                 </div>
                 <p className="text-[13px] text-white/65 leading-relaxed pt-4 border-t border-dashed border-white/15">
-                  Instead of paying <span className="text-white font-semibold font-mono tabular-nums">${Math.round(competitorFeeAmount * 12).toLocaleString()}/yr</span> in fees on {competitor.name}, you pay flat monthly pricing on Tripbone.
+                  Instead of paying <span className="text-white font-semibold font-mono tabular-nums">${Math.round(competitorFeeAmount * 12).toLocaleString()}/yr</span> in fees on {competitor.name}, you pay flat monthly pricing on Rezmatix.
                 </p>
               </div>
             </div>
@@ -317,7 +317,7 @@ export default function SaaSComparison() {
             <h2 className="soc-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[#0A0A0B] mb-3" style={{ textWrap: 'balance' }}>
               <span className="text-[#0A0A0B]/46">Side-by-side</span> comparison
             </h2>
-            <p className="text-[#0A0A0B]/65 text-[15.5px]">How Tripbone compares against traditional tour booking software</p>
+            <p className="text-[#0A0A0B]/65 text-[15.5px]">How Rezmatix compares against traditional tour booking software</p>
           </div>
 
           <div className="soc-card overflow-hidden">
@@ -327,7 +327,7 @@ export default function SaaSComparison() {
                   <tr className="border-b border-[#0A0A0B]/[0.08] bg-[#F8F9FB]">
                     <th className="py-5 px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0B]/50 w-1/3">Capability</th>
                     <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#0A5EA8] bg-[#F1F3F5] border-x border-[#0D74CE]/15 w-1/3 text-center">
-                      {globalBrand?.platformName || 'Tripbone'}
+                      {globalBrand?.platformName || 'Rezmatix'}
                     </th>
                     <th className="py-5 px-6 soc-display text-[15px] font-semibold text-[#0A0A0B]/60 w-1/3 text-center">
                       {competitor.name}
@@ -461,7 +461,7 @@ export default function SaaSComparison() {
               </div>
               <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">1. Eliminate high guest booking fees</h3>
               <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
-                Legacy platforms add a 6% fee onto your guest&apos;s total price at checkout. On a $500 private tour booking, that adds $30 in unnecessary fees that lower conversion. With Tripbone, keep 100% of your ticket sales.
+                Legacy platforms add a 6% fee onto your guest&apos;s total price at checkout. On a $500 private tour booking, that adds $30 in unnecessary fees that lower conversion. With Rezmatix, keep 100% of your ticket sales.
               </p>
             </div>
 
@@ -481,7 +481,7 @@ export default function SaaSComparison() {
               </div>
               <h3 className="soc-display text-[19px] font-semibold text-[#0A0A0B] mb-2.5">3. Automated WhatsApp dispatch bot</h3>
               <p className="text-[14px] text-[#0A0A0B]/65 leading-relaxed">
-                Most modern travelers coordinate tours on WhatsApp rather than email. Tripbone sends booking vouchers, hotel pickup coordinates, and driver details straight to WhatsApp.
+                Most modern travelers coordinate tours on WhatsApp rather than email. Rezmatix sends booking vouchers, hotel pickup coordinates, and driver details straight to WhatsApp.
               </p>
             </div>
 
@@ -508,7 +508,7 @@ export default function SaaSComparison() {
             <span className="text-[#0A0A0B]/46">Switch with</span> zero disruption.
           </h2>
           <p className="text-[#0A0A0B]/65 text-[15.5px] max-w-xl mx-auto mb-8 leading-relaxed">
-            Run Tripbone alongside your current software for 7 days. Our migration team transfers your catalog so live bookings continue uninterrupted.
+            Run Rezmatix alongside your current software for 7 days. Our migration team transfers your catalog so live bookings continue uninterrupted.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link to="/signup" className="w-full sm:w-auto soc-capsule-brand px-7 py-3.5 text-[14px] justify-center">

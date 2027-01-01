@@ -83,12 +83,12 @@ self.addEventListener('fetch', (e) => {
 
 // Listen to Background Messages or VAPID Push Notifications
 self.addEventListener('push', (e) => {
-  let data = { title: 'Tripbone Alert', body: 'New travel activity update!' };
+  let data = { title: 'Rezmatix Alert', body: 'New travel activity update!' };
   if (e.data) {
     try {
       data = e.data.json();
     } catch (err) {
-      data = { title: 'Tripbone Alert', body: e.data.text() };
+      data = { title: 'Rezmatix Alert', body: e.data.text() };
     }
   }
 

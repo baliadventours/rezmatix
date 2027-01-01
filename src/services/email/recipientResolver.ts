@@ -83,7 +83,7 @@ export async function resolveEmailConfig(tenantId?: string | null): Promise<Emai
       }
     }
 
-    let tenantUrl = process.env.VITE_APP_URL || "https://app.tripbone.com";
+    let tenantUrl = process.env.VITE_APP_URL || "https://app.rezmatix.com";
     if (!tenantUrl.startsWith("http")) tenantUrl = "https://" + tenantUrl;
     tenantUrl = tenantUrl.replace(/\/$/, "");
 
@@ -151,7 +151,7 @@ export async function resolveEmailConfig(tenantId?: string | null): Promise<Emai
     resolvedSenderEmail = (globalSettings?.senderEmail || process.env.SENDER_EMAIL || globalSettings?.supportEmail || 'onboarding@resend.dev').trim();
   }
   if (!resolvedSenderName) {
-    resolvedSenderName = (globalSettings?.senderName || process.env.SENDER_NAME || globalSettings?.siteName || 'Tripbone').trim();
+    resolvedSenderName = (globalSettings?.senderName || process.env.SENDER_NAME || globalSettings?.siteName || 'Rezmatix').trim();
   }
 
   // For Resend: if sender is generic gmail or unverified, fallback to SENDER_EMAIL or onboarding@resend.dev so delivery succeeds
@@ -160,7 +160,7 @@ export async function resolveEmailConfig(tenantId?: string | null): Promise<Emai
       resolvedSenderEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
     }
     if (!resolvedSenderName) {
-      resolvedSenderName = 'Tripbone';
+      resolvedSenderName = 'Rezmatix';
     }
   }
 
@@ -176,7 +176,7 @@ export async function resolveEmailConfig(tenantId?: string | null): Promise<Emai
 
   // The provider is strictly what the tenant chose, or what DEFAULT_EMAIL_PROVIDER dictates.
   // We no longer forcefully auto-upgrade the provider based on environment variables,
-  // to ensure Tripbone SaaS can use Mailjet while tenants use something else.
+  // to ensure Rezmatix SaaS can use Mailjet while tenants use something else.
 
   return {
     ...globalSettings,

@@ -88,7 +88,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
             iconName: 'CreditCard',
             content: `
               <div class="space-y-6 text-sm leading-relaxed">
-                <p class="text-[#6E6E73] dark:text-slate-400 font-medium">Tripbone supports multiple payment integrations to collect automated bookings instantly.</p>
+                <p class="text-[#6E6E73] dark:text-slate-400 font-medium">Rezmatix supports multiple payment integrations to collect automated bookings instantly.</p>
                 <div class="border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#0B0D11] rounded-2xl p-6 space-y-3">
                   <h3 class="text-base font-semibold text-emerald-600 dark:text-emerald-400">Stripe Integration</h3>
                   <p class="text-xs text-[#6E6E73] dark:text-slate-400">Retrieve Publishable Key and Secret Key from Stripe Dashboard. Enter them in Payment Settings to enable credit card payments.</p>
@@ -105,7 +105,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
             content: `
               <div class="space-y-6 text-sm leading-relaxed">
                 <h3>Connecting Your Custom Domain</h3>
-                <p>Go to <strong>Settings &rarr; Domain Setup</strong>. Point your CNAME record to <code>cname.tripbone.com</code>. SSL certificates will be auto-provisioned!</p>
+                <p>Go to <strong>Settings &rarr; Domain Setup</strong>. Point your CNAME record to <code>cname.rezmatix.com</code>. SSL certificates will be auto-provisioned!</p>
               </div>
             `
           }
@@ -258,7 +258,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
       content: (
         <div className="space-y-6 text-sm leading-relaxed">
           <p className="text-gray-600 dark:text-gray-400 font-medium">
-            Tripbone supports multiple payment integrations to collect automated bookings instantly. Ensure you retrieve correct keys from your respective merchant accounts.
+            Rezmatix supports multiple payment integrations to collect automated bookings instantly. Ensure you retrieve correct keys from your respective merchant accounts.
           </p>
 
           {/* Stripe */}
@@ -493,7 +493,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
             <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex gap-3 text-xs text-amber-700 dark:text-amber-400 font-medium">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Note:</strong> OpenWA is a self-hosted third-party automation tool utilizing browser automation (Puppeteer). Deploying, maintaining, and licensing OpenWA is <strong>entirely separate</strong> from Tripbone's SaaS platform scope. Installation is the sole responsibility of the tenant.
+                <strong>Note:</strong> OpenWA is a self-hosted third-party automation tool utilizing browser automation (Puppeteer). Deploying, maintaining, and licensing OpenWA is <strong>entirely separate</strong> from Rezmatix's SaaS platform scope. Installation is the sole responsibility of the tenant.
               </span>
             </div>
 
@@ -525,7 +525,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
               </div>
               <div className="flex items-start gap-1.5">
                 <span className="font-bold text-emerald-600">Step 4:</span>
-                <span>In Tripbone Central Console &rarr; Integrations, insert your self-hosted API endpoint URL (e.g., <code>http://[vps-ip]:8080</code>) and authentication security key.</span>
+                <span>In Rezmatix Central Console &rarr; Integrations, insert your self-hosted API endpoint URL (e.g., <code>http://[vps-ip]:8080</code>) and authentication security key.</span>
               </div>
             </div>
           </div>
@@ -573,7 +573,7 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
       content: (
         <div className="space-y-6 text-sm leading-relaxed">
           <p className="text-gray-600 dark:text-gray-400 font-medium">
-            Learn how to remove the default <code>*.tripbone.com</code> subdomain and publish your storefront on your personal custom domain.
+            Learn how to remove the default <code>*.rezmatix.com</code> subdomain and publish your storefront on your personal custom domain.
           </p>
 
           {/* CNAME setup */}
@@ -596,12 +596,12 @@ export default function SaaSKnowledgeBase({ isDarkMode, isSuperAdmin = false }: 
                 <div className="grid grid-cols-3 gap-2">
                   <span className="text-emerald-400 font-semibold">CNAME</span>
                   <span>tours</span>
-                  <span>cname.tripbone.com</span>
+                  <span>cname.rezmatix.com</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <span className="text-emerald-400 font-semibold">CNAME</span>
                   <span>www</span>
-                  <span>cname.tripbone.com</span>
+                  <span>cname.rezmatix.com</span>
                 </div>
               </div>
 

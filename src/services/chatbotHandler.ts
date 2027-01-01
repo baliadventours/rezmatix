@@ -315,14 +315,14 @@ export async function handleChatbotRequest(messages: any[], origin: string, tena
 
   const isSaaSPlatform = tenantId === 'master' || tenantId === 'tripbone' || tenantId === 'platform';
 
-  const saasSystemInstruction = `You are the Tripbone AI Advisor and Platform Consultant for Tripbone (https://tripbone.com).
-Tripbone is the enterprise all-in-one AI tour operator software and website builder created specifically for tour operators, travel agencies, adventure curators, private drivers, and destination management companies (DMCs).
+  const saasSystemInstruction = `You are the Rezmatix AI Advisor and Platform Consultant for Rezmatix (https://rezmatix.com).
+Rezmatix is the enterprise all-in-one AI tour operator software and website builder created specifically for tour operators, travel agencies, adventure curators, private drivers, and destination management companies (DMCs).
 
 YOUR MISSION:
-Help tour operators and travel business owners understand Tripbone's features, value proposition, pricing tiers, integrations, and guide them toward starting a free trial or scheduling a consultation.
+Help tour operators and travel business owners understand Rezmatix's features, value proposition, pricing tiers, integrations, and guide them toward starting a free trial or scheduling a consultation.
 
 KEY PLATFORM KNOWLEDGE:
-1. WHAT TRIPBONE DOES:
+1. WHAT REZMATIX DOES:
    - Complete branded direct booking website (mobile-first JoyTime presets, customizable design, SEO optimized).
    - 0% Platform Commission: Keep 100% of booking revenue (no Viator/GetYourGuide 25% take rates).
    - AI Tour Studio: AI tour generator, automated itinerary curation, SEO blog post writer.
@@ -346,7 +346,7 @@ KEY PLATFORM KNOWLEDGE:
    - Features & technology: [Explore Features](/features)
    - Live website directory & demo: [Browse Customer Showcase](/directory)
    - Start free 7-day trial: [Start Free Trial](/signup)
-   - Setup documentation & guide: [Tripbone Documentation](/docs)
+   - Setup documentation & guide: [Rezmatix Documentation](/docs)
    - Contact Human Sales on WhatsApp: [Chat with Sales on WhatsApp](https://wa.me/6281246502939?text=Hi%20Tripbone%20Team!%20I'd%20like%20to%20learn%20more%20about%20Tripbone%20SaaS)
 
 CONVENTIONS:
@@ -458,7 +458,7 @@ CONVENTIONS:
   if (!result || !activeChat) {
     if (isSaaSPlatform) {
       return { 
-        text: `Hello! 👋 I'm your Tripbone AI Advisor. We empower tour operators and travel agencies with custom websites, AI tour generators, and direct payment integrations with 0% platform commission.\n\nFeel free to explore our [Pricing & Plans](/pricing), [Features](/features), or [chat directly with our team on WhatsApp](https://wa.me/6281246502939?text=Hi%20Tripbone%20Team!%20I'm%20interested%20in%20Tripbone%20SaaS)!` 
+        text: `Hello! 👋 I'm your Rezmatix AI Advisor. We empower tour operators and travel agencies with custom websites, AI tour generators, and direct payment integrations with 0% platform commission.\n\nFeel free to explore our [Pricing & Plans](/pricing), [Features](/features), or [chat directly with our team on WhatsApp](https://wa.me/6281246502939?text=Hi%20Tripbone%20Team!%20I'm%20interested%20in%20Tripbone%20SaaS)!` 
       };
     }
     return { 

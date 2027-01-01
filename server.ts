@@ -693,7 +693,7 @@ export async function createServer() {
       // Get tenant's settings to find their support email address
       const adminDb = getAdminDb();
       const settingsDoc = await adminDb.collection('settings').doc(resolvedTenantId === 'global' ? 'general' : resolvedTenantId).get();
-      let recipientEmail = 'support@tripbone.com'; // fallback
+      let recipientEmail = 'support@rezmatix.com'; // fallback
       let siteName = 'Our Platform';
 
       if (settingsDoc.exists) {
@@ -947,7 +947,7 @@ export async function createServer() {
         };
 
         icsLines.push("BEGIN:VEVENT");
-        icsLines.push(`UID:booking-${b.id}@tripbone.com`);
+        icsLines.push(`UID:booking-${b.id}@rezmatix.com`);
         icsLines.push(`DTSTAMP:${nowFormatted}`);
         icsLines.push(`DTSTART:${formatIcsDate(isNaN(startDt.getTime()) ? new Date() : startDt)}`);
         icsLines.push(`DTEND:${formatIcsDate(isNaN(endDt.getTime()) ? new Date() : endDt)}`);
@@ -2817,6 +2817,7 @@ export async function createServer() {
       const emailLower = email.trim().toLowerCase();
       const superadminEmails = [
         'baliadventours@gmail.com',
+        'admin@rezmatix.com',
         'admin@tripbone.com',
         'kuotabox@gmail.com',
         (process.env.VITE_ADMIN_EMAIL || '').toLowerCase(),
@@ -3044,7 +3045,7 @@ export async function createServer() {
         try {
           const decodedToken = await admin.auth().verifyIdToken(idToken);
           const tokenEmail = (decodedToken.email || "").toLowerCase();
-          const isCallerSuperAdmin = ["baliadventours@gmail.com", "admin@tripbone.com", "kuotabox@gmail.com"].includes(tokenEmail);
+          const isCallerSuperAdmin = ["baliadventours@gmail.com", "admin@rezmatix.com", "admin@tripbone.com", "kuotabox@gmail.com"].includes(tokenEmail);
 
           if (isCallerSuperAdmin && adminEmail && adminEmail.toLowerCase() !== tokenEmail) {
             // SuperAdmin provisioning a workspace on behalf of a customer email
@@ -3734,7 +3735,7 @@ export async function createServer() {
         }
       };
 
-      const SUPERADMIN_EMAILS = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'];
+      const SUPERADMIN_EMAILS = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'admin@tripbone.com', 'kuotabox@gmail.com'];
       
       // 1. Fetch non-superadmin users for this tenant to delete Auth accounts
       try {
@@ -4512,11 +4513,11 @@ export async function createServer() {
       const txtValues = txtRecords.flat();
       const hasTxtVerification = txtValues.some(t => t.includes('vc-domain-verify'));
 
-      // Check if DNS matches edge IP (76.76.21.21 or 216.198.79.1) or Tripbone alias (*.tripbone.com)
+      // Check if DNS matches edge IP (76.76.21.21 or 216.198.79.1) or Rezmatix alias (*.rezmatix.com)
       const validIps = ['76.76.21.21', '76.76.21.22', '76.76.21.61', '76.76.21.98', '216.198.79.1'];
       const hasValidA = aRecords.some(ip => validIps.includes(ip) || ip.startsWith('76.76.21.') || ip.startsWith('216.198.'));
-      const hasValidCname = cnameRecords.some(c => c.includes('tripbone.com') || c.includes('vercel-dns.com'));
-      const hasValidWwwCname = wwwCnameRecords.some(c => c.includes('tripbone.com') || c.includes('vercel-dns.com'));
+      const hasValidCname = cnameRecords.some(c => c.includes('rezmatix.com') || c.includes('tripbone.com') || c.includes('vercel-dns.com'));
+      const hasValidWwwCname = wwwCnameRecords.some(c => c.includes('rezmatix.com') || c.includes('tripbone.com') || c.includes('vercel-dns.com'));
       const hasValidWwwA = wwwARecords.some(ip => validIps.includes(ip) || ip.startsWith('76.76.21.') || ip.startsWith('216.198.'));
 
       const dnsConnected = hasValidA || hasValidCname || hasValidWwwCname || hasValidWwwA;
@@ -4565,7 +4566,7 @@ export async function createServer() {
         vercelConfigured,
         vercelError,
         verificationToken,
-        expectedCname: '*.tripbone.com',
+        expectedCname: '*.rezmatix.com',
         expectedA: '76.76.21.21',
         expectedAltA: '216.198.79.1',
         checkedAt: new Date().toISOString()
@@ -4891,6 +4892,8 @@ export async function createServer() {
       if (
         host === "localhost" ||
         host.endsWith(".localhost") ||
+        host === "rezmatix.com" ||
+        host.endsWith(".rezmatix.com") ||
         host === "tripbone.com" ||
         host.endsWith(".tripbone.com") ||
         host.endsWith(".run.app")
@@ -5959,7 +5962,7 @@ export async function createServer() {
       const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
       const adminAuth = idToken ? await verifyAdmin(idToken) : { isAdmin: false };
       
-      const host = req.headers.host || 'app.tripbone.com';
+      const host = req.headers.host || 'app.rezmatix.com';
       const protocol = req.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
       const appOrigin = `${protocol}://${host}`;
 
@@ -6039,12 +6042,12 @@ export async function createServer() {
   app.get('/robots.txt', async (req: any, res: any) => {
     try {
       const forwardedHost = req.headers['x-forwarded-host'] || req.get?.('x-forwarded-host');
-      const hostHeader = req.get?.('host') || 'www.tripbone.com';
+      const hostHeader = req.get?.('host') || 'www.rezmatix.com';
       const rawHost = forwardedHost ? (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost).split(',')[0].trim() : hostHeader;
       const cleanHost = rawHost.split(':')[0].trim().toLowerCase();
       const baseOrigin = (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && !cleanHost.includes('run.app'))
         ? `https://${cleanHost}`
-        : 'https://www.tripbone.com';
+        : 'https://www.rezmatix.com';
 
       const robotsTxt = `# AI & Search Crawler Optimization
 User-agent: *
@@ -6075,7 +6078,7 @@ Sitemap: ${baseOrigin}/sitemap.xml
       return res.status(200).send(robotsTxt);
     } catch (e) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      return res.status(200).send('User-agent: *\nAllow: /\nSitemap: https://www.tripbone.com/sitemap.xml\n');
+      return res.status(200).send('User-agent: *\nAllow: /\nSitemap: https://www.rezmatix.com/sitemap.xml\n');
     }
   });
 
@@ -6084,12 +6087,12 @@ Sitemap: ${baseOrigin}/sitemap.xml
     try {
       const seo = await getSEOContent(req);
       const forwardedHost = req.headers['x-forwarded-host'] || req.get?.('x-forwarded-host');
-      const hostHeader = req.get?.('host') || 'www.tripbone.com';
+      const hostHeader = req.get?.('host') || 'www.rezmatix.com';
       const rawHost = forwardedHost ? (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost).split(',')[0].trim() : hostHeader;
       const cleanHost = rawHost.split(':')[0].trim().toLowerCase();
       const baseOrigin = (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && !cleanHost.includes('run.app'))
         ? `https://${cleanHost}`
-        : 'https://www.tripbone.com';
+        : 'https://www.rezmatix.com';
 
       const todayIso = new Date().toISOString().split('T')[0];
       const urls: Array<{ loc: string; priority: string; changefreq: string }> = [];
@@ -6114,7 +6117,7 @@ Sitemap: ${baseOrigin}/sitemap.xml
           });
         } catch {}
       } else {
-        // Master SaaS Sitemap (tripbone.com)
+        // Master SaaS Sitemap (rezmatix.com)
         const saasPaths = [
           '/',
           '/pricing',
@@ -6143,7 +6146,7 @@ Sitemap: ${baseOrigin}/sitemap.xml
       res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600');
       return res.status(200).send(xml);
     } catch (err) {
-      const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://www.tripbone.com/</loc><priority>1.0</priority></url>\n</urlset>`;
+      const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://www.rezmatix.com/</loc><priority>1.0</priority></url>\n</urlset>`;
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       return res.status(200).send(fallbackXml);
     }
@@ -6415,10 +6418,10 @@ Sitemap: ${baseOrigin}/sitemap.xml
         console.error("[SEO Prod Error]:", error);
         try {
           const fallbackSeo = {
-            title: 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder',
-            description: 'Tripbone is an enterprise multi-tenant SaaS platform for tour operators and agencies. Built with AI-powered trip planning, secure billing, and modern booking workflows.',
+            title: 'Rezmatix - All-in-One AI Tour Operator Software & Website Builder',
+            description: 'Rezmatix is an enterprise multi-tenant SaaS platform for tour operators and agencies. Built with AI-powered trip planning, secure billing, and modern booking workflows.',
             image: 'https://i.ibb.co.com/pvLCVYkM/ALAS-HARUM8-optimized.webp',
-            siteName: 'Tripbone',
+            siteName: 'Rezmatix',
             isProduct: false,
             isArticle: false,
             status: 'prod-error-fallback',

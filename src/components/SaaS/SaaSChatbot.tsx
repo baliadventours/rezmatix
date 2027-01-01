@@ -16,7 +16,7 @@ export default function SaaSChatbot() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'model',
-      parts: `Hi there! 👋 Welcome to **Tripbone SaaS**.\n\nI'm your Tripbone AI Advisor. I can help you explore:\n- **0% Commission Direct Booking Websites**\n- **AI Tour Studio & Itinerary Builder**\n- **BYOPG Payment Gateways** (Stripe, Midtrans, PayPal, etc.)\n- **Pricing Plans & 7-Day Free Trial**\n\nHow can I help you grow your tour business today?`
+      parts: `Hi there! 👋 Welcome to **Rezmatix SaaS**.\n\nI'm your Rezmatix AI Advisor. I can help you explore:\n- **0% Commission Direct Booking Websites**\n- **AI Tour Studio & Itinerary Builder**\n- **BYOPG Payment Gateways** (Stripe, Midtrans, PayPal, etc.)\n- **Pricing Plans & 7-Day Free Trial**\n\nHow can I help you grow your tour business today?`
     }
   ]);
   const [input, setInput] = useState('');
@@ -26,8 +26,8 @@ export default function SaaSChatbot() {
   const navigate = useNavigate();
 
   const suggestedActions = [
-    { label: "How does it work?", prompt: "How does Tripbone work for tour operators?" },
-    { label: "Pricing & Plans", prompt: "What are the pricing plans and features for Tripbone?" },
+    { label: "How does it work?", prompt: "How does Rezmatix work for tour operators?" },
+    { label: "Pricing & Plans", prompt: "What are the pricing plans and features for Rezmatix?" },
     { label: "Payment Gateways (BYOPG)", prompt: "How do payment gateways work? Can I use my own Stripe or PayPal?" },
     { label: "AI Tour Creator", prompt: "Tell me about the AI tour generator and importing from Viator." },
     { label: "Talk with Sales", prompt: "whatsapp" }
@@ -50,7 +50,7 @@ export default function SaaSChatbot() {
 
     if (textToSend === 'whatsapp') {
       const waNumber = '6281246502939';
-      const waText = encodeURIComponent("Hi Tripbone Team! I'm interested in Tripbone SaaS for my tour business. Can we talk?");
+      const waText = encodeURIComponent("Hi Rezmatix Team! I'm interested in Rezmatix SaaS for my tour business. Can we talk?");
       window.open(`https://wa.me/${waNumber}?text=${waText}`, '_blank');
       return;
     }
@@ -62,12 +62,12 @@ export default function SaaSChatbot() {
 
     try {
       const origin = window.location.origin;
-      // Pass 'master' so the server routes to Tripbone Platform Advisor persona
+      // Pass 'master' so the server routes to Rezmatix Platform Advisor persona
       const data = await handleChatbotRequest([...messages, userMessage], origin, 'master');
       setMessages(prev => [...prev, { role: 'model', parts: data.text }]);
     } catch (error: any) {
       console.error('SaaS Chatbot Error:', error);
-      const waLink = `https://wa.me/6281246502939?text=${encodeURIComponent("Hi Tripbone! I had a question about the platform.")}`;
+      const waLink = `https://wa.me/6281246502939?text=${encodeURIComponent("Hi Rezmatix! I had a question about the platform.")}`;
       setMessages(prev => [
         ...prev,
         {
@@ -103,7 +103,7 @@ export default function SaaSChatbot() {
                   <MessageSquare className="w-4 h-4 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm tracking-tight text-white">Tripbone Advisor</h3>
+                  <h3 className="font-semibold text-sm tracking-tight text-white">Rezmatix Advisor</h3>
                   <p className="text-[11px] text-white/60">Tour Operator Software Guide</p>
                 </div>
               </div>
@@ -208,7 +208,7 @@ export default function SaaSChatbot() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder="Ask anything about Tripbone..."
+                  placeholder="Ask anything about Rezmatix..."
                   className="flex-1 bg-[#F5F5F7] border border-black/[0.08] rounded-xl px-3.5 py-2 text-[13px] text-[#1D1D1F] focus:outline-none focus:bg-white focus:border-[#1D1D1F] placeholder:text-[#86868B] transition"
                 />
                 <button
@@ -221,9 +221,9 @@ export default function SaaSChatbot() {
                 </button>
               </div>
               <div className="flex items-center justify-between text-[11px] text-[#86868B] px-1">
-                <span>Tripbone Advisor</span>
+                <span>Rezmatix Advisor</span>
                 <a
-                  href="https://tripbone.com/signup"
+                  href="/signup"
                   className="font-medium text-[#1D1D1F] hover:text-emerald-700 flex items-center gap-0.5"
                   onClick={(e) => {
                     e.preventDefault();
@@ -243,7 +243,7 @@ export default function SaaSChatbot() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="h-12 px-4 rounded-full bg-[#1D1D1F] hover:bg-black text-white shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-white/10 flex items-center gap-2.5 transition-all duration-200 hover:scale-[1.02] cursor-pointer"
-        aria-label="Toggle Tripbone Advisor"
+        aria-label="Toggle Rezmatix Advisor"
       >
         {isOpen ? <X className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
         <span className="text-[13px] font-medium hidden sm:inline">Ask Advisor</span>

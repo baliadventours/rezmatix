@@ -12,7 +12,7 @@ type ResetStep = 'request' | 'verify' | 'success';
 export default function ForgotPassword() {
   const { settings } = useSettings();
   const { tenant, isMaster } = useTenant();
-  const siteName = settings?.siteName || tenant?.companyName || (isMaster ? 'Tripbone' : 'Main Site');
+  const siteName = settings?.siteName || tenant?.companyName || (isMaster ? 'Rezmatix' : 'Main Site');
   const logoURL = settings?.logoURL || tenant?.logo;
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState<ResetStep>('request');

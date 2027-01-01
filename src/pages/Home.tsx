@@ -391,7 +391,7 @@ export default function Home() {
 
   const slidesToUse = useMemo(() => {
     const baseTitle = getHeroTitle() || "Where Adrenaline Meets Natural Beauty";
-    const baseSubtitle = getHeroSubtitle() || (settings?.siteName ? `WELCOME TO ${settings.siteName.toUpperCase()}` : "WELCOME TO TRIPBONE");
+    const baseSubtitle = getHeroSubtitle() || (settings?.siteName ? `WELCOME TO ${settings.siteName.toUpperCase()}` : "WELCOME TO REZMATIX");
     const baseDesc = getHeroDescription() || "Experience an unforgettable off-road journey through lush jungles, scenic rice fields, muddy trails, rivers, and exciting jungle tracks designed for riders of all skill levels.";
 
     const hasCustomTitle = !!getHeroTitle();
@@ -417,7 +417,7 @@ export default function Home() {
       badge: getHeroBadge() || slide.badge,
       title: hasCustomTitle ? baseTitle : slide.title,
       subtitle: hasCustomSubtitle ? baseSubtitle : (slide.subtitle.includes('GORILLA') ? baseSubtitle : slide.subtitle),
-      description: hasCustomDesc ? baseDesc : slide.description.replace(/Gorilla ATV Adventure/ig, settings?.siteName || 'Tripbone'),
+      description: hasCustomDesc ? baseDesc : slide.description.replace(/Gorilla ATV Adventure/ig, settings?.siteName || 'Rezmatix'),
     }));
   }, [imagesToUse, singleImageToUse, heroBlock?.headline, heroBlock?.subheadline, heroBlock?.description, settings?.heroImages, settings?.heroImage, settings?.heroTitle, settings?.heroSubtitle, settings?.heroDescription, settings?.siteName]);
 

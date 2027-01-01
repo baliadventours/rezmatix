@@ -14,7 +14,7 @@ export function buildInvoiceEmailHtml(params: {
 }) {
   const inv = params.invoice;
   const cName = params.companyName || inv.tenantName || 'Tour & Travel Operator';
-  const cEmail = params.companyEmail || inv.tenantEmail || 'info@tripbone.com';
+  const cEmail = params.companyEmail || inv.tenantEmail || 'info@rezmatix.com';
   const cPhone = params.companyPhone || inv.tenantPhone || '';
   const cWeb = params.companyWebsite || inv.tenantWebsite || '';
   const cAddress = params.companyAddress || inv.tenantAddress || '';

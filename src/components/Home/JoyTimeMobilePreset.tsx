@@ -579,7 +579,7 @@ export default function JoyTimeMobilePreset({
         excerpt: 'Discover tranquil shores away from the crowds, pristine coral reefs, and picturesque sunset viewpoints.',
         coverImage: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
         category: 'Travel Guide',
-        author: 'Tripbone Concierge',
+        author: 'Rezmatix Concierge',
         readTime: '4 min read',
         status: 'published'
       },
@@ -976,7 +976,7 @@ export default function JoyTimeMobilePreset({
             {settings?.logoURL ? (
               <img
                 src={settings.logoURL}
-                alt={settings?.siteName || 'Tripbone'}
+                alt={settings?.siteName || 'Rezmatix'}
                 className="h-8 max-w-[90px] object-contain"
               />
             ) : (

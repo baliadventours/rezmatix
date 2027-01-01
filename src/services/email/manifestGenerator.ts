@@ -4,7 +4,7 @@ import { parseMeetingPoint } from "../../lib/utils.js";
 
 export async function generateManifestPdf(booking: any, config: any): Promise<Buffer> {
   const doc = new jsPDF();
-  const siteName = config?.siteName || 'Tripbone';
+  const siteName = config?.siteName || 'Rezmatix';
   const primaryColor = config?.primaryColor || '#1a1a1a';
   const slate400 = '#94a3b8';
   const slate600 = '#475569';
@@ -231,7 +231,7 @@ export async function generateManifestPdf(booking: any, config: any): Promise<Bu
 
   // QR in bottom right
   try {
-    const appUrl = (process.env.VITE_APP_URL || 'https://app.tripbone.com').replace(/\/$/, '');
+    const appUrl = (process.env.VITE_APP_URL || 'https://app.rezmatix.com').replace(/\/$/, '');
     const qrDataUrl = await QRCode.toDataURL(`${appUrl}/booking-confirmation/${booking.id}`);
     doc.addImage(qrDataUrl, 'PNG', pageWidth - margin - 30, footerY + 2, 30, 30);
   } catch (qrErr) {}

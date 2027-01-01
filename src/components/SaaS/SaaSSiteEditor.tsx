@@ -193,12 +193,12 @@ export const DEFAULT_SAAS_FOOTER_COLUMNS: SaaSFooterColumn[] = [
     id: 'col-compare',
     title: 'Compare Us',
     links: [
-      { id: 'cmp-1', label: 'Tripbone vs Bokun', href: '/compare/bokun' },
-      { id: 'cmp-2', label: 'Tripbone vs FareHarbor', href: '/compare/fareharbor' },
-      { id: 'cmp-3', label: 'Tripbone vs Rezdy', href: '/compare/rezdy' },
-      { id: 'cmp-4', label: 'Tripbone vs Peek Pro', href: '/compare/peek-pro' },
-      { id: 'cmp-5', label: 'Tripbone vs Regiondo', href: '/compare/regiondo' },
-      { id: 'cmp-6', label: 'Tripbone vs Checkfront', href: '/compare/checkfront' }
+      { id: 'cmp-1', label: 'Rezmatix vs Bokun', href: '/compare/bokun' },
+      { id: 'cmp-2', label: 'Rezmatix vs FareHarbor', href: '/compare/fareharbor' },
+      { id: 'cmp-3', label: 'Rezmatix vs Rezdy', href: '/compare/rezdy' },
+      { id: 'cmp-4', label: 'Rezmatix vs Peek Pro', href: '/compare/peek-pro' },
+      { id: 'cmp-5', label: 'Rezmatix vs Regiondo', href: '/compare/regiondo' },
+      { id: 'cmp-6', label: 'Rezmatix vs Checkfront', href: '/compare/checkfront' }
     ]
   },
   {
@@ -610,7 +610,7 @@ export const FloatingSaaSVisualEditor: React.FC<FloatingVisualEditorProps> = ({
         applyElementTextPreservingIcons(el, newText);
       }
       await saveGlobalSiteCMS({ pageOverrides: existingOverrides });
-      showToast('Text updated & saved to Tripbone live site!');
+      showToast('Text updated & saved to Rezmatix live site!');
       setActiveModal(null);
     } catch (e: any) {
       alert('Failed to save text: ' + e.message);
@@ -645,7 +645,7 @@ export const FloatingSaaSVisualEditor: React.FC<FloatingVisualEditorProps> = ({
         el.src = newSrc;
       }
       await saveGlobalSiteCMS({ pageOverrides: existingOverrides });
-      showToast('Image updated & saved to Tripbone live site!');
+      showToast('Image updated & saved to Rezmatix live site!');
       setActiveModal(null);
     } catch (e: any) {
       alert('Failed to save image: ' + e.message);
@@ -715,7 +715,7 @@ export const FloatingSaaSVisualEditor: React.FC<FloatingVisualEditorProps> = ({
       <div className="fixed bottom-5 left-5 z-[9998] flex flex-wrap items-center gap-2 bg-[#0B0D11]/95 text-white border border-white/[0.12] px-4 py-2.5 rounded-full shadow-2xl backdrop-blur-md">
         <div className="flex items-center gap-2 pr-2.5 border-r border-white/[0.12]">
           <span className="w-2 h-2 rounded-full bg-emerald-400" />
-          <span className="text-[11px] font-bold tracking-wide uppercase text-white">Tripbone CMS</span>
+          <span className="text-[11px] font-bold tracking-wide uppercase text-white">Rezmatix CMS</span>
         </div>
 
         <button
@@ -980,7 +980,7 @@ export const FloatingSaaSVisualEditor: React.FC<FloatingVisualEditorProps> = ({
               <div>
                 <h3 className="font-bold tracking-[-0.02em] text-base flex items-center gap-2">
                   <MenuIcon className="w-5 h-5 text-emerald-600" />
-                  <span>Customize Tripbone.com Navigation Menu</span>
+                  <span>Customize Rezmatix.com Navigation Menu</span>
                 </h3>
                 <p className="text-xs text-[#6E6E73]">Add, rename, reorder, or customize top menu links and dropdown items.</p>
               </div>
@@ -1226,7 +1226,7 @@ export const FloatingSaaSVisualEditor: React.FC<FloatingVisualEditorProps> = ({
 };
 
 /**
- * Full SuperAdmin Panel Component for managing all Tripbone.com pages, menus, footer links, and custom pages
+ * Full SuperAdmin Panel Component for managing all Rezmatix.com pages, menus, footer links, and custom pages
  */
 export const SaaSSiteCMSManager: React.FC<{
   globalBrand: any;
@@ -1265,7 +1265,7 @@ export const SaaSSiteCMSManager: React.FC<{
       const updated = { ...globalBrand, ...patch };
       setGlobalBrand(updated);
       await saveGlobalSiteCMS(patch);
-      notify('Changes saved live to Tripbone.com.');
+      notify('Changes saved live to Rezmatix.com.');
     } catch (e: any) {
       alert('Failed to save CMS settings: ' + e.message);
     } finally {
@@ -1280,10 +1280,10 @@ export const SaaSSiteCMSManager: React.FC<{
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className={`text-xl font-semibold tracking-[-0.02em] ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>
-            Tripbone.com Main Website &amp; Menu CMS
+            Rezmatix.com Main Website &amp; Menu CMS
           </h2>
           <p className={`text-xs mt-1 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
-            Edit any existing page (text &amp; images), customize header/footer menus, or create new pages on your main Tripbone SaaS website.
+            Edit any existing page (text &amp; images), customize header/footer menus, or create new pages on your main Rezmatix SaaS website.
           </p>
         </div>
 
@@ -1788,7 +1788,7 @@ export const SaaSSiteCMSManager: React.FC<{
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className={`font-semibold text-sm tracking-[-0.01em] ${isDarkMode ? 'text-white' : 'text-[#1D1D1F]'}`}>Footer Menu Columns</h3>
-              <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Customize column titles and links in the Tripbone.com footer.</p>
+              <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>Customize column titles and links in the Rezmatix.com footer.</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1907,7 +1907,7 @@ export const SaaSSiteCMSManager: React.FC<{
                     {
                       slug: `/page-${customPages.length + 1}`,
                       title: 'New Custom Page',
-                      badge: 'Tripbone Platform',
+                      badge: 'Rezmatix Platform',
                       subtitle: 'Custom page subtitle and overview.',
                       heroImage: 'https://i.ibb.co.com/MqFL4jW/image.png',
                       sections: [

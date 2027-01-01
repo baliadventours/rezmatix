@@ -105,7 +105,7 @@ export default function VerifyEmail() {
       });
       const data = await res.json();
       if (res.ok) {
-        setResendStatus('📧 A fresh confirmation email has been dispatched from Tripbone! Please check your inbox.');
+        setResendStatus('📧 A fresh confirmation email has been dispatched from Rezmatix! Please check your inbox.');
       } else {
         setResendStatus(`Failed to send: ${data.error || 'Unknown error'}`);
       }
@@ -119,13 +119,13 @@ export default function VerifyEmail() {
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col justify-center items-center p-6 relative font-sans">
       <Helmet>
-        <title>Confirm Your Email | Tripbone</title>
+        <title>Confirm Your Email | Rezmatix</title>
       </Helmet>
 
       {/* Main Card */}
       <div className="w-full max-w-[460px] bg-white rounded-3xl p-8 sm:p-10 shadow-sm flex flex-col items-stretch text-[#1D1D1F] border border-black/[0.08] relative z-10">
         
-        {/* Tripbone Wordmark */}
+        {/* Rezmatix Wordmark */}
         <div className="flex items-center space-x-2.5 mb-8 justify-center">
           <div className="w-8 h-8 bg-[#1D1D1F] rounded-xl text-white flex items-center justify-center">
             <Compass className="h-4.5 w-4.5" />

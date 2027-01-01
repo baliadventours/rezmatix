@@ -95,7 +95,7 @@ export class PaypalGateway implements PaymentGateway {
                         currency_code: 'USD',
                         value: '10.00',
                       },
-                      description: 'Tripbone Health Test',
+                      description: 'Rezmatix Health Test',
                     },
                   ],
                 }),

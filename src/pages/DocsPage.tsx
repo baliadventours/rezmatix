@@ -11,7 +11,7 @@ export default function DocsPage() {
     if (!email) return false;
     const e = email.toLowerCase().trim();
     const adminEnv = (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase().trim();
-    return ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(e) || (adminEnv && e === adminEnv);
+    return ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(e) || (adminEnv && e === adminEnv);
   };
 
   const isSuperAdmin = Boolean(

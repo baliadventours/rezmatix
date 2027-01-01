@@ -663,7 +663,8 @@ export async function handleCaddyTlsAsk(req: any, res: any) {
       rawDomain === primary ||
       rawDomain === `www.${primary}` ||
       rawDomain === `app.${primary}` ||
-      rawDomain === `docs.${primary}`
+      rawDomain === `docs.${primary}` ||
+      rawDomain === `demo.${primary}`
     ) {
       return res.status(200).send("ok");
     }

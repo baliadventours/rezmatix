@@ -841,7 +841,7 @@ export async function verifyAdmin(idToken?: string): Promise<AdminAuthResult> {
     const isRoleAdmin = decodedToken.role === 'admin' || decodedToken.admin === true || isRoleSuperAdmin;
     const uid = decodedToken.uid || decodedToken.sub;
     
-    const isSuperAdminEmail = userEmail === rawAdminEmail || userEmail === 'admin@tripbone.com' || userEmail === 'kuotabox@gmail.com';
+    const isSuperAdminEmail = userEmail === rawAdminEmail || userEmail === 'admin@rezmatix.com' || userEmail === 'kuotabox@gmail.com';
     let isSuperAdmin = isSuperAdminEmail || isRoleSuperAdmin;
     let isAdmin = isSuperAdmin || isRoleAdmin;
     let resolvedTenantId = decodedToken.tenantId || undefined;
@@ -946,7 +946,7 @@ export async function verifyUser(idToken?: string, userId?: string) {
     const userEmail = (decodedToken.email || '').trim().toLowerCase();
     const isSuperAdminEmail =
       userEmail === rawAdminEmail ||
-      userEmail === 'admin@tripbone.com' ||
+      userEmail === 'admin@rezmatix.com' ||
       userEmail === 'kuotabox@gmail.com';
 
     const isRoleSuperAdmin = decodedToken.role === 'superadmin' || decodedToken.superadmin === true;

@@ -95,7 +95,7 @@ export const MailjetTester: React.FC<MailjetTesterProps> = ({ isDarkMode = false
         payload = { email: toEmail, name: 'Test User' };
       } else if (template === 'verify') {
         endpoint = '/api/mail/verify';
-        payload = { email: toEmail, link: 'https://app.tripbone.com/verify?token=123' };
+        payload = { email: toEmail, link: 'https://app.rezmatix.com/verify?token=123' };
       } else if (template === 'invoice') {
         endpoint = '/api/mail/invoice';
         payload = { email: toEmail, plan: 'Professional', amount: '$99.00', invoiceId: 'INV-TEST', type: 'success' };
@@ -264,7 +264,7 @@ export const MailjetTester: React.FC<MailjetTesterProps> = ({ isDarkMode = false
                   : "bg-[#F5F5F7] border-black/[0.08] text-[#1D1D1F]"
               )}
             >
-              <option value="welcome">Welcome to Tripbone</option>
+              <option value="welcome">Welcome to Rezmatix</option>
               <option value="verify">Registration Confirmation</option>
               <option value="invoice">Payment Success (Invoice)</option>
               <option value="due">Payment Due Reminder</option>

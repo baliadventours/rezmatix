@@ -3446,7 +3446,7 @@ export default function WebsiteBuilder({ initialTab = 'blocks' }: WebsiteBuilder
                     <p className="text-xs text-slate-500 italic">No custom badges inserted yet. Click one of the presets above to preview.</p>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">© {new Date().getFullYear()} {brandingSettings.businessName || 'Tripbone Storefront'}. All rights reserved.</p>
+                <p className="text-[11px] text-slate-400">© {new Date().getFullYear()} {brandingSettings.businessName || 'Rezmatix Storefront'}. All rights reserved.</p>
               </div>
             </div>
 

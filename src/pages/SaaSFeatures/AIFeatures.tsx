@@ -39,7 +39,7 @@ export default function AIFeatures() {
               <span className="text-[#0A0A0B]/46">One click</span> AI tour page creation
             </h2>
             <p className="text-[16px] text-[#0A0A0B]/65 mb-8 leading-relaxed">
-              Stop spending hours researching, drafting, and formatting tour itineraries. Input a title like &ldquo;Full Day Nusa Penida Island Hopping&rdquo; and Tripbone builds complete day-by-day itineraries, inclusions, highlights, FAQ, and pricing rules.
+              Stop spending hours researching, drafting, and formatting tour itineraries. Input a title like &ldquo;Full Day Nusa Penida Island Hopping&rdquo; and Rezmatix builds complete day-by-day itineraries, inclusions, highlights, FAQ, and pricing rules.
             </p>
             <div className="space-y-5">
               <div className="flex items-start gap-3.5">

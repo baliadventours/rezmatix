@@ -86,16 +86,16 @@ async function seed() {
     {
       key: "globalSEO",
       valueJson: {
-        title: "Tripbone - All-in-One AI Tour Operator & Car Rental OS",
+        title: "Rezmatix - All-in-One AI Tour Operator & Car Rental OS",
         description:
           "White-label multi-tenant SaaS OS for tour operators, DMCs, and private car rental fleets.",
-        siteName: "Tripbone SaaS",
+        siteName: "Rezmatix",
       },
     },
     {
       key: "globalBrand",
       valueJson: {
-        platformName: "Tripbone",
+        platformName: "Rezmatix",
         tagline: "Direct bookings, fleet dispatch, waivers, and AI concierge on your own domain.",
         primaryColor: "#FF7A00",
         secondaryColor: "#1F3B1F",

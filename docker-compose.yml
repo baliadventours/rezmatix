@@ -77,7 +77,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      CADDY_ADMIN_EMAIL: ${CADDY_ADMIN_EMAIL:-ops@tripbone.com}
+      CADDY_ADMIN_EMAIL: ${CADDY_ADMIN_EMAIL:-ops@rezmatix.com}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

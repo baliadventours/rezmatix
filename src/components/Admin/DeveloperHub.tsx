@@ -27,14 +27,14 @@ export const DeveloperHub: React.FC<DeveloperHubProps> = ({ tenantId }) => {
     }, 600);
   };
 
-  const widgetSnippet = `<script src="https://tripbone.com/widget.js" data-tenant="${tenantId || "demo"}" async></script>
+  const widgetSnippet = `<script src="https://rezmatix.com/widget.js" data-tenant="${tenantId || "demo"}" async></script>
 <div id="tripbone-booking-widget" data-theme="light"></div>`;
 
   return (
     <div className="space-y-6 motion-safe:animate-in motion-safe:fade-in">
       <div>
         <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Developer & API Hub</h2>
-        <p className="text-xs text-slate-500 mt-1">Connect your Tripbone booking engine to external websites, custom apps, or workflow automations.</p>
+        <p className="text-xs text-slate-500 mt-1">Connect your Rezmatix booking engine to external websites, custom apps, or workflow automations.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

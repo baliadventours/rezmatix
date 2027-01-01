@@ -27,7 +27,7 @@ export default function Auth() {
   const { tenantId, tenant, isMaster, isAppGate, isImpersonating } = useTenant();
   const { authMode, loginWithEmail, registerWithEmail } = useAuth();
   const activeTenantId = tenantId || tenant?.id || getActiveTenantId() || null;
-  const siteName = settings?.siteName || tenant?.companyName || (isMaster ? 'Tripbone' : 'Main Site');
+  const siteName = settings?.siteName || tenant?.companyName || (isMaster ? 'Rezmatix' : 'Main Site');
   const logoURL = settings?.logoURL || tenant?.logo;
 
   const [mode, setMode] = useState<AuthMode>(() => {
@@ -198,7 +198,7 @@ export default function Auth() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: auth.currentUser.email })
         });
-        setVerificationSuccessNotice("📧 Fresh confirmation email dispatched from Tripbone! Please check your inbox.");
+        setVerificationSuccessNotice("📧 Fresh confirmation email dispatched from Rezmatix! Please check your inbox.");
         setResendCooldown(60);
       }
     } catch (resendErr: any) {
@@ -263,7 +263,7 @@ export default function Auth() {
               }
             }
 
-            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
             await setDoc(profileRef, {
               ...migratedData, // Preserve manually set role, commission, etc.
               uid: user.uid,
@@ -277,7 +277,7 @@ export default function Auth() {
             }, { merge: true });
           } catch (mergeError) {
             console.error("[Auth] Social login merge failed:", mergeError);
-            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
             // Fallback for social
             await setDoc(profileRef, {
               uid: user.uid,
@@ -298,7 +298,7 @@ export default function Auth() {
         let userRole = profileData?.role || 'customer';
         let userTenantId = profileData?.tenantId;
 
-        const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '') || userRole === 'superadmin';
+        const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '') || userRole === 'superadmin';
         const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
 
         if (isTenantOwner && userRole !== 'admin') {
@@ -464,7 +464,7 @@ export default function Auth() {
               }
             }
 
-            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
             const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
 
             await setDoc(doc(db, 'users', user.uid), {
@@ -486,7 +486,7 @@ export default function Auth() {
             }, { merge: true });
           } catch (mergeError) {
             console.error("[Auth] Merging failed, falling back to clean signup:", mergeError);
-            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
             const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
 
             // Fallback: Create basic profile even if merging fails
@@ -508,7 +508,7 @@ export default function Auth() {
             }, { merge: true });
           }
 
-          const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+          const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
           const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
           const userRole: any = isTenantOwner ? 'admin' : (isSuperAdminEmail ? 'superadmin' : 'customer');
 
@@ -527,7 +527,7 @@ export default function Auth() {
           // Double-check if the profile document exists in Firestore on Email Signin
           try {
             const profileSnap = await getDoc(doc(db, 'users', user.uid));
-            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
+            const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '');
             const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
 
             if (!profileSnap.exists()) {
@@ -582,7 +582,7 @@ export default function Auth() {
         let userRole = profileData?.role || 'customer';
         let userTenantId = profileData?.tenantId;
 
-        const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '') || userRole === 'superadmin';
+        const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email?.toLowerCase() || '') || userRole === 'superadmin';
         const isTenantOwner = !!(tenant && tenant.adminEmail && user.email && (tenant.adminEmail.trim().toLowerCase() === user.email.trim().toLowerCase()));
 
         if (isTenantOwner && userRole !== 'admin') {

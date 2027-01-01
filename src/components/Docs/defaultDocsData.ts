@@ -28,10 +28,10 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
     subSubTitle: '8 Mandatory Steps for Live Bookings, Payments & Automated Operations',
     category: 'Getting Started',
     categoryOrder: 1,
-    description: 'The master step-by-step checklist to turn your Tripbone tenant workspace into a fully functioning, white-label, live booking engine.',
+    description: 'The master step-by-step checklist to turn your Rezmatix tenant workspace into a fully functioning, white-label, live booking engine.',
     content: `
       <h2>The 8 Fundamentals to Make Your Website Working</h2>
-      <p>Welcome to Tripbone! To transform your workspace from a draft sandbox into a fully operational, revenue-generating travel website that processes live customer payments and automated dispatches, complete these 8 core fundamentals.</p>
+      <p>Welcome to Rezmatix! To transform your workspace from a draft sandbox into a fully operational, revenue-generating travel website that processes live customer payments and automated dispatches, complete these 8 core fundamentals.</p>
 
       <div style="background: linear-gradient(135deg, rgba(255, 122, 0, 0.08), rgba(251, 191, 36, 0.08)); border: 1px solid rgba(255, 122, 0, 0.25); border-radius: 12px; padding: 1.25rem; margin: 1.5rem 0;">
         <h4 style="margin: 0 0 0.5rem 0; color: #ea580c; font-weight: 800; display: flex; items-center; gap: 8px;">
@@ -52,7 +52,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2rem 0;" />
 
       <h3>1. Setup Email for Notifications & Vouchers</h3>
-      <p>Transactional email is the backbone of your booking operations. When a guest completes checkout, Tripbone automatically renders a customized PDF voucher with a scannable QR code and sends it with an invoice.</p>
+      <p>Transactional email is the backbone of your booking operations. When a guest completes checkout, Rezmatix automatically renders a customized PDF voucher with a scannable QR code and sends it with an invoice.</p>
       <ul>
         <li><strong>Where in Admin:</strong> Navigate to <code>Admin &rarr; Settings &rarr; Communication &rarr; Email Settings</code>.</li>
         <li><strong>Recommended Providers:</strong> <strong>Resend</strong> (fastest setup, 3,000 free emails/mo) or <strong>Mailjet</strong>. Custom SMTP is also supported.</li>
@@ -70,7 +70,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2rem 0;" />
 
       <h3>2. Setup WhatsApp Messaging Automation</h3>
-      <p>Over 80% of travelers communicate primarily through WhatsApp during their holidays. Tripbone features native automated WhatsApp notifications for booking confirmations, pickup times, and guide assignments.</p>
+      <p>Over 80% of travelers communicate primarily through WhatsApp during their holidays. Rezmatix features native automated WhatsApp notifications for booking confirmations, pickup times, and guide assignments.</p>
       <ul>
         <li><strong>Where in Admin:</strong> Navigate to <code>Admin &rarr; Settings &rarr; Communication &rarr; WhatsApp Settings</code>.</li>
         <li><strong>Integration Options:</strong> 
@@ -92,7 +92,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2rem 0;" />
 
       <h3>3. Setup Custom Domain (White-Label Branding)</h3>
-      <p>By default, your workspace is served on a Tripbone subdomain. Mapping your own custom domain (e.g. <code>baliadventours.com</code> or <code>book.islandtrips.com</code>) gives you full brand ownership and professional credibility.</p>
+      <p>By default, your workspace is served on a Rezmatix subdomain. Mapping your own custom domain (e.g. <code>baliadventours.com</code> or <code>book.islandtrips.com</code>) gives you full brand ownership and professional credibility.</p>
       <ul>
         <li><strong>Where in Admin:</strong> Navigate to <code>Admin &rarr; Other Menu &rarr; Custom Domain</code> (or <code>Settings &rarr; Domain</code>).</li>
         <li><strong>DNS Configuration at your Registrar (Cloudflare, GoDaddy, Namecheap):</strong>
@@ -106,13 +106,13 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
           </ul>
         </li>
         <li><strong>Cloudflare Notice:</strong> If using Cloudflare, toggle Proxy Status to <strong>DNS Only (Gray Cloud)</strong> during initial SSL verification.</li>
-        <li>Click <strong>"Verify Domain"</strong> in Tripbone. Your automatic SSL certificate will be issued within a few minutes!</li>
+        <li>Click <strong>"Verify Domain"</strong> in Rezmatix. Your automatic SSL certificate will be issued within a few minutes!</li>
       </ul>
 
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2rem 0;" />
 
       <h3>4. Setup Gemini API Key (Native AI Intelligence)</h3>
-      <p>Tripbone integrates Google Gemini to automate your daily tour operations. It powers the 1-Click Tour Generator, Itinerary Builder, AI Inquiry Proposal Generator, and Catalog-Grounded Traveler Concierge.</p>
+      <p>Rezmatix integrates Google Gemini to automate your daily tour operations. It powers the 1-Click Tour Generator, Itinerary Builder, AI Inquiry Proposal Generator, and Catalog-Grounded Traveler Concierge.</p>
       <ul>
         <li><strong>Where in Admin:</strong> Navigate to <code>Admin &rarr; Settings &rarr; Communication &rarr; AI / Gemini</code>.</li>
         <li><strong>How to Obtain:</strong>
@@ -120,7 +120,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
             <li>Go to <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" style="color: #ea580c; font-weight: bold;">Google AI Studio</a>.</li>
             <li>Sign in with your Google account and click <strong>"Get API key"</strong>.</li>
             <li>Click <strong>"Create API key"</strong> in a new or existing project.</li>
-            <li>Copy your key and paste it into the <strong>Gemini API Key</strong> input in Tripbone.</li>
+            <li>Copy your key and paste it into the <strong>Gemini API Key</strong> input in Rezmatix.</li>
             <li>Click <strong>"Save Settings"</strong>. You can now generate full tour listings, SEO copy, and custom proposals in seconds!</li>
           </ol>
         </li>
@@ -145,7 +145,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2rem 0;" />
 
       <h3>6. Setup Payment Gateways (BYOPG - Bring Your Own Payment Gateway)</h3>
-      <p>Tripbone uses a BYOPG model with <strong>0% platform commission fee</strong>. Every cent your guests pay lands directly in your merchant account.</p>
+      <p>Rezmatix uses a BYOPG model with <strong>0% platform commission fee</strong>. Every cent your guests pay lands directly in your merchant account.</p>
       <ul>
         <li><strong>Where in Admin:</strong> Navigate to <code>Admin &rarr; Settings &rarr; Payment Settings</code>.</li>
         <li><strong>Supported Gateways (Enable multiple simultaneously!):</strong>
@@ -230,15 +230,15 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
   {
     id: 'getting-started-intro',
     slug: 'getting-started-intro',
-    title: 'Introduction to Tripbone Travel SaaS',
+    title: 'Introduction to Rezmatix Travel SaaS',
     subTitle: 'System Overview',
     subSubTitle: 'Features, AI Power & Unique Selling Points',
     category: 'Getting Started',
     categoryOrder: 1,
-    description: 'Discover Tripbone\'s core capabilities, native AI magic, multi-tenant BYOPG architecture, and why it outperforms traditional booking engines.',
+    description: 'Discover Rezmatix\'s core capabilities, native AI magic, multi-tenant BYOPG architecture, and why it outperforms traditional booking engines.',
     content: `
-      <h2>Welcome to Tripbone Travel SaaS</h2>
-      <p>Tripbone is an enterprise-grade multi-tenant travel commerce platform purpose-built for tour operators, DMCs (Destination Management Companies), and travel agencies worldwide. Unlike legacy booking engines that lock you into high transaction commission fees and restricted payment providers, Tripbone puts total operational, financial, and creative freedom back in your hands.</p>
+      <h2>Welcome to Rezmatix Travel SaaS</h2>
+      <p>Rezmatix is an enterprise-grade multi-tenant travel commerce platform purpose-built for tour operators, DMCs (Destination Management Companies), and travel agencies worldwide. Unlike legacy booking engines that lock you into high transaction commission fees and restricted payment providers, Rezmatix puts total operational, financial, and creative freedom back in your hands.</p>
 
       <h3>1. Core Platform Capabilities</h3>
       <ul>
@@ -255,14 +255,14 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
         <li><strong>AI Translation & SEO Copywriting:</strong> Translate tour products into multiple languages and auto-optimize meta descriptions, titles, and social tags for maximum search engine ranking.</li>
       </ul>
 
-      <h3>3. Competitive Comparison: Tripbone vs. Legacy Booking Engines</h3>
+      <h3>3. Competitive Comparison: Rezmatix vs. Legacy Booking Engines</h3>
       <div style="overflow-x: auto; margin-top: 1rem;">
         <table border="1" cellpadding="10" style="border-collapse: collapse; width: 100%; text-align: left; border-color: #334155;">
           <thead>
             <tr style="background-color: #0f172a; color: #38bdf8;">
               <th>Feature Comparison</th>
               <th>Legacy Booking Engines</th>
-              <th>Tripbone SaaS</th>
+              <th>Rezmatix SaaS</th>
             </tr>
           </thead>
           <tbody>
@@ -325,10 +325,10 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
     subSubTitle: 'Email, Payment, Gemini AI, WhatsApp, Domain & Cloudflare',
     category: 'Requirement',
     categoryOrder: 2,
-    description: 'Complete list of required third-party service accounts, API keys, and DNS configurations needed to unlock full Tripbone capabilities.',
+    description: 'Complete list of required third-party service accounts, API keys, and DNS configurations needed to unlock full Rezmatix capabilities.',
     content: `
       <h2>System Prerequisites Checklist</h2>
-      <p>To operate a fully automated Tripbone travel portal, assemble the following credentials and external service accounts:</p>
+      <p>To operate a fully automated Rezmatix travel portal, assemble the following credentials and external service accounts:</p>
 
       <h3>1. Transactional Email Server</h3>
       <ul>
@@ -367,7 +367,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
     steps: [
       {
         title: 'Step 1: Obtain Google Gemini API Key',
-        desc: 'Visit Google AI Studio (aistudio.google.com), click "Get API key", create a new key, and copy it for use in Tripbone settings.',
+        desc: 'Visit Google AI Studio (aistudio.google.com), click "Get API key", create a new key, and copy it for use in Rezmatix settings.',
         image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
       },
       {
@@ -407,7 +407,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
     description: 'Walk-through for initializing your new travel agency workspace, provisioning databases, and going live.',
     content: `
       <h2>Deployment & Activation Workflow</h2>
-      <p>Follow these step-by-step instructions to initialize your Tripbone travel agency workspace from scratch.</p>
+      <p>Follow these step-by-step instructions to initialize your Rezmatix travel agency workspace from scratch.</p>
 
       <h3>Phase 1: Tenant Workspace Provisioning</h3>
       <p>When you sign up or are provisioned by the SaaS SuperAdmin, a unique workspace ID and isolated Firestore storage container are generated automatically.</p>
@@ -416,12 +416,12 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       <p>Navigate to <strong>Admin Console &gt; Settings</strong> to enter your API credentials for email, payments, Gemini AI, and WhatsApp.</p>
 
       <h3>Phase 3: Domain Mapping & SSL Certificate</h3>
-      <p>In Cloudflare or your DNS host, create a <code>CNAME</code> record pointing your custom domain or subdomain to <code>tripbone.com</code>.</p>
+      <p>In Cloudflare or your DNS host, create a <code>CNAME</code> record pointing your custom domain or subdomain to <code>rezmatix.com</code>.</p>
     `,
     steps: [
       {
         title: 'Step 1: Access Admin Console',
-        desc: 'Open your workspace URL (e.g., yourtenant.tripbone.com/admin) and log in with your primary administrator email.',
+        desc: 'Open your workspace URL (e.g., yourtenant.rezmatix.com/admin) and log in with your primary administrator email.',
         image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80'
       },
       {
@@ -431,7 +431,7 @@ export const DEFAULT_DOC_ARTICLES: DocArticle[] = [
       },
       {
         title: 'Step 3: Point CNAME Record in Cloudflare',
-        desc: 'In Cloudflare DNS, add a CNAME record: Name = @ or tours, Target = tripbone.com, Proxy Status = Proxied (Orange Cloud).',
+        desc: 'In Cloudflare DNS, add a CNAME record: Name = @ or tours, Target = rezmatix.com, Proxy Status = Proxied (Orange Cloud).',
         image: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=1200&q=80'
       },
       {

@@ -42,7 +42,7 @@ export default function SaaSContact() {
           name: formData.name,
           email: formData.email,
           phone: formData.phone,
-          subject: formData.subject || 'General Tripbone Inquiry',
+          subject: formData.subject || 'General Rezmatix Inquiry',
           message: formData.message
         })
       });
@@ -50,7 +50,7 @@ export default function SaaSContact() {
       const data = await response.json();
 
       if (response.ok) {
-        setSuccess('Thank you. Your message has been sent to support@tripbone.com and our team will reply shortly.');
+        setSuccess('Thank you. Your message has been sent to support@rezmatix.com and our team will reply shortly.');
         setFormData({
           name: '',
           email: '',
@@ -72,8 +72,8 @@ export default function SaaSContact() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0A0A0B]">
       <Helmet>
-        <title>Contact Us | Tripbone - Tour &amp; Travel Booking Platform</title>
-        <meta name="description" content="Get in touch with Tripbone support. Connect with us via WhatsApp, phone, or submit our contact form for quick assistance." />
+        <title>Contact Us | Rezmatix - Tour &amp; Travel Booking Platform</title>
+        <meta name="description" content="Get in touch with Rezmatix support. Connect with us via WhatsApp, phone, or submit our contact form for quick assistance." />
       </Helmet>
 
       {/* Atmospheric Editorial Hero */}
@@ -88,7 +88,7 @@ export default function SaaSContact() {
             Get in touch.
           </h1>
           <p className="text-[17px] sm:text-[18px] text-[#0A0A0B]/65 mt-5 max-w-2xl mx-auto leading-relaxed">
-            Have a question about Tripbone or configuring your storefront? Our engineering and onboarding team is ready to help.
+            Have a question about Rezmatix or configuring your storefront? Our engineering and onboarding team is ready to help.
           </p>
         </div>
       </section>
@@ -141,7 +141,7 @@ export default function SaaSContact() {
 
               {/* Email Card */}
               <a
-                href="mailto:support@tripbone.com"
+                href="mailto:support@rezmatix.com"
                 className="soc-card-flat flex items-start gap-4 p-5 sm:p-6 hover:border-[#0D74CE]/35 hover:shadow-[0_12px_32px_-16px_rgba(11,11,10,0.12)] transition-all group cursor-pointer"
               >
                 <div className="w-11 h-11 rounded-[13px] bg-[#F1F3F5] text-[#0D74CE] flex items-center justify-center shrink-0">
@@ -149,7 +149,7 @@ export default function SaaSContact() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-[#0A0A0B] text-[15px] mb-0.5">Email Helpdesk</h3>
-                  <p className="text-[14px] text-[#0A0A0B] font-medium">support@tripbone.com</p>
+                  <p className="text-[14px] text-[#0A0A0B] font-medium">support@rezmatix.com</p>
                   <p className="text-[12.5px] text-[#0A0A0B]/55 mt-1.5">For onboarding assistance, migrations, and partnerships.</p>
                 </div>
               </a>

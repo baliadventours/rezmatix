@@ -50,7 +50,7 @@ export async function handleSendEmail(reqBody: any, authHeader?: string) {
     const userEmail = (decodedToken?.email || '').trim().toLowerCase();
     const isRoleAdmin = decodedToken?.role === 'admin' || decodedToken?.admin === true;
 
-    let isAdmin = decodedToken && (userEmail === rawAdminEmail || userEmail === 'admin@tripbone.com' || userEmail === 'kuotabox@gmail.com' || isRoleAdmin);
+    let isAdmin = decodedToken && (userEmail === rawAdminEmail || userEmail === 'admin@rezmatix.com' || userEmail === 'kuotabox@gmail.com' || isRoleAdmin);
     let isSupplier = booking && decodedToken && (decodedToken.uid === booking.supplierId || decodedToken.email === booking.supplierEmail) && decodedToken.role === 'supplier';
 
     // Fallback lookups in database
@@ -537,20 +537,20 @@ export async function handleSendEmail(reqBody: any, authHeader?: string) {
             "{{supplierContactConfirmed}}": supplierContactConfirmed,
             "{{pickupAddress}}": booking?.customerData?.pickupAddress || "Meet at location",
             "{{whatsappLink}}": config.supportPhone ? `https://wa.me/${config.supportPhone.replace(/\D/g, '')}` : "",
-            "{{siteName}}": config.siteName || "Tripbone",
+            "{{siteName}}": config.siteName || "Rezmatix",
             "{{supportPhone}}": config.supportPhone || "",
             "{{appUrl}}": (() => {
               if (config.tenantUrl) {
                 return config.tenantUrl;
               }
-              let url = process.env.VITE_APP_URL || "https://app.tripbone.com";
+              let url = process.env.VITE_APP_URL || "https://app.rezmatix.com";
               if (!url.startsWith("http")) url = "https://" + url;
               return url.replace(/\/$/, "");
             })(),
             "{{viewBookingUrl}}": (() => {
               let baseUrl = config.tenantUrl;
               if (!baseUrl) {
-                baseUrl = process.env.VITE_APP_URL || "https://app.tripbone.com";
+                baseUrl = process.env.VITE_APP_URL || "https://app.rezmatix.com";
                 if (!baseUrl.startsWith("http")) baseUrl = "https://" + baseUrl;
                 baseUrl = baseUrl.replace(/\/$/, "");
               }

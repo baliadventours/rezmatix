@@ -25,7 +25,7 @@ export default function StoryboardPage() {
 
   const handleCopyMarkdown = () => {
     const text = `# Google Cloud AI Builder Cup 2026 - Video Demo Storyboard & Script
-**Project:** Tripbone (AI-Native Tour Commerce & Operating Engine)
+**Project:** Rezmatix (AI-Native Tour Commerce & Operating Engine)
 **Track:** Retail & Commerce: Intelligent Customer & Business Experiences
 **Target Video Duration:** 2:55 (Max 3:00)
 **Format:** 1080p 60fps Screen Recording + Voiceover Narrator
@@ -34,36 +34,36 @@ export default function StoryboardPage() {
 
 ## SCENE 1: The Hook & The Market Problem (0:00 - 0:35)
 - **Visual:** Split screen montage showing chaotic WhatsApp group chats, manual PDF receipts, and OTA commission fee statements (20-25%).
-- **Voiceover:** "Across Southeast Asia and the Asia-Pacific, independent tour operators power a multi-billion dollar tourism economy. Yet over 80% still manage direct bookings through fragmented WhatsApp chats, manual bank transfers, and static spreadsheets. This causes operators to lose up to 40% of international direct sales due to friction, timezone delays, and lack of dynamic pricing. Meet Tripbone — an AI-native, multi-tenant commerce and operating engine built on Google Cloud that turns any tour operator into a modern digital travel enterprise."
-- **On-Screen Badges:** [The Problem: Fragmented Offline Tourism Commerce] [High OTA Commissions (25%)] [Tripbone • AI-Native Travel Commerce Engine]
+- **Voiceover:** "Across Southeast Asia and the Asia-Pacific, independent tour operators power a multi-billion dollar tourism economy. Yet over 80% still manage direct bookings through fragmented WhatsApp chats, manual bank transfers, and static spreadsheets. This causes operators to lose up to 40% of international direct sales due to friction, timezone delays, and lack of dynamic pricing. Meet Rezmatix — an AI-native, multi-tenant commerce and operating engine built on Google Cloud that turns any tour operator into a modern digital travel enterprise."
+- **On-Screen Badges:** [The Problem: Fragmented Offline Tourism Commerce] [High OTA Commissions (25%)] [Rezmatix • AI-Native Travel Commerce Engine]
 
 ---
 
 ## SCENE 2: The Customer Experience & Gemini AI (0:35 - 1:25)
 - **Visual:** User interacts with the AI Trip Planner (/planner). Types prompt: "3 days in Bali for a couple, budget $600, love waterfalls and sunrises". Gemini streams back a personalized day-by-day plan with interactive route maps and live bookable tour cards. User clicks a tour, lands on Tour Details page with clean Airbnb-style Date & Guest picker, and clicks "Check availability" to view dynamic group rates and departure time slots.
-- **Voiceover:** "For travelers, Tripbone leverages Google's Gemini API to power an intelligent AI Trip Planner. Rather than static PDFs, travelers receive personalized daily itineraries with real-time route optimization, duration calculations, and instant bookable recommendations. Booking is effortless. With our minimal Airbnb-grade booking flow, travelers only pick their date and traveler count—no confusing options up front. On the checkout step, our dynamic group pricing engine automatically recalculates rates as traveler sizes scale, paired with seamless departure time slot selection."
+- **Voiceover:** "For travelers, Rezmatix leverages Google's Gemini API to power an intelligent AI Trip Planner. Rather than static PDFs, travelers receive personalized daily itineraries with real-time route optimization, duration calculations, and instant bookable recommendations. Booking is effortless. With our minimal Airbnb-grade booking flow, travelers only pick their date and traveler count—no confusing options up front. On the checkout step, our dynamic group pricing engine automatically recalculates rates as traveler sizes scale, paired with seamless departure time slot selection."
 - **On-Screen Badges:** [Powered by Google Gemini 2.5] [Live Streaming Itinerary Generation] [Dynamic Group Rate Tiers]
 
 ---
 
 ## SCENE 3: Universal BYOPG Checkout & Instant Digital Voucher (1:25 - 1:55)
 - **Visual:** Checkout payment options (Stripe, Midtrans QRIS, Xendit, PayPal, Pay on Arrival). Customer confirms booking. Redirects immediately to confirmed voucher page with QR code check-in and self-service booking tracker.
-- **Voiceover:** "Tripbone features a Universal BYOPG architecture. Operators can enable Stripe, Midtrans QRIS, Xendit, PayPal, and Pay-on-Arrival simultaneously—supporting multi-currency conversions for global travelers. Instantly, a tamper-proof digital travel voucher with a scannable check-in QR code is generated, and customers can self-track their booking status without needing to create an account."
+- **Voiceover:** "Rezmatix features a Universal BYOPG architecture. Operators can enable Stripe, Midtrans QRIS, Xendit, PayPal, and Pay-on-Arrival simultaneously—supporting multi-currency conversions for global travelers. Instantly, a tamper-proof digital travel voucher with a scannable check-in QR code is generated, and customers can self-track their booking status without needing to create an account."
 - **On-Screen Badges:** [Universal BYOPG Gateways: Stripe • QRIS • Midtrans • Xendit • PayPal] [Automated Digital Voucher with Scannable QR]
 
 ---
 
 ## SCENE 4: The Operator Operating System & Market Intelligence (1:55 - 2:30)
 - **Visual:** Quick transition to Operator Admin Dashboard. Highlights live revenue metrics, tour management, driver/guide assignment, TinyFish live competitor price scraper, and live Website Builder / Theme customizer.
-- **Voiceover:** "For the tour operator, Tripbone is a complete operating system: managing bookings, assigning drivers and guides, issuing tickets, and monitoring cash flow in real time. With our integrated TinyFish market intelligence, operators can scrape and monitor live competitor prices across major OTAs, keeping their direct rates competitive automatically. And with our built-in Website Builder, operators can fully customize their branding colors, typography, and domain in seconds."
+- **Voiceover:** "For the tour operator, Rezmatix is a complete operating system: managing bookings, assigning drivers and guides, issuing tickets, and monitoring cash flow in real time. With our integrated TinyFish market intelligence, operators can scrape and monitor live competitor prices across major OTAs, keeping their direct rates competitive automatically. And with our built-in Website Builder, operators can fully customize their branding colors, typography, and domain in seconds."
 - **On-Screen Badges:** [Multi-Tenant SaaS OS] [Automated Driver & Guide Assignment] [TinyFish OTA Price Intelligence] [Instant Tenant Branding Engine]
 
 ---
 
 ## SCENE 5: Google Cloud Architecture & Grand Finale (2:30 - 2:55)
 - **Visual:** Clean technical architecture diagram highlighting: React Frontend, Google Cloud Run Node/Express API, Firebase Firestore & Auth, Google Gemini API, and Google Maps Platform. Concludes with live URL and GitHub link.
-- **Voiceover:** "Tripbone is 100% cloud-native, built with Google Cloud Run, Firebase Firestore, Google Maps Platform, and the Gemini API—delivering sub-second latency, enterprise multi-tenant isolation, and scale-to-zero efficiency. Tripbone democratizes enterprise travel tech for thousands of operators across the region. Thank you, and see you in Singapore at the Google Cloud AI Builder Cup Grand Finale!"
-- **On-Screen Badges:** [Google Cloud Run • Firebase Firestore • Gemini 2.5 API • Google Maps Platform] [Tripbone • See You in Singapore 2026!]
+- **Voiceover:** "Rezmatix is 100% cloud-native, built with Google Cloud Run, Firebase Firestore, Google Maps Platform, and the Gemini API—delivering sub-second latency, enterprise multi-tenant isolation, and scale-to-zero efficiency. Rezmatix democratizes enterprise travel tech for thousands of operators across the region. Thank you, and see you in Singapore at the Google Cloud AI Builder Cup Grand Finale!"
+- **On-Screen Badges:** [Google Cloud Run • Firebase Firestore • Gemini 2.5 API • Google Maps Platform] [Rezmatix • See You in Singapore 2026!]
 `;
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -77,7 +77,7 @@ export default function StoryboardPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans print:bg-white print:text-black py-8 px-4 sm:px-6 lg:px-8">
       <Helmet>
-        <title>Tripbone - AI Builder Cup 2026 Demo Storyboard</title>
+        <title>Rezmatix - AI Builder Cup 2026 Demo Storyboard</title>
       </Helmet>
 
       {/* Top Floating Control Bar - Hidden on Print */}
@@ -135,7 +135,7 @@ export default function StoryboardPage() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight leading-tight mb-2">
-            Tripbone: AI-Native Tour Commerce & Operating Engine
+            Rezmatix: AI-Native Tour Commerce & Operating Engine
           </h1>
           <p className="text-slate-300 print:text-gray-700 text-sm md:text-base font-normal max-w-2xl leading-relaxed">
             Video demo production script, scene-by-scene timing cues, visual recording prompts, and evaluation score mapping.
@@ -187,7 +187,7 @@ export default function StoryboardPage() {
                   Fast split-screen montage showing typical operator friction: messy WhatsApp group chats with customer quotes, static Word/PDF booking receipts, and OTA fee statements taking 20–25% commission.
                 </p>
                 <p className="text-slate-600 leading-relaxed font-medium">
-                  &rarr; Smooth transition into the sleek, modern Tripbone platform homepage.
+                  &rarr; Smooth transition into the sleek, modern Rezmatix platform homepage.
                 </p>
               </div>
 
@@ -196,7 +196,7 @@ export default function StoryboardPage() {
                   Voiceover Script
                 </span>
                 <p className="text-rose-950 italic leading-relaxed">
-                  "Across Southeast Asia and the Asia-Pacific, independent tour operators power a multi-billion dollar tourism economy. Yet over 80% still manage direct bookings through fragmented WhatsApp chats, manual bank transfers, and static spreadsheets. This causes operators to lose up to 40% of international direct sales. Meet Tripbone — an AI-native, multi-tenant commerce and operating engine built on Google Cloud that turns any tour operator into a modern digital travel enterprise."
+                  "Across Southeast Asia and the Asia-Pacific, independent tour operators power a multi-billion dollar tourism economy. Yet over 80% still manage direct bookings through fragmented WhatsApp chats, manual bank transfers, and static spreadsheets. This causes operators to lose up to 40% of international direct sales. Meet Rezmatix — an AI-native, multi-tenant commerce and operating engine built on Google Cloud that turns any tour operator into a modern digital travel enterprise."
                 </p>
               </div>
             </div>
@@ -204,7 +204,7 @@ export default function StoryboardPage() {
             <div className="flex flex-wrap gap-2 pt-1 text-[10px] font-bold">
               <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md">Badge: Fragmented Offline Commerce</span>
               <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md">Badge: High OTA Commissions (25%)</span>
-              <span className="px-2.5 py-1 bg-primary/10 text-primary rounded-md">Badge: Tripbone Commerce Engine</span>
+              <span className="px-2.5 py-1 bg-primary/10 text-primary rounded-md">Badge: Rezmatix Commerce Engine</span>
             </div>
           </section>
 
@@ -243,7 +243,7 @@ export default function StoryboardPage() {
                   Voiceover Script
                 </span>
                 <p className="text-amber-950 italic leading-relaxed">
-                  "For travelers, Tripbone leverages Google's Gemini API to power an intelligent AI Trip Planner. Rather than static PDFs, travelers receive personalized daily itineraries with real-time route optimization, duration calculations, and instant bookable recommendations. Booking is effortless. With our minimal Airbnb-grade booking flow, travelers only pick their date and traveler count—no confusing options up front. On the checkout step, our dynamic group pricing engine automatically recalculates rates as traveler sizes scale, paired with seamless departure time slot selection."
+                  "For travelers, Rezmatix leverages Google's Gemini API to power an intelligent AI Trip Planner. Rather than static PDFs, travelers receive personalized daily itineraries with real-time route optimization, duration calculations, and instant bookable recommendations. Booking is effortless. With our minimal Airbnb-grade booking flow, travelers only pick their date and traveler count—no confusing options up front. On the checkout step, our dynamic group pricing engine automatically recalculates rates as traveler sizes scale, paired with seamless departure time slot selection."
                 </p>
               </div>
             </div>
@@ -290,7 +290,7 @@ export default function StoryboardPage() {
                   Voiceover Script
                 </span>
                 <p className="text-emerald-950 italic leading-relaxed">
-                  "Tripbone features a Universal BYOPG architecture. Operators can enable Stripe, Midtrans QRIS, Xendit, PayPal, and Pay-on-Arrival simultaneously—supporting multi-currency conversions for global travelers. Instantly, a tamper-proof digital travel voucher with a scannable check-in QR code is generated, and customers can self-track their booking status without needing to create an account."
+                  "Rezmatix features a Universal BYOPG architecture. Operators can enable Stripe, Midtrans QRIS, Xendit, PayPal, and Pay-on-Arrival simultaneously—supporting multi-currency conversions for global travelers. Instantly, a tamper-proof digital travel voucher with a scannable check-in QR code is generated, and customers can self-track their booking status without needing to create an account."
                 </p>
               </div>
             </div>
@@ -336,7 +336,7 @@ export default function StoryboardPage() {
                   Voiceover Script
                 </span>
                 <p className="text-sky-950 italic leading-relaxed">
-                  "For the tour operator, Tripbone is a complete operating system: managing bookings, assigning drivers and guides, issuing tickets, and monitoring cash flow in real time. With our integrated TinyFish market intelligence, operators can scrape and monitor live competitor prices across major OTAs, keeping their direct rates competitive automatically. And with our built-in Website Builder, operators can fully customize their branding colors, typography, and domain in seconds."
+                  "For the tour operator, Rezmatix is a complete operating system: managing bookings, assigning drivers and guides, issuing tickets, and monitoring cash flow in real time. With our integrated TinyFish market intelligence, operators can scrape and monitor live competitor prices across major OTAs, keeping their direct rates competitive automatically. And with our built-in Website Builder, operators can fully customize their branding colors, typography, and domain in seconds."
                 </p>
               </div>
             </div>
@@ -380,7 +380,7 @@ export default function StoryboardPage() {
                   Voiceover Script
                 </span>
                 <p className="text-indigo-950 italic leading-relaxed">
-                  "Tripbone is 100% cloud-native, built with Google Cloud Run, Firebase Firestore, Google Maps Platform, and the Gemini API—delivering sub-second latency, enterprise multi-tenant isolation, and scale-to-zero efficiency. Tripbone democratizes enterprise travel tech for thousands of operators across the region. Thank you, and see you in Singapore at the Google Cloud AI Builder Cup Grand Finale!"
+                  "Rezmatix is 100% cloud-native, built with Google Cloud Run, Firebase Firestore, Google Maps Platform, and the Gemini API—delivering sub-second latency, enterprise multi-tenant isolation, and scale-to-zero efficiency. Rezmatix democratizes enterprise travel tech for thousands of operators across the region. Thank you, and see you in Singapore at the Google Cloud AI Builder Cup Grand Finale!"
                 </p>
               </div>
             </div>

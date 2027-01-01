@@ -75,7 +75,7 @@ export class ChunkErrorBoundary extends Component<Props, State> {
             </div>
             <h2 className="text-xl font-bold mb-2">Platform Update Detected</h2>
             <p className="text-sm text-slate-400 mb-6 leading-relaxed">
-              A new version of Tripbone was deployed while you were browsing. Click below to load the updated application.
+              A new version of Rezmatix was deployed while you were browsing. Click below to load the updated application.
             </p>
             <button
               onClick={this.performHardReload}

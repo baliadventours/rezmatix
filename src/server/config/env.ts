@@ -4,7 +4,7 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
-  PRIMARY_DOMAIN: z.string().default("tripbone.com"),
+  PRIMARY_DOMAIN: z.string().default("rezmatix.com"),
   APP_URL: z.string().optional(),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
@@ -31,6 +31,12 @@ const ephemeralEncryptionKey = crypto.randomBytes(32).toString("hex");
 export function getJwtAccessSecret(): string {
   if (rawEnv.JWT_ACCESS_SECRET && rawEnv.JWT_ACCESS_SECRET.length >= 32) {
     return rawEnv.JWT_ACCESS_SECRET;
+  }
+  if (rawEnv.ENCRYPTION_MASTER_KEY && /^[0-9a-fA-F]{64}$/.test(rawEnv.ENCRYPTION_MASTER_KEY)) {
+    return crypto
+      .createHmac("sha256", Buffer.from(rawEnv.ENCRYPTION_MASTER_KEY, "hex"))
+      .update("tripbone-jwt-access-v1")
+      .digest("hex");
   }
   if (rawEnv.NODE_ENV === "production") {
     throw new Error("JWT_ACCESS_SECRET (>= 32 chars) must be configured in production.");

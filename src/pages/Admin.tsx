@@ -38,7 +38,7 @@ interface AdminProps {
   isCentralPortal?: boolean;
 }
 
-// Tripbone SaaS Admin Dashboard - Production Clean Build v2.1
+// Rezmatix SaaS Admin Dashboard - Production Clean Build v2.1
 import { useState, useEffect, FormEvent, ChangeEvent, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -918,7 +918,7 @@ export default function Admin({ overrideMenu, overrideTab, isCentralPortal = fal
     if (isImpersonating) {
       setCurrentUserProfile({
         uid: 'superadmin-impersonator',
-        email: 'superadmin@tripbone.com',
+        email: 'superadmin@rezmatix.com',
         role: 'admin',
         displayName: `Super Admin (Impersonating ${tenant?.companyName || tenant?.slug || 'Tenant'})`,
         companyName: tenant?.companyName || tenant?.slug || 'Tenant',
@@ -997,7 +997,7 @@ export default function Admin({ overrideMenu, overrideTab, isCentralPortal = fal
 
         // Auto-upgrade master admin and tenant owner (and keep tenantId synchronized without downgrading superadmin)
         const adminEmailRaw = (import.meta.env.VITE_ADMIN_EMAIL || 'baliadventours@gmail.com').trim().toLowerCase();
-        const isMasterAdmin = userEmailLower === adminEmailRaw || ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(userEmailLower);
+        const isMasterAdmin = userEmailLower === adminEmailRaw || ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(userEmailLower);
         const isTenantOwner = !!(tenant && (
           (tenant.adminEmail && userEmailLower === tenant.adminEmail.trim().toLowerCase()) ||
           (tenant.email && userEmailLower === tenant.email.trim().toLowerCase())
@@ -1811,7 +1811,7 @@ export default function Admin({ overrideMenu, overrideTab, isCentralPortal = fal
 
     const primaryColor = siteSettings?.primaryColor || '#10b981';
     const logoUrl = siteSettings?.logoURL || tenant?.logo;
-    const siteName = siteSettings?.siteName || tenant?.companyName || 'Tripbone';
+    const siteName = siteSettings?.siteName || tenant?.companyName || 'Rezmatix';
 
     const manifestHtml = `
       <html>
@@ -2921,7 +2921,7 @@ export default function Admin({ overrideMenu, overrideTab, isCentralPortal = fal
 
       {/* Sidebar */}
       {!isCentralPortal && (() => {
-        const workspaceName = siteSettings?.siteName || tenant?.companyName || 'Tripbone';
+        const workspaceName = siteSettings?.siteName || tenant?.companyName || 'Rezmatix';
         const workspaceLogo = siteSettings?.logoURL || tenant?.logo;
         const workspaceInitials = workspaceName
           .split(/\s+/)

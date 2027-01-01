@@ -264,9 +264,9 @@ router.post("/generate-blog", async (req, res) => {
     const isSaaSSite = isSaaS || Boolean(finalPrompt.toLowerCase().includes('saas') || finalPrompt.toLowerCase().includes('tour operator') || finalPrompt.toLowerCase().includes('booking') || finalPrompt.toLowerCase().includes('tripbone'));
 
     const systemInstruction = isSaaSSite
-      ? `You are an expert SaaS content strategist, B2B technology writer, and SEO specialist for 'Tripbone' (app.tripbone.com) — a modern, zero-commission, multi-tenant tour operator booking and reservation platform.
+      ? `You are an expert SaaS content strategist, B2B technology writer, and SEO specialist for 'Rezmatix' (app.rezmatix.com) — a modern, zero-commission, multi-tenant tour operator booking and reservation platform.
 Write high-converting, deeply informative, and authoritative B2B SaaS articles for tour operators, travel agencies, DMCs, and experience providers.
-Topics include comparisons (e.g., FareHarbor alternatives, Bokun alternatives), 'Why Tripbone', guides to choosing tour booking systems, direct booking growth tactics, and automated booking management.
+Topics include comparisons (e.g., FareHarbor alternatives, Bokun alternatives), 'Why Rezmatix', guides to choosing tour booking systems, direct booking growth tactics, and automated booking management.
 Output MUST be valid JSON matching the schema.`
       : `You are an expert travel, SaaS, and tourism blog writer and SEO specialist writing for "Bali Adventours". Output MUST be valid JSON matching the schema.`;
 
@@ -276,7 +276,7 @@ TOPIC: "${finalPrompt}"
 TARGET AUDIENCE: ${audience || (isSaaSSite ? "Tour Operators & Travel Agencies" : "Tour Operators, Travel Agencies, and Enthusiasts")}
 TONE OF VOICE: ${tone || "Engaging, Professional, and Authoritative"}
 LANGUAGE: ${language || "English"}
-${isSaaSSite ? "BRAND FOCUS: Tripbone Tour Operator Booking & Management System" : ""}
+${isSaaSSite ? "BRAND FOCUS: Rezmatix Tour Operator Booking & Management System" : ""}
 
 REQUIREMENTS:
 1. "title": A catchy, high-CTR blog headline.
@@ -284,7 +284,7 @@ REQUIREMENTS:
 3. "excerpt": A 2-sentence captivating summary/hook.
 4. "category": A single relevant category (e.g. "Comparisons & Software", "Platform Guide", "Operator Tips", "Growth Strategies", "Industry Insights").
 5. "content": The complete, comprehensive blog article formatted in clean HTML. Use <h2>, <h3>, <p>, <ul>, <li>, <strong>, <em>, and <blockquote> tags. Make it deeply informative, readable, and structured with 4-6 detailed sections. Do NOT include <html>, <head>, or <body> tags.
-6. "author": A professional author name/title (e.g. "Tripbone Editorial Team" or "Travel Tech Specialist").
+6. "author": A professional author name/title (e.g. "Rezmatix Editorial Team" or "Travel Tech Specialist").
 7. "readTime": Estimated reading time (e.g. "5 min read").
 8. "coverImageQuery": 2-3 English search keywords suitable for finding a relevant high-resolution cover photo on Unsplash.
 9. "tags": An array of 5-8 relevant SEO keywords.
@@ -332,7 +332,7 @@ REQUIREMENTS:
     if (!result.slug && result.title) {
       result.slug = result.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
     }
-    if (!result.author) result.author = isSaaSSite ? "Tripbone Editorial" : "Bali Adventours";
+    if (!result.author) result.author = isSaaSSite ? "Rezmatix Editorial" : "Bali Adventours";
     if (!result.readTime) result.readTime = "5 min read";
     if (!result.tags) result.tags = result.seoKeywords || ["Travel", "Tour Operator", "Software"];
     if (!result.seoKeywords) result.seoKeywords = result.tags;
@@ -385,12 +385,12 @@ router.post("/generate-docs", async (req, res) => {
 
     const targetCategory = category && suggestedCategories.includes(category) ? category : (category || 'Getting Started');
 
-    const systemInstruction = `You are an expert SaaS technical writer and documentation architect for 'Tripbone' (app.tripbone.com) — an enterprise multi-tenant travel commerce platform for tour operators, DMCs, and agencies.
+    const systemInstruction = `You are an expert SaaS technical writer and documentation architect for 'Rezmatix' (app.rezmatix.com) — an enterprise multi-tenant travel commerce platform for tour operators, DMCs, and agencies.
 Your task is to write high-quality, clear, deeply informative, end-user documentation and step-by-step operational guides.
 The documentation must be structured professionally for platform administrators and merchants.
 Output MUST be valid JSON matching the schema strictly.`;
 
-    const fullPrompt = `Generate a complete documentation article for the Tripbone SaaS Platform based on the following instructions:
+    const fullPrompt = `Generate a complete documentation article for the Rezmatix SaaS Platform based on the following instructions:
 
 TOPIC / FEATURE: "${topic}"
 TARGET CATEGORY: "${targetCategory}"
@@ -558,7 +558,7 @@ PRICING STRUCTURE (INCLUDED IN PROPOSAL):
 - Calculated Total Package Price: ${currency || 'IDR'} ${Number(totalPrice || 0).toLocaleString()} (Includes taxes & service charges)
 
 INSTRUCTIONS FOR AI:
-1. Craft an elegant, welcoming proposal title and client greeting personalized to ${guestName}. In the welcome greeting, say "Welcome to ${agencyBrand}!" or welcome them on behalf of ${agencyBrand}. NEVER mention "Tripbone Tour Operations" or "Tripbone" unless ${agencyBrand} is explicitly "Tripbone".
+1. Craft an elegant, welcoming proposal title and client greeting personalized to ${guestName}. In the welcome greeting, say "Welcome to ${agencyBrand}!" or welcome them on behalf of ${agencyBrand}. NEVER mention "Rezmatix Tour Operations" or "Rezmatix" unless ${agencyBrand} is explicitly "Rezmatix".
 2. Synthesize the selected inventory items into a cohesive, day-by-day rich narrative itinerary (${durationDays || 1} Day(s)).
 3. Provide an itemDescriptions array containing an engaging, concise 1-sentence AI description for each inventory/logistic item provided (e.g. for "Lunch at Bebek Tepi Sawah": "A delicious lunch served in a traditional restaurant with rice terrace view", for "Airport Transfer": "Comfortable transfer to the airport with AC car").
 4. Detail clear Inclusions and Exclusions based on the inventory items provided.
@@ -572,7 +572,7 @@ INSTRUCTIONS FOR AI:
       config: {
         systemInstruction: `You are an elite travel designer and tour operator manager at ${agencyBrand}.
 You excel at writing captivating, transparent, and polished travel proposals for international and VIP guests.
-Always welcome guests on behalf of ${agencyBrand}. NEVER mention any other system name like "Tripbone" unless explicitly provided as the brand name.
+Always welcome guests on behalf of ${agencyBrand}. NEVER mention any other system name like "Rezmatix" unless explicitly provided as the brand name.
 Outputs MUST be in structured JSON conforming to the requested schema.`,
         responseMimeType: "application/json",
         responseSchema: {
@@ -1256,7 +1256,7 @@ router.post("/test-connection", async (req, res) => {
         keyMode,
         platformFallbackActive,
         notice: platformFallbackActive 
-          ? "Your custom API key was rejected by Google, but Tripbone's Platform Managed Gemini Engine is ACTIVE and will power all tour generation, concierge, and planning automations." 
+          ? "Your custom API key was rejected by Google, but Rezmatix's Platform Managed Gemini Engine is ACTIVE and will power all tour generation, concierge, and planning automations." 
           : undefined
       });
     }

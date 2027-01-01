@@ -148,7 +148,7 @@ export default function Footer() {
 
                <div className="pt-8 flex flex-col md:flex-row justify-between items-center gap-6 text-xs text-slate-500">
                   <div className="flex flex-wrap justify-center md:justify-start gap-2.5 items-center">
-                     <span className="font-medium text-slate-800">© {new Date().getFullYear()} {settings?.siteName || 'Tripbone'}.</span>
+                     <span className="font-medium text-slate-800">© {new Date().getFullYear()} {settings?.siteName || 'Rezmatix'}.</span>
                      <span className="hidden md:inline text-slate-300">·</span>
                      <Link to="/about" className="hover:text-slate-900 transition-colors">About</Link>
                      <span className="text-slate-300">·</span>
@@ -160,8 +160,8 @@ export default function Footer() {
                      <span className="text-slate-300">·</span>
                      <Link to="/tours" className="hover:text-slate-900 transition-colors">Tours</Link>
                      <span className="text-slate-300">·</span>
-                     <a href="https://www.tripbone.com" target="_blank" rel="noopener noreferrer" className="hover:text-slate-900 transition-colors">
-                        Powered by Tripbone.com
+                     <a href="https://www.rezmatix.com" target="_blank" rel="noopener noreferrer" className="hover:text-slate-900 transition-colors">
+                        Powered by Rezmatix.com
                      </a>
                   </div>
                   <div className="flex items-center gap-5">

@@ -51,10 +51,10 @@ export default function SaaSLayout() {
 
   const isSuperAdminUser = Boolean(
     profile?.role === 'superadmin' ||
-    (user?.email && ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(user.email.toLowerCase()))
+    (user?.email && ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(user.email.toLowerCase()))
   );
 
-  // Initialize PostHog for Tripbone.com main site platform
+  // Initialize PostHog for Rezmatix.com main site platform
   useEffect(() => {
     initPostHog(null);
   }, []);
@@ -110,23 +110,7 @@ export default function SaaSLayout() {
       destination: '/login',
       section: 'main_header'
     });
-    const hostname = window.location.hostname;
-    const port = window.location.port ? `:${window.location.port}` : '';
-    const isAiStudioPlatform = 
-      hostname.includes('run.app') || 
-      hostname.includes('ai.studio') || 
-      hostname.includes('aistudio.google.com') || 
-      hostname.includes('vercel.app') || 
-      hostname.includes('web.app') || 
-      hostname.includes('firebaseapp.com');
-
-    if (isAiStudioPlatform) {
-      window.location.href = '/login';
-    } else {
-      window.location.href = hostname === 'localhost' 
-        ? `http://app.localhost${port}/login` 
-        : 'https://app.tripbone.com/login';
-    }
+    window.location.href = '/login';
   };
 
   const handleSignupClick = () => {
@@ -136,23 +120,7 @@ export default function SaaSLayout() {
       destination: '/signup',
       section: 'main_header'
     });
-    const hostname = window.location.hostname;
-    const port = window.location.port ? `:${window.location.port}` : '';
-    const isAiStudioPlatform = 
-      hostname.includes('run.app') || 
-      hostname.includes('ai.studio') || 
-      hostname.includes('aistudio.google.com') || 
-      hostname.includes('vercel.app') || 
-      hostname.includes('web.app') || 
-      hostname.includes('firebaseapp.com');
-
-    if (isAiStudioPlatform) {
-      window.location.href = '/signup';
-    } else {
-      window.location.href = hostname === 'localhost' 
-        ? `http://app.localhost${port}/signup` 
-        : 'https://app.tripbone.com/signup';
-    }
+    window.location.href = '/signup';
   };
 
   const footerLinkCls =
@@ -185,14 +153,14 @@ export default function SaaSLayout() {
             {/* Zone 1: Single-line Brand Wordmark */}
             <Link to="/" className="inline-flex items-center space-x-2 cursor-pointer group shrink-0 whitespace-nowrap">
               {globalBrand?.logoUrl || settings?.logoURL ? (
-                <img src={globalBrand?.logoUrl || settings?.logoURL} alt={globalBrand?.platformName || settings?.siteName || "Tripbone"} className="h-6 max-w-[148px] w-auto object-contain block select-none" />
+                <img src={globalBrand?.logoUrl || settings?.logoURL} alt={globalBrand?.platformName || settings?.siteName || "Rezmatix"} className="h-6 max-w-[148px] w-auto object-contain block select-none" />
               ) : (
                 <>
                   <div className="w-7 h-7 rounded-lg bg-[#0A0A0B] flex items-center justify-center text-white transition-transform duration-200 group-hover:scale-105">
                     <Compass className="h-4 w-4 text-white" />
                   </div>
                   <span className="soc-display text-[17px] font-bold tracking-[-0.03em] text-[#0A0A0B] whitespace-nowrap">
-                    {globalBrand?.platformName || settings?.siteName || "Tripbone"}
+                    {globalBrand?.platformName || settings?.siteName || "Rezmatix"}
                   </span>
                 </>
               )}
@@ -512,14 +480,14 @@ export default function SaaSLayout() {
             <div className="col-span-2 md:col-span-3 lg:col-span-1">
               <div className="flex items-center space-x-2 mb-4">
                 {globalBrand?.logoUrl || settings?.logoURL ? (
-                  <img src={globalBrand?.logoUrl || settings?.logoURL} alt={globalBrand?.platformName || settings?.siteName || "Tripbone"} className="h-6 max-w-[140px] object-contain" />
+                  <img src={globalBrand?.logoUrl || settings?.logoURL} alt={globalBrand?.platformName || settings?.siteName || "Rezmatix"} className="h-6 max-w-[140px] object-contain" />
                 ) : (
                   <>
                     <div className="w-6 h-6 rounded-md bg-[#0A0A0B] flex items-center justify-center text-white">
                       <Compass className="h-3.5 w-3.5 text-white" />
                     </div>
                     <span className="soc-display text-[16px] font-bold tracking-[-0.03em] text-[#0A0A0B]">
-                      {globalBrand?.platformName || settings?.siteName || "Tripbone"}
+                      {globalBrand?.platformName || settings?.siteName || "Rezmatix"}
                     </span>
                   </>
                 )}
@@ -529,8 +497,8 @@ export default function SaaSLayout() {
               </p>
               <p className="text-[12.5px] text-[#525866]">
                 <span className="font-medium text-[#0A0A0B]">Support:</span>{' '}
-                <a href={`mailto:${globalBrand?.supportEmail || 'support@tripbone.com'}`} className="text-[#0D74CE] font-medium hover:underline">
-                  {globalBrand?.supportEmail || 'support@tripbone.com'}
+                <a href={`mailto:${globalBrand?.supportEmail || 'support@rezmatix.com'}`} className="text-[#0D74CE] font-medium hover:underline">
+                  {globalBrand?.supportEmail || 'support@rezmatix.com'}
                 </a>
               </p>
             </div>
@@ -569,7 +537,7 @@ export default function SaaSLayout() {
           
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[12.5px] text-[#6B7280]">
             <p>
-              &copy; {new Date().getFullYear()} {globalBrand?.platformName || "Tripbone"} · 0% Commission Direct Booking Infrastructure.
+              &copy; {new Date().getFullYear()} {globalBrand?.platformName || "Rezmatix"} · 0% Commission Direct Booking Infrastructure.
             </p>
             <div className="flex items-center gap-5">
               {globalBrand?.twitterUrl && (
@@ -598,7 +566,7 @@ export default function SaaSLayout() {
                 Cookie Preferences
               </h3>
               <p className="text-xs text-[#6B7280] leading-relaxed">
-                We use cookies to keep Tripbone fast and reliable. Read our <Link to="/cookies" className="underline text-[#0D74CE] hover:text-[#0A5EA8]">Cookie Policy</Link>.
+                We use cookies to keep Rezmatix fast and reliable. Read our <Link to="/cookies" className="underline text-[#0D74CE] hover:text-[#0A5EA8]">Cookie Policy</Link>.
               </p>
             </div>
             <button type="button" onClick={() => setShowCookieBanner(false)} aria-label="Dismiss cookie notice" className="text-[#9CA3AF] hover:text-[#0A0A0B] transition-colors cursor-pointer">

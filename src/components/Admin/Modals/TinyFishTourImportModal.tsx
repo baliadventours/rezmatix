@@ -50,7 +50,7 @@ export const TinyFishTourImportModal: React.FC<TinyFishTourImportModalProps> = (
       }, 800);
 
       const stepTimer2 = setTimeout(() => {
-        setProgressStep('Parsing itinerary, pricing tiers & image galleries into Tripbone schema...');
+        setProgressStep('Parsing itinerary, pricing tiers & image galleries into Rezmatix schema...');
       }, 1800);
 
       const token = auth.currentUser ? await auth.currentUser.getIdToken() : undefined;

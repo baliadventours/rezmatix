@@ -18,7 +18,7 @@ export default function Header() {
   const { settings, builderSettings } = useSettings();
   const { tenantId, tenant } = useTenant();
   const { authMode, user: authContextUser, profile: authContextProfile, logout } = useAuth();
-  const siteName = settings?.siteName || tenant?.companyName || 'Tripbone';
+  const siteName = settings?.siteName || tenant?.companyName || 'Rezmatix';
   const logoURL = settings?.logoURL || tenant?.logo;
   const [user, setUser] = useState<any>(null);
   const [showSearch, setShowSearch] = useState(false);
@@ -475,7 +475,7 @@ export default function Header() {
                     <Phone className="h-3 w-3 text-slate-400" /> {settings?.supportPhone || '+62 812 3456 7890'}
                   </a>
                   <a href={`mailto:${settings?.supportEmail}`} className="flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors">
-                    <Mail className="h-3 w-3 text-slate-400" /> {settings?.supportEmail || 'support@tripbone.com'}
+                    <Mail className="h-3 w-3 text-slate-400" /> {settings?.supportEmail || 'support@rezmatix.com'}
                   </a>
                 </div>
               </div>
@@ -873,7 +873,7 @@ export default function Header() {
                 />
               ) : (
                 <span className="text-xl font-bold text-slate-950 tracking-tight">
-                  {siteName || 'Tripbone'}
+                  {siteName || 'Rezmatix'}
                 </span>
               )}
             </Link>
@@ -1163,7 +1163,7 @@ export default function Header() {
               <ArrowLeft className="h-5 w-5" />
             </button>
             <h1 className="text-base font-bold text-gray-900 tracking-tight text-center flex-1 mx-2">
-              {location.pathname.startsWith('/tour/') ? 'Tour Details' : (siteName || 'Tripbone')}
+              {location.pathname.startsWith('/tour/') ? 'Tour Details' : (siteName || 'Rezmatix')}
             </h1>
             <button className="p-2 -mr-2 text-gray-600 active:bg-gray-100 rounded-full transition-colors">
               <MoreHorizontal className="h-5 w-5" />

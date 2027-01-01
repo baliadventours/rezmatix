@@ -1175,7 +1175,7 @@ export function SuperAdminModals({
             <!DOCTYPE html>
             <html>
               <head>
-                <title>Invoice #${invNo} - Tripbone SaaS</title>
+                <title>Invoice #${invNo} - Rezmatix SaaS</title>
                 <style>
                   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; color: #1e293b; max-width: 800px; margin: 0 auto; background: #fff; }
                   .invoice-box { border: none; border-radius: 0; padding: 32px; box-shadow: none; }
@@ -1214,8 +1214,8 @@ export function SuperAdminModals({
                 <div class="invoice-box">
                   <div class="header">
                     <div>
-                      <img src="${logoSrc}" alt="Tripbone" class="brand-logo" onerror="this.style.display='none'; var fb=document.getElementById('brand-fallback-text'); if(fb) fb.style.display='block';" />
-                      <div id="brand-fallback-text" class="brand" style="display: none;">TRIPBONE SAAS</div>
+                      <img src="${logoSrc}" alt="Rezmatix" class="brand-logo" onerror="this.style.display='none'; var fb=document.getElementById('brand-fallback-text'); if(fb) fb.style.display='block';" />
+                      <div id="brand-fallback-text" class="brand" style="display: none;">REZMATIX SAAS</div>
                       <div class="subtitle">Official Subscription Invoice</div>
                     </div>
                     <div class="inv-details">
@@ -1242,7 +1242,7 @@ export function SuperAdminModals({
                         matchedTenant?.adminEmail || viewingInvoice.tenantEmail || 'N/A'
                       }</div>
                       <div class="col-sub">Domain: ${
-                        matchedTenant?.slug ? `${matchedTenant.slug}.tripbone.com` : viewingInvoice.tenantId
+                        matchedTenant?.slug ? `${matchedTenant.slug}.rezmatix.com` : viewingInvoice.tenantId
                       }</div>
                     </div>
                     <div style="text-align: right;">
@@ -1298,8 +1298,8 @@ export function SuperAdminModals({
                   </table>
 
                   <div class="footer">
-                    <p>Thank you for partnering with Tripbone. For support or billing inquiries, contact billing@tripbone.com.</p>
-                    <p>Tripbone SaaS Platform © ${new Date().getFullYear()} • All Rights Reserved</p>
+                    <p>Thank you for partnering with Rezmatix. For support or billing inquiries, contact billing@rezmatix.com.</p>
+                    <p>Rezmatix SaaS Platform © ${new Date().getFullYear()} • All Rights Reserved</p>
                   </div>
                 </div>
                 <script>
@@ -1338,7 +1338,7 @@ export function SuperAdminModals({
                     }`}>
                       <img
                         src={globalBrand.logoUrl || '/api/uploads/qmsB5Y9GFJLB4jiEqEF4'}
-                        alt="Tripbone Logo"
+                        alt="Rezmatix Logo"
                         className="h-7 max-w-[120px] object-contain"
                         onError={e => {
                           e.currentTarget.style.display = 'none';
@@ -1389,7 +1389,7 @@ export function SuperAdminModals({
                         {matchedTenant?.companyName || viewingInvoice.tenantName || 'Operator Workspace'}
                       </p>
                       <p className={`text-xs font-mono mt-0.5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                        {matchedTenant?.slug ? `${matchedTenant.slug}.tripbone.com` : viewingInvoice.tenantId}
+                        {matchedTenant?.slug ? `${matchedTenant.slug}.rezmatix.com` : viewingInvoice.tenantId}
                       </p>
                       <p className={`text-xs mt-1.5 flex items-center gap-1.5 ${isDarkMode ? 'text-slate-400' : 'text-[#6E6E73]'}`}>
                         <Mail className="w-3.5 h-3.5 shrink-0 opacity-70" />

@@ -319,7 +319,7 @@ export default function Tours() {
 
   const destinationRegionName = settings?.destinationRegion || (locations.length > 0 ? locations[0].name : 'All Districts');
 
-  const pageTitle = formatPageTitle('All Adventure Tours', settings?.siteName || 'Tripbone', settings?.pageTitleFormat);
+  const pageTitle = formatPageTitle('All Adventure Tours', settings?.siteName || 'Rezmatix', settings?.pageTitleFormat);
 
   return (
     <div className="min-h-screen bg-white">

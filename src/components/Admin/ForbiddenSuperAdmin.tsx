@@ -50,7 +50,7 @@ export default function ForbiddenSuperAdmin() {
                 Platform Superadmin access (<code className="bg-white/[0.06] px-1.5 py-0.5 rounded text-rose-300 font-mono text-[11px]">/superadmin</code>) is strictly disabled on tenant websites (<span className="text-amber-300 font-semibold">{currentHost}</span>).
               </p>
               <p className="text-slate-400">
-                Master SaaS controls are exclusively restricted to the primary Tripbone infrastructure domain (<code className="text-emerald-400 font-mono">tripbone.com</code>).
+                Master SaaS controls are exclusively restricted to the primary Rezmatix infrastructure domain (<code className="text-emerald-400 font-mono">rezmatix.com</code>).
               </p>
             </div>
           </div>

@@ -428,8 +428,8 @@ export default function DynamicPageLayout({
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Mail Inquiries</span>
                       <p className="text-xs font-bold text-slate-800 mt-0.5">
-                        <a href={`mailto:${email || settings?.supportEmail || 'support@tripbone.com'}`} className="hover:text-primary transition underline decoration-orange-100 underline-offset-4">
-                          {email || settings?.supportEmail || 'support@tripbone.com'}
+                        <a href={`mailto:${email || settings?.supportEmail || 'support@rezmatix.com'}`} className="hover:text-primary transition underline decoration-orange-100 underline-offset-4">
+                          {email || settings?.supportEmail || 'support@rezmatix.com'}
                         </a>
                       </p>
                     </div>

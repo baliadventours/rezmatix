@@ -28,7 +28,7 @@ export const CustomDomainSettings: React.FC<CustomDomainSettingsProps> = ({ tena
   );
 
   const tenantSlug = tenantData?.slug || tenant?.slug || (typeof window !== 'undefined' ? window.location.hostname.split('.')[0] : '') || 'youragency';
-  const tenantSubdomain = `${tenantSlug}.tripbone.com`;
+  const tenantSubdomain = `${tenantSlug}.rezmatix.com`;
 
   // Display token fallback if empty
   const activeVerificationToken = verificationToken || 

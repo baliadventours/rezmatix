@@ -247,7 +247,7 @@ export default function SaaSHome() {
     if (isAiStudioPlatform) {
       return `${protocol}//${window.location.host}/?tenant=${slug}`;
     } else if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')) {
-      return `http://${slug}.tripbone.com`;
+      return `http://${slug}.rezmatix.com`;
     } else {
       const cleanHost = window.location.host.replace(/^(app|www)\./, '');
       return `${protocol}//${slug}.${cleanHost}`;
@@ -748,7 +748,7 @@ export default function SaaSHome() {
         console.warn("[SaaS Signup] Failed to write profile to Firestore:", profileErr);
       }
 
-      // Send Tripbone Branded Welcome & Verification Emails via Resend / Server Mail Service
+      // Send Rezmatix Branded Welcome & Verification Emails via Resend / Server Mail Service
       try {
         const baseHost = window.location.origin;
         const newToken = await usrCredential.user.getIdToken().catch(() => undefined);
@@ -794,7 +794,7 @@ export default function SaaSHome() {
         method: 'email_password'
       });
 
-      const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(loginEmail.toLowerCase());
+      const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(loginEmail.toLowerCase());
       if (isSuperAdminEmail) {
         setStep(2);
       } else {
@@ -1895,7 +1895,7 @@ export default function SaaSHome() {
     return (
       <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col justify-center items-center p-6 relative select-none font-sans selection:bg-emerald-600 selection:text-white">
         <Helmet>
-          <title>{settings?.siteName ? `${settings.siteName} — Partner Portal` : 'Tripbone — Partner Portal'}</title>
+          <title>{settings?.siteName ? `${settings.siteName} — Partner Portal` : 'Rezmatix — Partner Portal'}</title>
         </Helmet>
         {/* Centered Apple Card */}
         <div className="w-full max-w-[440px] bg-white rounded-3xl p-8 sm:p-10 shadow-sm flex flex-col items-stretch text-[#1D1D1F] border border-black/[0.08]">
@@ -2004,7 +2004,7 @@ export default function SaaSHome() {
             // --- STANDARD LOGIN / SIGN UP FORM ---
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#1D1D1F] mb-6 text-center">
-                {authView === 'login' ? 'Sign in to Tripbone' : 'Create your workspace'}
+                {authView === 'login' ? 'Sign in to Rezmatix' : 'Create your workspace'}
               </h2>
 
               {error && (
@@ -2190,7 +2190,7 @@ export default function SaaSHome() {
     return (
       <div className="min-h-screen bg-[#F5F5F7] flex flex-col items-center justify-center font-sans select-none relative overflow-hidden">
         <Helmet>
-          <title>Provisioning Workspace | Tripbone</title>
+          <title>Provisioning Workspace | Rezmatix</title>
         </Helmet>
 
         <div className="relative z-10 flex flex-col items-center text-center space-y-5 bg-white border border-black/[0.08] rounded-3xl p-10 max-w-sm shadow-sm">
@@ -2219,14 +2219,14 @@ export default function SaaSHome() {
   // ----------------------------------------------------
   // RENDER 2: WORKSPACE ONBOARDING STEP FLOW
   // ----------------------------------------------------
-  const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@tripbone.com', 'kuotabox@gmail.com'].includes(currentUser?.email?.toLowerCase() || '');
+  const isSuperAdminEmail = ['baliadventours@gmail.com', 'admin@rezmatix.com', 'kuotabox@gmail.com'].includes(currentUser?.email?.toLowerCase() || '');
   const isEmailVerified = currentUser?.emailVerified || isSuperAdminEmail;
 
   if (currentUser && (!showDashboard || userWorkspaces.length === 0 || step > 1)) {
     return (
       <div className="min-h-screen bg-white text-[#1D1D1F] flex flex-col lg:flex-row font-sans select-none selection:bg-emerald-600 selection:text-white">
         <Helmet>
-          <title>Workspace Setup | Tripbone</title>
+          <title>Workspace Setup | Rezmatix</title>
         </Helmet>
         {/* Left panel step tracker */}
         <aside className="lg:w-80 bg-[#F5F5F7] text-[#1D1D1F] p-8 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-black/[0.06] relative">
@@ -2432,7 +2432,7 @@ export default function SaaSHome() {
                         className="w-full pl-4 pr-32 py-3 focus:outline-none text-sm text-[#1D1D1F] placeholder-[#6E6E73]/60 bg-transparent"
                       />
                       <span className="absolute right-0 top-0 bottom-0 bg-black/[0.04] px-4 flex items-center text-xs text-[#6E6E73] font-mono border-l border-black/[0.06]">
-                        .tripbone.com
+                        .rezmatix.com
                       </span>
                     </div>
                     <p className="text-xs text-[#6E6E73] mt-2 leading-relaxed">
@@ -2508,7 +2508,7 @@ export default function SaaSHome() {
                     <h3 className="text-xs font-semibold text-[#1D1D1F]">Workspace Summary</h3>
                     <div className="text-xs space-y-2 text-[#6E6E73] tabular-nums">
                       <p><strong className="text-[#1D1D1F]">Workspace:</strong> {formData.companyName}</p>
-                      <p><strong className="text-[#1D1D1F]">Web Address:</strong> {formData.slug}.tripbone.com</p>
+                      <p><strong className="text-[#1D1D1F]">Web Address:</strong> {formData.slug}.rezmatix.com</p>
                       <p><strong className="text-[#1D1D1F]">Trial Ends:</strong> {new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString()}</p>
                       <p><strong className="text-[#1D1D1F]">Plan:</strong> Starter Package (Trial Active)</p>
                     </div>
@@ -2554,7 +2554,7 @@ export default function SaaSHome() {
       isDarkMode ? "bg-[#0B0D11] text-[#F5F5F7]" : "bg-[#F5F5F7] text-[#1D1D1F]"
     )}>
       <Helmet>
-        <title>{settings?.siteName ? `${settings.siteName} — Agency Console` : 'Tripbone — Agency Console'}</title>
+        <title>{settings?.siteName ? `${settings.siteName} — Agency Console` : 'Rezmatix — Agency Console'}</title>
       </Helmet>
       {/* Global Operator Announcements */}
       {announcements.length > 0 && announcements.filter((ann) => !closedAnnouncements.includes(ann.id)).length > 0 && (
@@ -2594,7 +2594,7 @@ export default function SaaSHome() {
           {/* Wordmark */}
           <div className="flex items-center space-x-2">
             <Compass className="w-5 h-5 text-emerald-600" />
-            <span className="font-bold text-base tracking-tight">Tripbone</span>
+            <span className="font-bold text-base tracking-tight">Rezmatix</span>
           </div>
 
           {/* Active Workspace Selector Dropdown */}
@@ -2941,7 +2941,7 @@ export default function SaaSHome() {
               <div className="bg-white dark:bg-[#161922] border border-black/[0.08] dark:border-white/[0.08] p-8 rounded-3xl shadow-xl text-center space-y-4">
                 <div className="w-10 h-10 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
                 <p className="text-sm font-semibold text-[#1D1D1F] dark:text-white">Authenticating Workspace</p>
-                <p className="text-xs text-[#6E6E73] font-mono">Redirecting to {ssoRedirecting}.tripbone.com...</p>
+                <p className="text-xs text-[#6E6E73] font-mono">Redirecting to {ssoRedirecting}.rezmatix.com...</p>
               </div>
             </div>
           )}
@@ -3267,7 +3267,7 @@ export default function SaaSHome() {
                                 </div>
                                 <div className="text-left">
                                   <span className={cn("text-xs font-semibold block", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>{w.companyName}</span>
-                                  <span className="text-[11px] font-mono mt-0.5 block text-[#6E6E73]">{w.customDomain || `${w.slug}.tripbone.com`}</span>
+                                  <span className="text-[11px] font-mono mt-0.5 block text-[#6E6E73]">{w.customDomain || `${w.slug}.rezmatix.com`}</span>
                                 </div>
                               </div>
                             </td>
@@ -3381,7 +3381,7 @@ export default function SaaSHome() {
                       <span>Ticket & Support Helpdesk</span>
                     </h3>
                     <p className={cn("text-xs mt-2 leading-relaxed", isDarkMode ? "text-white/60" : "text-[#6E6E73]")}>
-                      Need help configuring domains, gateways, or itineraries? Reach Tripbone engineering support directly.
+                      Need help configuring domains, gateways, or itineraries? Reach Rezmatix engineering support directly.
                     </p>
                   </div>
                   <div className={cn(
@@ -3697,7 +3697,7 @@ export default function SaaSHome() {
                               rel="noopener noreferrer" 
                               className="hover:underline font-medium text-emerald-700 dark:text-emerald-400 transition-colors"
                             >
-                              {workspace.customDomain || `${workspace.slug}.tripbone.com`}
+                              {workspace.customDomain || `${workspace.slug}.rezmatix.com`}
                             </a>
                           </td>
                           <td className={cn("py-4 px-4 font-semibold capitalize text-xs", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>
@@ -4016,7 +4016,7 @@ export default function SaaSHome() {
               )}>
                 <h3 className={cn("text-sm font-semibold mb-3", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>Required DNS Records</h3>
                 <p className={cn("text-xs leading-relaxed mb-5", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>
-                  To point your custom domain (e.g. `www.myadventures.com`) to your Tripbone storefront workspace, configure the following DNS records in your domain registrar:
+                  To point your custom domain (e.g. `www.myadventures.com`) to your Rezmatix storefront workspace, configure the following DNS records in your domain registrar:
                 </p>
                 
                 <div className="space-y-3 text-xs font-mono">
@@ -4046,7 +4046,7 @@ export default function SaaSHome() {
                     </div>
                     <div className="flex justify-between mt-1.5">
                       <span className={isDarkMode ? "text-slate-400" : "text-[#6E6E73]"}>Value / Target:</span>
-                      <span className={cn("font-semibold", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>cname.tripbone.com</span>
+                      <span className={cn("font-semibold", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>cname.rezmatix.com</span>
                     </div>
                   </div>
                 </div>
@@ -4179,7 +4179,7 @@ export default function SaaSHome() {
                           </div>
                           <div>
                             <h3 className={cn("text-sm font-semibold", isDarkMode ? "text-white" : "text-[#1D1D1F]")}>{ws.companyName}</h3>
-                            <span className={cn("text-[11px] font-mono block", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>{ws.customDomain || `${ws.slug}.tripbone.com`}</span>
+                            <span className={cn("text-[11px] font-mono block", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>{ws.customDomain || `${ws.slug}.rezmatix.com`}</span>
                           </div>
                         </div>
 
@@ -4194,7 +4194,7 @@ export default function SaaSHome() {
                               rel="noopener noreferrer"
                               className={cn("font-mono text-[11px] font-medium hover:underline truncate max-w-[200px]", isDarkMode ? "text-emerald-400" : "text-emerald-700")}
                             >
-                              {ws.customDomain || `${ws.slug}.tripbone.com`}
+                              {ws.customDomain || `${ws.slug}.rezmatix.com`}
                             </a>
                           </div>
                           <div className="flex justify-between items-center gap-3">
@@ -4619,9 +4619,9 @@ export default function SaaSHome() {
                   {/* Branding and Invoice No */}
                   <div className="flex justify-between items-start gap-4">
                     <div>
-                      <h2 className="text-lg font-bold tracking-tight">Tripbone SaaS Platform</h2>
+                      <h2 className="text-lg font-bold tracking-tight">Rezmatix SaaS Platform</h2>
                       <p className={cn("text-xs font-medium mt-0.5", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>Enterprise Tour Operator & Booking OS</p>
-                      <p className={cn("text-xs mt-1", isDarkMode ? "text-slate-500" : "text-[#86868B]")}>support@tripbone.com</p>
+                      <p className={cn("text-xs mt-1", isDarkMode ? "text-slate-500" : "text-[#86868B]")}>support@rezmatix.com</p>
                     </div>
                     <div className="text-right">
                       <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -4645,7 +4645,7 @@ export default function SaaSHome() {
                       <p className={cn("text-[10px] font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>Billed To</p>
                       <h4 className="font-semibold text-sm mt-1">{activeWorkspace?.companyName || 'Operator Workspace'}</h4>
                       <p className={cn("text-xs mt-0.5", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>{activeWorkspace?.adminEmail || currentUser?.email || 'operator@workspace.com'}</p>
-                      <p className={cn("text-xs font-mono mt-0.5", isDarkMode ? "text-slate-500" : "text-[#86868B]")}>{activeWorkspace?.slug ? `${activeWorkspace.slug}.tripbone.com` : 'Global Workspace'}</p>
+                      <p className={cn("text-xs font-mono mt-0.5", isDarkMode ? "text-slate-500" : "text-[#86868B]")}>{activeWorkspace?.slug ? `${activeWorkspace.slug}.rezmatix.com` : 'Global Workspace'}</p>
                     </div>
                     <div className="text-right">
                       <p className={cn("text-[10px] font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-[#6E6E73]")}>Due Date</p>
@@ -4992,7 +4992,7 @@ export default function SaaSHome() {
                             <span>Manual Bank Transfer Instructions</span>
                           </div>
                           <p className="font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
-                            {manualInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Tripbone Indonesia\n\nAfter making the payment, please upload your transfer receipt below.'}
+                            {manualInstructions || 'Bank Central Asia (BCA)\nAccount Number: 123-456-7890\nAccount Name: PT Rezmatix Indonesia\n\nAfter making the payment, please upload your transfer receipt below.'}
                           </p>
                         </div>
 

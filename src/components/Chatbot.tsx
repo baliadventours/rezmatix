@@ -127,7 +127,7 @@ export default function Chatbot() {
                   <Bot className="w-4 h-4 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm tracking-tight text-white">{settings?.siteName || 'Tripbone'} Concierge</h3>
+                  <h3 className="font-bold text-sm tracking-tight text-white">{settings?.siteName || 'Rezmatix'} Concierge</h3>
                   <p className="text-[11px] font-medium text-slate-400">Available for booking support</p>
                 </div>
               </div>

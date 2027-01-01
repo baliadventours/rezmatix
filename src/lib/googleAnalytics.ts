@@ -1,4 +1,4 @@
-// Google Analytics 4 (GA4), Google Tag Manager (GTM), & Google Ads Conversion Tracker for Tripbone SaaS
+// Google Analytics 4 (GA4), Google Tag Manager (GTM), & Google Ads Conversion Tracker for Rezmatix SaaS
 import { db } from './firebase';
 import { doc, getDoc } from '@/src/lib/firebase';
 import { tenantLogger } from './tenantLogger';

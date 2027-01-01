@@ -5,7 +5,7 @@
 
 export const generateTourSchema = (tour: any, siteUrl: string, settings?: any) => {
   const price = tour.discountPrice || tour.regularPrice;
-  const siteName = settings?.siteName || "Tripbone";
+  const siteName = settings?.siteName || "Rezmatix";
   
   return {
     "@context": "https://schema.org",
@@ -41,7 +41,7 @@ export const generateTourSchema = (tour: any, siteUrl: string, settings?: any) =
 };
 
 export const generateBlogSchema = (post: any, siteUrl: string, settings?: any) => {
-  const siteName = settings?.siteName || "Tripbone";
+  const siteName = settings?.siteName || "Rezmatix";
   
   return {
     "@context": "https://schema.org",
@@ -66,7 +66,7 @@ export const generateBlogSchema = (post: any, siteUrl: string, settings?: any) =
 };
 
 export const generateOrganizationSchema = (siteUrl: string, settings?: any) => {
-  const siteName = settings?.siteName || "Tripbone";
+  const siteName = settings?.siteName || "Rezmatix";
   
   return {
     "@context": "https://schema.org",

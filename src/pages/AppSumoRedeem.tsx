@@ -174,7 +174,7 @@ export default function AppSumoRedeem() {
             </div>
             <div>
               <span className="text-base font-bold tracking-tight text-[#1D1D1F] flex items-center gap-2">
-                TRIPBONE
+                REZMATIX
                 <span className="text-[11px] font-medium text-[#6E6E73] border-l border-black/[0.12] pl-2">AppSumo Partner</span>
               </span>
               <p className="text-[11px] text-[#6E6E73] leading-none mt-0.5">Lifetime Subscription Redemption Portal</p>
@@ -403,7 +403,7 @@ export default function AppSumoRedeem() {
                               <Building2 className={`w-4 h-4 ${selectedTenantId === t.id ? 'text-emerald-700' : 'text-[#86868B]'}`} />
                               <div>
                                 <h4 className="text-xs font-semibold text-[#1D1D1F]">{t.companyName}</h4>
-                                <span className="text-[11px] text-[#6E6E73] font-mono">{t.slug}.tripbone.com</span>
+                                <span className="text-[11px] text-[#6E6E73] font-mono">{t.slug}.rezmatix.com</span>
                               </div>
                             </div>
                             {selectedTenantId === t.id && <Check className="w-4 h-4 text-emerald-700" />}
@@ -516,8 +516,8 @@ export default function AppSumoRedeem() {
 
         {/* Support & FAQ Footer note */}
         <div className="mt-10 text-center text-xs text-[#6E6E73] space-y-1.5">
-          <p>Need help with your AppSumo purchase or license code? Contact <a href="mailto:support@tripbone.com" className="text-[#1D1D1F] underline font-medium">support@tripbone.com</a></p>
-          <p className="text-[11px] text-[#86868B]">Tripbone Tour Operator Platform © {new Date().getFullYear()} — Official AppSumo Deal Redemption</p>
+          <p>Need help with your AppSumo purchase or license code? Contact <a href="mailto:support@rezmatix.com" className="text-[#1D1D1F] underline font-medium">support@rezmatix.com</a></p>
+          <p className="text-[11px] text-[#86868B]">Rezmatix Tour Operator Platform © {new Date().getFullYear()} — Official AppSumo Deal Redemption</p>
         </div>
 
       </main>

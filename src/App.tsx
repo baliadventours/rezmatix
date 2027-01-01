@@ -369,13 +369,13 @@ function AppContent() {
           </div>
           <div className="pt-4 border-t border-slate-800/80 flex flex-col gap-2.5">
             <a
-              href="https://tripbone.com"
+              href="https://rezmatix.com"
               className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 hover:from-cyan-400 hover:to-blue-500 transition"
             >
-              Go to Tripbone SaaS
+              Go to Rezmatix SaaS
             </a>
             <a
-              href="https://tripbone.com/signup"
+              href="https://rezmatix.com/signup"
               className="w-full py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs hover:text-white hover:bg-slate-700 transition border border-slate-700/60"
             >
               Create Your Own Website

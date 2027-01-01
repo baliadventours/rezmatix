@@ -1714,7 +1714,7 @@ export default function ProposalGenerator({
           totalPrice,
           currency,
           specialNotes,
-          companyName: companyName || 'Tripbone Tour Operations',
+          companyName: companyName || 'Rezmatix Tour Operations',
           tenantId
         })
       });
