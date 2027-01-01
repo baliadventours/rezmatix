@@ -41,6 +41,16 @@ export const v1Api = {
       setAccessToken(data.accessToken);
       return data;
     },
+    verifyEmail: (token: string) =>
+      apiRequest<{ verified: boolean; email: string }>("/api/v1/auth/verify-email", {
+        method: "POST",
+        body: { token },
+        skipAuthRefresh: true,
+      }),
+    resendVerification: () =>
+      apiRequest<{ sent: boolean; alreadyVerified?: boolean }>("/api/v1/auth/resend-verification", {
+        method: "POST",
+      }),
   },
 
   tenant: {

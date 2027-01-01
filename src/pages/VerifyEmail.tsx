@@ -6,13 +6,17 @@ import { auth, db } from '../lib/firebase';
 import { Helmet } from 'react-helmet-async';
 import { ShieldCheck, CheckCircle2, AlertCircle, ArrowRight, Mail, Compass, RefreshCw } from 'lucide-react';
 import { useSettings } from '../lib/SettingsContext';
+import { useAuth } from '../lib/AuthContext';
+import { v1Api } from '../api';
 import { RezmatixLogo } from '../components/SaaS/RezmatixLogo';
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { settings, globalBrand } = useSettings();
+  const { authMode, user: authUser, refreshSession } = useAuth();
 
+  const tokenParam = searchParams.get('token');
   const oobCode = searchParams.get('oobCode');
   const mode = searchParams.get('mode');
   const emailParam = searchParams.get('email');
@@ -27,7 +31,26 @@ export default function VerifyEmail() {
     let isMounted = true;
 
     async function handleVerification() {
-      // If code is provided in query params
+      // MySQL token verification flow
+      if (tokenParam) {
+        try {
+          await v1Api.auth.verifyEmail(tokenParam);
+          await refreshSession().catch(() => {});
+          if (isMounted) {
+            setSuccess(true);
+            setVerifying(false);
+          }
+        } catch (err: any) {
+          console.error('[VerifyEmail] MySQL token verification failed:', err);
+          if (isMounted) {
+            setErrorMessage(err?.message || 'This verification link is invalid or has expired. Please request a new link below.');
+            setVerifying(false);
+          }
+        }
+        return;
+      }
+
+      // Firebase oobCode verification flow
       if (oobCode) {
         try {
           await applyActionCode(auth, oobCode);
@@ -67,7 +90,7 @@ export default function VerifyEmail() {
         }
       } else {
         // No code provided, check current auth state
-        if (auth.currentUser?.emailVerified) {
+        if (auth.currentUser?.emailVerified || authUser?.emailVerified) {
           if (isMounted) {
             setSuccess(true);
             setVerifying(false);
@@ -86,10 +109,10 @@ export default function VerifyEmail() {
     return () => {
       isMounted = false;
     };
-  }, [oobCode]);
+  }, [oobCode, tokenParam, refreshSession]);
 
   const handleResend = async () => {
-    const targetEmail = emailParam || auth.currentUser?.email;
+    const targetEmail = emailParam || authUser?.email || auth.currentUser?.email;
     if (!targetEmail) {
       setResendStatus('Please sign in or provide your email address to resend.');
       return;
@@ -98,6 +121,16 @@ export default function VerifyEmail() {
     setResending(true);
     setResendStatus(null);
     try {
+      if (authMode === 'mysql' && authUser) {
+        const outcome = await v1Api.auth.resendVerification();
+        setResendStatus(
+          outcome.alreadyVerified
+            ? 'Your email address is already verified. You can proceed to your workspace.'
+            : 'A fresh confirmation email has been dispatched from Rezmatix. Please check your inbox and spam folder.'
+        );
+        return;
+      }
+
       const baseHost = window.location.origin;
       const res = await fetch(`${baseHost}/api/mail/verify`, {
         method: 'POST',
@@ -106,12 +139,12 @@ export default function VerifyEmail() {
       });
       const data = await res.json();
       if (res.ok) {
-        setResendStatus('📧 A fresh confirmation email has been dispatched from Rezmatix! Please check your inbox.');
+        setResendStatus('A fresh confirmation email has been dispatched from Rezmatix. Please check your inbox and spam folder.');
       } else {
         setResendStatus(`Failed to send: ${data.error || 'Unknown error'}`);
       }
     } catch (e: any) {
-      setResendStatus(`Network error: ${e.message}`);
+      setResendStatus(`Error: ${e?.message || 'Unable to resend confirmation email.'}`);
     } finally {
       setResending(false);
     }

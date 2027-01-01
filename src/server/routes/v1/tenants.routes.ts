@@ -19,6 +19,11 @@ import {
   decryptSecretJson,
 } from "../../services/crypto.js";
 import {
+  issueAndSendVerificationEmail,
+  resolveRequestOrigin,
+  sendOperatorWelcomeEmail,
+} from "../../services/registrationEmails.js";
+import {
   optionalAuth,
   requireAuth,
   requirePermission,
@@ -256,6 +261,15 @@ router.post("/workspaces/provision", optionalAuth, async (req, res) => {
     });
 
     await invalidateTenantHostCache(slug);
+
+    const origin = resolveRequestOrigin(req);
+    const tasks: Promise<unknown>[] = [
+      sendOperatorWelcomeEmail({ email: adminEmail, name: adminName || companyName }),
+    ];
+    if (!isAuthenticatedOwner) {
+      tasks.push(issueAndSendVerificationEmail({ userId: adminUserId, email: adminEmail, origin }));
+    }
+    void Promise.allSettled(tasks);
 
     const accessToken = signAccessToken({
       sub: adminUserId,

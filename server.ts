@@ -29,6 +29,7 @@ import { handleChatbotRequest } from "./src/services/chatbotHandler.js";
 import { fallbackHtmlTemplate } from "./src/indexHtmlFallback.js";
 import { createCreemCheckoutSession, moderateCreemContent } from "./src/services/creemService.js";
 import { sendWelcomeEmail, sendVerificationEmail, sendPaymentSuccessEmail, sendPaymentDueEmail, sendEmail } from "./src/services/mailjetService.js";
+import { issueAndSendVerificationEmail, resolveRequestOrigin, sendOperatorWelcomeEmail } from "./src/server/services/registrationEmails.js";
 import { getEffectiveInterval, formatPlanName, getPlanPrice } from "./src/lib/planUtils.js";
 import { extractTourFromUrl, extractCompetitorPrice } from "./src/services/tinyfishService.js";
 import { eq, and, sql } from "drizzle-orm";
@@ -3264,6 +3265,15 @@ export async function createServer() {
           });
         });
 
+        const origin = resolveRequestOrigin(req);
+        const emailTasks: Promise<unknown>[] = [
+          sendOperatorWelcomeEmail({ email: targetEmail, name: ownerDisplayName }),
+        ];
+        if (!caller) {
+          emailTasks.push(issueAndSendVerificationEmail({ userId: ownerUserId, email: targetEmail, origin }));
+        }
+        void Promise.allSettled(emailTasks);
+
         const accessToken = !isSuperAdminCaller
           ? signAccessToken({
               sub: ownerUserId,
@@ -6212,8 +6222,17 @@ export async function createServer() {
   app.post("/api/mail/welcome", messagingLimiter, async (req: any, res: any) => {
     try {
       const authHeader = req.headers.authorization;
-      const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
-      const userAuth = await verifyUser(idToken);
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
+      if (isMysqlMode()) {
+        const caller = await resolveMysqlBearerUser(authHeader);
+        if (!caller) {
+          return res.status(401).json({ error: "Unauthorized: Sign-in required to dispatch welcome email." });
+        }
+        const recipient = caller.role === "superadmin" && req.body?.email ? String(req.body.email).trim() : caller.email;
+        const result = await sendWelcomeEmail(recipient, req.body?.name || caller.displayName || "User");
+        return res.json(result);
+      }
+      const userAuth = await verifyUser(token);
       if (!userAuth) {
         return res.status(401).json({ error: "Unauthorized: Sign-in required to dispatch welcome email." });
       }
@@ -6270,11 +6289,42 @@ export async function createServer() {
       const { email, link } = req.body;
       if (!email) return res.status(400).json({ error: "Missing email" });
 
+      if (isMysqlMode()) {
+        const emailLower = String(email).trim().toLowerCase();
+        const authHeader = req.headers.authorization;
+        const caller = await resolveMysqlBearerUser(authHeader);
+        const mysqlDb = getMysqlDb();
+        const matched = await mysqlDb
+          .select({ id: mysqlUsers.id, email: mysqlUsers.email, emailVerified: mysqlUsers.emailVerified })
+          .from(mysqlUsers)
+          .where(eq(mysqlUsers.email, emailLower))
+          .limit(1);
+
+        const targetUser = matched[0];
+        if (!targetUser) {
+          // Return generic success to prevent account enumeration
+          return res.json({ success: true });
+        }
+        if (targetUser.emailVerified && caller?.role !== "superadmin") {
+          return res.json({ success: true, alreadyVerified: true });
+        }
+        const origin = resolveRequestOrigin(req);
+        const outcome = await issueAndSendVerificationEmail({
+          userId: targetUser.id,
+          email: targetUser.email,
+          origin,
+        });
+        if (!outcome.sent) {
+          return res.status(400).json({ error: outcome.error || "Failed to send verification email." });
+        }
+        return res.json({ success: true });
+      }
+
       const authHeader = req.headers.authorization;
       const idToken = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
       const adminAuth = idToken ? await verifyAdmin(idToken) : { isAdmin: false };
       
-      const host = req.headers.host || 'app.rezmatix.com';
+      const host = req.headers.host || 'rezmatix.com';
       const protocol = req.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
       const appOrigin = `${protocol}://${host}`;
 

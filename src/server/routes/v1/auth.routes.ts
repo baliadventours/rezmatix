@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { eq, and, isNull } from "drizzle-orm";
 import { getMysqlDb } from "../../config/db.js";
-import { users, refreshTokens, tenants } from "../../db/schema/index.js";
+import { users, refreshTokens, tenants, verificationTokens } from "../../db/schema/index.js";
 import {
   generateId,
   generateOpaqueToken,
@@ -10,6 +10,11 @@ import {
   hashToken,
   verifyPassword,
 } from "../../services/crypto.js";
+import {
+  issueAndSendVerificationEmail,
+  resolveRequestOrigin,
+  sendOperatorWelcomeEmail,
+} from "../../services/registrationEmails.js";
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_TOKEN_TTL_MS,
@@ -149,6 +154,13 @@ router.post("/register", async (req, res) => {
     const userRow = createdRows[0];
     const accessToken = await issueSessionTokens(userRow, req, res);
 
+    // Send branded welcome & verification emails via global configured provider (Resend, Mailjet, etc.)
+    const origin = resolveRequestOrigin(req);
+    void Promise.allSettled([
+      sendOperatorWelcomeEmail({ email, name: parsed.data.displayName }),
+      issueAndSendVerificationEmail({ userId: userRow.id, email, origin }),
+    ]);
+
     return res.status(201).json({
       ok: true,
       data: { accessToken, user: serializeUser(userRow) },
@@ -158,6 +170,133 @@ router.post("/register", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: { code: "INTERNAL_ERROR", message: "Unable to create account." },
+    });
+  }
+});
+
+// POST /api/v1/auth/verify-email
+router.post("/verify-email", async (req, res) => {
+  try {
+    const schema = z.object({
+      token: z.string().trim().min(16).max(256),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "VALIDATION_ERROR", message: "Invalid verification token." },
+      });
+    }
+
+    const db = getMysqlDb();
+    const tokenHash = hashToken(parsed.data.token);
+    const rows = await db
+      .select()
+      .from(verificationTokens)
+      .where(
+        and(
+          eq(verificationTokens.tokenHash, tokenHash),
+          eq(verificationTokens.purpose, "email_verify")
+        )
+      )
+      .limit(1);
+
+    const tokenRow = rows[0];
+    if (!tokenRow) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "INVALID_TOKEN", message: "This verification link is invalid. Please request a new one." },
+      });
+    }
+
+    if (tokenRow.consumedAt) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "TOKEN_USED", message: "This verification link has already been used." },
+      });
+    }
+
+    if (tokenRow.expiresAt < new Date()) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "TOKEN_EXPIRED", message: "This verification link has expired. Please request a new one." },
+      });
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(verificationTokens)
+        .set({ consumedAt: new Date() })
+        .where(eq(verificationTokens.id, tokenRow.id));
+
+      if (tokenRow.userId) {
+        await tx
+          .update(users)
+          .set({ emailVerified: true })
+          .where(eq(users.id, tokenRow.userId));
+      } else {
+        await tx
+          .update(users)
+          .set({ emailVerified: true })
+          .where(eq(users.email, tokenRow.email));
+      }
+    });
+
+    return res.json({
+      ok: true,
+      data: { verified: true, email: tokenRow.email },
+    });
+  } catch (err) {
+    console.error("[Auth] Verify email failed:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Unable to verify email address." },
+    });
+  }
+});
+
+// POST /api/v1/auth/resend-verification
+router.post("/resend-verification", requireAuth, async (req, res) => {
+  try {
+    const db = getMysqlDb();
+    const rows = await db.select().from(users).where(eq(users.id, req.authUser!.sub)).limit(1);
+    const userRow = rows[0];
+    if (!userRow) {
+      return res.status(404).json({
+        ok: false,
+        error: { code: "NOT_FOUND", message: "User account not found." },
+      });
+    }
+    if (userRow.emailVerified) {
+      return res.json({
+        ok: true,
+        data: { sent: false, alreadyVerified: true },
+      });
+    }
+
+    const origin = resolveRequestOrigin(req);
+    const outcome = await issueAndSendVerificationEmail({
+      userId: userRow.id,
+      email: userRow.email,
+      origin,
+    });
+
+    if (!outcome.sent) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "EMAIL_SEND_FAILED", message: outcome.error || "Unable to send verification email." },
+      });
+    }
+
+    return res.json({
+      ok: true,
+      data: { sent: true },
+    });
+  } catch (err) {
+    console.error("[Auth] Resend verification failed:", err);
+    return res.status(500).json({
+      ok: false,
+      error: { code: "INTERNAL_ERROR", message: "Unable to resend verification email." },
     });
   }
 });

@@ -35,7 +35,7 @@ import { RezmatixLogo } from '../components/SaaS/RezmatixLogo';
 
 export default function SaaSHome() {
   const { setPreviewTenant } = useTenant();
-  const { authMode, loginWithEmail, registerWithEmail, logout: authLogout, user: authContextUser, profile: authContextProfile } = useAuth();
+  const { authMode, loginWithEmail, registerWithEmail, logout: authLogout, refreshSession, user: authContextUser, profile: authContextProfile } = useAuth();
   const { settings, globalBrand } = useSettings();
   const brandColor = globalBrand?.brandColor || '#1db3cd';
   const [announcements, setAnnouncements] = useState<any[]>([]);
@@ -2446,6 +2446,19 @@ export default function SaaSHome() {
                       type="button"
                       onClick={async () => {
                         try {
+                          if (authMode === 'mysql') {
+                            await refreshSession();
+                            const me = await v1Api.auth.me();
+                            if (me?.user?.emailVerified) {
+                              setCurrentUser((prev: any) => ({ ...(prev || {}), ...me.user, uid: me.user.id, emailVerified: true }));
+                              setError(null);
+                              setSuccess("Email verified successfully. Continuing to company setup...");
+                              setStep(2);
+                            } else {
+                              setError("Email is not verified yet. Please click the confirmation link in your inbox (or check Spam).");
+                            }
+                            return;
+                          }
                           await auth.currentUser?.reload();
                           if (auth.currentUser?.emailVerified) {
                             setCurrentUser(auth.currentUser);
@@ -2455,7 +2468,7 @@ export default function SaaSHome() {
                             setError("Email is not verified yet. Please click the confirmation link in your inbox (or check Spam).");
                           }
                         } catch (err: any) {
-                          setError("Error checking status: " + err.message);
+                          setError("Error checking status: " + (err?.message || 'Unable to verify status.'));
                         }
                       }}
                       className="w-full py-3.5 bg-[#1D1D1F] hover:bg-black text-white font-semibold text-xs rounded-full transition-colors cursor-pointer flex items-center justify-center gap-2"
@@ -2468,6 +2481,16 @@ export default function SaaSHome() {
                       type="button"
                       onClick={async () => {
                         try {
+                          if (authMode === 'mysql') {
+                            const outcome = await v1Api.auth.resendVerification();
+                            setError(null);
+                            setSuccess(
+                              outcome.alreadyVerified
+                                ? "Your email is already verified! Click Continue above."
+                                : "Confirmation email dispatched. Please check your inbox and spam folder."
+                            );
+                            return;
+                          }
                           const userEmail = auth.currentUser?.email || loginEmail;
                           if (userEmail) {
                             const baseHost = window.location.origin;
@@ -2490,7 +2513,7 @@ export default function SaaSHome() {
                             setError(null);
                           }
                         } catch (resendErr: any) {
-                          setError("Failed to resend: " + resendErr.message);
+                          setError("Failed to resend: " + (resendErr?.message || 'Unknown error'));
                         }
                       }}
                       className="w-full py-3 bg-white hover:bg-[#F5F5F7] text-[#1D1D1F] font-semibold text-xs rounded-full border border-black/[0.1] transition-colors cursor-pointer"
@@ -2502,7 +2525,7 @@ export default function SaaSHome() {
                   <div className="pt-4 border-t border-black/[0.06] text-center">
                     <button
                       type="button"
-                      onClick={() => signOut(auth)}
+                      onClick={() => authLogout()}
                       className="text-xs text-[#6E6E73] hover:text-[#1D1D1F] font-medium cursor-pointer"
                     >
                       Sign out and use another email
