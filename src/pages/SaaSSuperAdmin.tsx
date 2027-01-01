@@ -581,6 +581,37 @@ export default function SaaSSuperAdmin() {
     tripayPrivateKeyMasked: '',
   });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [creemTestLoading, setCreemTestLoading] = useState(false);
+  const [creemTestResult, setCreemTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    mode?: string;
+    products?: Array<{ id: string; name: string; price: number | null; currency: string; billingPeriod: string }>;
+  } | null>(null);
+
+  const handleTestCreemConnection = async () => {
+    setCreemTestLoading(true);
+    setCreemTestResult(null);
+    try {
+      const res = await v1Api.superadmin.testCreemConnection({
+        apiKey: globalSettings.creemApiKey || undefined,
+        mode: globalSettings.creemMode === 'live' ? 'live' : 'test',
+      });
+      setCreemTestResult({
+        ok: true,
+        mode: res.mode,
+        message: res.modeMismatchWarning || `Connected to Creem (${res.mode} mode). Found ${res.products.length} product(s).`,
+        products: res.products,
+      });
+    } catch (err: any) {
+      setCreemTestResult({
+        ok: false,
+        message: err?.message || 'Failed to connect to Creem API.',
+      });
+    } finally {
+      setCreemTestLoading(false);
+    }
+  };
 
   const handleSaveGlobalSettings = async () => {
     setSavingSettings(true);
@@ -4917,6 +4948,52 @@ export default function SaaSSuperAdmin() {
                         <option value="live">Live Mode</option>
                       </select>
                     </div>
+
+                    {authMode === 'mysql' && (
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={handleTestCreemConnection}
+                          disabled={creemTestLoading}
+                          className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold border flex items-center justify-center space-x-2 transition-colors cursor-pointer disabled:opacity-50 ${
+                            isDarkMode
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
+                              : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                          }`}
+                        >
+                          {creemTestLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                          <span>Test Creem Connection &amp; Load Product IDs</span>
+                        </button>
+
+                        {creemTestResult && (
+                          <div className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+                            creemTestResult.ok
+                              ? isDarkMode ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : isDarkMode ? 'bg-rose-500/10 border-rose-500/20 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}>
+                            <p className="font-semibold break-words">{creemTestResult.message}</p>
+                            {creemTestResult.ok && creemTestResult.products && creemTestResult.products.length > 0 && (
+                              <div className="space-y-1.5 pt-1">
+                                <p className="text-[11px] opacity-80">Copy a Product ID below into Subscriptions &amp; Plans:</p>
+                                {creemTestResult.products.map((p) => (
+                                  <div key={p.id} className={`flex items-center justify-between gap-2 p-2 rounded-lg border font-mono text-[11px] ${
+                                    isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-white' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                                  }`}>
+                                    <div className="min-w-0">
+                                      <div className="font-sans font-semibold truncate">{p.name}</div>
+                                      <div className="text-emerald-600 dark:text-emerald-400 select-all truncate">{p.id}</div>
+                                    </div>
+                                    {p.price != null && (
+                                      <span className="shrink-0 tabular-nums opacity-75">{p.currency} {p.price.toFixed(2)}</span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className={`p-4 rounded-xl border leading-relaxed text-xs ${isDarkMode ? 'bg-[#0B0D11] border-white/[0.08] text-slate-400' : 'bg-[#F5F5F7] border-black/[0.06] text-[#6E6E73]'}`}>
                       <p className={`font-semibold mb-1.5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>Creem Webhook URL</p>

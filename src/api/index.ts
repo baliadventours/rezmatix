@@ -480,6 +480,23 @@ export const v1Api = {
         method: "PUT",
         body: payload,
       }),
+    testCreemConnection: (payload?: { apiKey?: string; mode?: "test" | "live" }) =>
+      apiRequest<{
+        connected: boolean;
+        mode: "test" | "live";
+        modeMismatchWarning: string | null;
+        products: Array<{
+          id: string;
+          name: string;
+          price: number | null;
+          currency: string;
+          billingPeriod: string;
+          status: string;
+        }>;
+      }>("/api/v1/superadmin/billing-creem-test", {
+        method: "POST",
+        body: payload || {},
+      }),
     listUsers: () => apiRequest<any[]>("/api/v1/superadmin/users"),
     updateUser: (id: string, payload: Record<string, unknown>) =>
       apiRequest<{ updated: boolean }>(`/api/v1/superadmin/users/${encodeURIComponent(id)}`, {

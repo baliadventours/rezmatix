@@ -996,7 +996,7 @@ export default function SaaSHome() {
       const productPlan = formData.plan || 'starter';
       const matchedPlans = plans.filter(p => p.slug === productPlan && p.isActive);
       const matchedPlan = matchedPlans.find(p => p.interval === billingInterval) || matchedPlans[0];
-      const productId = matchedPlan?.productId || 'prod_starter_123';
+      const productId = matchedPlan?.creemProductId || matchedPlan?.productId || productPlan;
       
       const host = window.location.host;
       const protocol = window.location.protocol;
@@ -1675,6 +1675,7 @@ export default function SaaSHome() {
           successUrl,
           email,
           tenantId: activeWorkspace.id,
+          planSlug: upgradeModalPlan.slug,
           billingInterval: upgradeModalPlan.interval || 'monthly',
         });
         
@@ -1840,7 +1841,7 @@ export default function SaaSHome() {
         (p.interval || 'monthly').toLowerCase() === targetInterval
       ) || plans.find(p => p.slug?.toLowerCase() === cleanPlanSlug || p.id === cleanPlanSlug);
       
-      const productId = matchedPlan?.productId || matchedPlan?.creemProductId || paymentModalInvoice?.productId || 'prod_starter_123';
+      const productId = matchedPlan?.creemProductId || matchedPlan?.productId || paymentModalInvoice?.productId || cleanPlanSlug;
       const email = currentUser?.email || '';
       
       const successUrl = `${window.location.origin}/?upgrade_success=true&tenant=${encodeURIComponent(activeWorkspace?.slug || '')}&plan=${encodeURIComponent(cleanPlanSlug)}&interval=${encodeURIComponent(targetInterval)}`;
@@ -1850,7 +1851,9 @@ export default function SaaSHome() {
           productId,
           successUrl,
           email,
-          tenantId: activeWorkspace.id
+          tenantId: activeWorkspace.id,
+          planSlug: cleanPlanSlug,
+          billingInterval: targetInterval,
         });
         
         if (session && session.url) {

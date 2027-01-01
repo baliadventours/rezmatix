@@ -3,12 +3,27 @@ import axios from 'axios';
 const CREEM_LIVE_URL = 'https://api.creem.io/v1/checkouts';
 const CREEM_TEST_URL = 'https://test-api.creem.io/v1/checkouts';
 
+export function isPlaceholderCreemProductId(productId?: string): boolean {
+  const id = (productId || '').trim().toLowerCase();
+  if (!id) return true;
+  return (
+    id === 'default_product' ||
+    id === 'prod_starter_123' ||
+    id === 'prod_professional_123' ||
+    id === 'prod_business_123' ||
+    id === 'prod_enterprise_123' ||
+    id.includes('placeholder') ||
+    id.includes('your_')
+  );
+}
+
 export async function createCreemCheckoutSession(params: {
   productId: string;
   successUrl: string;
   email: string;
   tenantId: string;
   billingInterval?: string;
+  planSlug?: string;
   apiKey?: string;
   mode?: string;
 }) {
@@ -28,16 +43,17 @@ export async function createCreemCheckoutSession(params: {
       if (res.status === 403) {
         throw new Error(data?.error || 'Credit card payments are currently disabled.');
       }
-      // If server returned an error object or non-200, fallback gracefully to mock checkout
+      // If server returned an error object or non-200, fallback gracefully to mock checkout with exact error
       console.warn('[Creem Service] Server proxy returned non-OK response:', data);
-      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}`;
+      const errMsg = data?.error || `Checkout proxy returned HTTP ${res.status}`;
+      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}&reason=api_error&error=${encodeURIComponent(errMsg)}`;
       return { url: mockUrl, checkout_url: mockUrl };
     } catch (e: any) {
       if (String(e?.message || '').toLowerCase().includes('disabled')) {
         throw e;
       }
       console.warn('[Creem Service] Network or fetch error in browser proxy:', e);
-      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}`;
+      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId || 'starter')}&tenantId=${encodeURIComponent(params.tenantId || 'tenant')}&email=${encodeURIComponent(params.email || '')}&successUrl=${encodeURIComponent(params.successUrl || '/')}&billingInterval=${encodeURIComponent(intervalVal)}&reason=api_error&error=${encodeURIComponent(e?.message || 'Network error')}`;
       return { url: mockUrl, checkout_url: mockUrl };
     }
   }
@@ -50,7 +66,7 @@ export async function createCreemCheckoutSession(params: {
   let cleanSuccessUrl = params.successUrl || '';
   try {
     cleanSuccessUrl = new URL(params.successUrl).toString();
-  } catch (e) {
+  } catch {
     cleanSuccessUrl = encodeURI(params.successUrl);
   }
 
@@ -61,7 +77,17 @@ export async function createCreemCheckoutSession(params: {
 
   if (isFallback) {
     console.log(`[Creem Service] No valid CREEM_API_KEY configured. Falling back to Sandbox Mock Checkout.`);
-    const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId)}&tenantId=${encodeURIComponent(params.tenantId)}&email=${encodeURIComponent(params.email)}&successUrl=${encodeURIComponent(cleanSuccessUrl)}&billingInterval=${encodeURIComponent(intervalVal)}`;
+    const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId)}&tenantId=${encodeURIComponent(params.tenantId)}&email=${encodeURIComponent(params.email)}&successUrl=${encodeURIComponent(cleanSuccessUrl)}&billingInterval=${encodeURIComponent(intervalVal)}&reason=missing_api_key`;
+    return {
+      checkout_url: mockUrl,
+      url: mockUrl
+    };
+  }
+
+  if (isPlaceholderCreemProductId(params.productId) || !params.productId.startsWith('prod_')) {
+    const errMsg = `Plan "${params.planSlug || params.productId}" is using an unconfigured or placeholder Creem Product ID ("${params.productId}"). Update it with a real prod_... ID in Super Admin → Subscriptions & Plans.`;
+    console.warn(`[Creem Service] ${errMsg}`);
+    const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId)}&tenantId=${encodeURIComponent(params.tenantId)}&email=${encodeURIComponent(params.email)}&successUrl=${encodeURIComponent(cleanSuccessUrl)}&billingInterval=${encodeURIComponent(intervalVal)}&reason=placeholder_product_id&error=${encodeURIComponent(errMsg)}`;
     return {
       checkout_url: mockUrl,
       url: mockUrl
@@ -69,7 +95,11 @@ export async function createCreemCheckoutSession(params: {
   }
 
   const rawMode = params.mode || (typeof process !== 'undefined' ? (process as any).env?.CREEM_MODE || (process as any).env?.VITE_CREEM_MODE : 'test');
-  const isLive = rawMode === 'live';
+  const isTestKeyPrefix = apiKey.startsWith('creem_test_');
+  const isLive = rawMode === 'live' && !isTestKeyPrefix;
+  if (rawMode === 'live' && isTestKeyPrefix) {
+    console.warn('[Creem Service] Mode was set to "live" but API key starts with "creem_test_". Routing to test-api.creem.io.');
+  }
   const url = isLive ? CREEM_LIVE_URL : CREEM_TEST_URL;
 
   const payload = {
@@ -86,7 +116,8 @@ export async function createCreemCheckoutSession(params: {
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey
-      }
+      },
+      timeout: 15000
     });
     const sessionData = response.data || {};
     const finalUrl = sessionData.checkout_url || sessionData.checkoutUrl || sessionData.url || sessionData.checkout_session_url || sessionData.pay_url;
@@ -96,14 +127,24 @@ export async function createCreemCheckoutSession(params: {
       checkout_url: finalUrl
     };
   } catch (error: any) {
-    const errorDetails = error.response?.data ? JSON.stringify(error.response.data) : error.message;
-    console.warn(`[Creem API Error]:`, errorDetails);
+    const status = error.response?.status;
+    const responseBody = error.response?.data;
+    const rawDetail =
+      typeof responseBody === 'object' && responseBody !== null
+        ? (responseBody.message || responseBody.error || JSON.stringify(responseBody))
+        : (typeof responseBody === 'string' ? responseBody : error.message);
+    const errorDetails = String(rawDetail || error.message || 'Unknown Creem API error').slice(0, 300);
+    console.warn(`[Creem API Error] URL=${url} status=${status || 'N/A'} product=${params.productId}: ${errorDetails}`);
     
-    // Check if error is Product Not Found (404) or bad request / invalid product ID
-    const isProductNotFound = errorDetails.toLowerCase().includes('product not found') || error.response?.status === 404 || error.response?.status === 400;
-    if (isProductNotFound) {
-      console.log(`[Creem Service] Product ID "${params.productId}" not found in Creem account. Redirecting smoothly to Sandbox Simulator.`);
-      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId)}&tenantId=${encodeURIComponent(params.tenantId)}&email=${encodeURIComponent(params.email)}&successUrl=${encodeURIComponent(cleanSuccessUrl)}`;
+    const isClientReject =
+      errorDetails.toLowerCase().includes('product not found') ||
+      status === 404 ||
+      status === 400 ||
+      status === 401 ||
+      status === 403;
+    if (isClientReject) {
+      const displayErr = `Creem (${isLive ? 'live' : 'test'}) returned HTTP ${status || 'ERR'}: ${errorDetails}`;
+      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(params.productId)}&tenantId=${encodeURIComponent(params.tenantId)}&email=${encodeURIComponent(params.email)}&successUrl=${encodeURIComponent(cleanSuccessUrl)}&billingInterval=${encodeURIComponent(intervalVal)}&reason=api_error&error=${encodeURIComponent(displayErr)}`;
       return {
         checkout_url: mockUrl,
         url: mockUrl

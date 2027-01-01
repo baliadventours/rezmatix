@@ -26,7 +26,7 @@ import { sendEmailViaProvider } from "./src/services/email/transporter.js";
 import { emailBaseTemplate } from "./src/services/emailTemplates.js";
 import { handleChatbotRequest } from "./src/services/chatbotHandler.js";
 import { fallbackHtmlTemplate } from "./src/indexHtmlFallback.js";
-import { createCreemCheckoutSession, moderateCreemContent } from "./src/services/creemService.js";
+import { createCreemCheckoutSession, moderateCreemContent, isPlaceholderCreemProductId } from "./src/services/creemService.js";
 import { sendWelcomeEmail, sendVerificationEmail, sendPaymentSuccessEmail, sendPaymentDueEmail, sendEmail } from "./src/services/mailjetService.js";
 import { issueAndSendVerificationEmail, resolveRequestOrigin, sendOperatorWelcomeEmail } from "./src/server/services/registrationEmails.js";
 import { getEffectiveInterval, formatPlanName, getPlanPrice } from "./src/lib/planUtils.js";
@@ -4997,16 +4997,22 @@ export async function createServer() {
   // API Route: Creem.io Subscription Checkout Session
   app.post("/api/billing/checkout", async (req: any, res: any) => {
     try {
-      const { productId, successUrl, email, tenantId, billingInterval, interval } = req.body;
+      const { productId, successUrl, email, tenantId, billingInterval, interval, planSlug, plan } = req.body;
       if (!productId || !successUrl || !email || !tenantId) {
         return res.status(400).json({ error: "Missing required parameters (productId, successUrl, email, tenantId)" });
       }
 
-      const reqInterval = getEffectiveInterval(productId, billingInterval || interval);
-      console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${productId}, interval: ${reqInterval}`);
+      const derivedHint = String(planSlug || plan || productId || "")
+        .toLowerCase()
+        .replace(/^prod_/, "")
+        .replace(/_123$/, "")
+        .trim();
+      const reqInterval = getEffectiveInterval(derivedHint || productId, billingInterval || interval);
+      console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${productId}, planHint: ${derivedHint}, interval: ${reqInterval}`);
 
-      let targetProductId = productId;
+      let targetProductId = String(productId).trim();
       let creemApiKey = process.env.CREEM_API_KEY || process.env.CREEM_KEY || "";
+      let keySource = creemApiKey ? "env" : "none";
       let creemMode = process.env.CREEM_MODE || "test";
       let creemEnabled = true;
 
@@ -5026,7 +5032,8 @@ export async function createServer() {
           if (typeof stored.secretsEncrypted === "string" && stored.secretsEncrypted) {
             try {
               decrypted = decryptSecretJson<{ creemApiKey?: string }>(stored.secretsEncrypted) || {};
-            } catch {
+            } catch (decErr: any) {
+              console.warn("[Billing API] Failed to decrypt MySQL billing secrets:", decErr?.message || decErr);
               decrypted = {};
             }
           }
@@ -5035,12 +5042,13 @@ export async function createServer() {
             (typeof stored.creemApiKey === "string" ? stored.creemApiKey.trim() : "");
           if (dbCreemKey) {
             creemApiKey = dbCreemKey;
+            keySource = decrypted.creemApiKey ? "mysql_encrypted" : "mysql_legacy";
           }
           if (stored.creemMode === "live" || stored.creemMode === "test") {
             creemMode = stored.creemMode;
           }
 
-          if (!targetProductId.startsWith("prod_")) {
+          if (!targetProductId.startsWith("prod_") || isPlaceholderCreemProductId(targetProductId)) {
             const [planRows, metaRows] = await Promise.all([
               mysqlDb.select().from(mysqlBillingPlans),
               mysqlDb
@@ -5054,15 +5062,17 @@ export async function createServer() {
                 ? metaRows[0].valueJson
                 : {}
             ) as Record<string, { slug?: string; interval?: string; productId?: string; creemProductId?: string }>;
-            const reqProd = String(targetProductId).toLowerCase();
+            const reqProd = (derivedHint || String(targetProductId)).toLowerCase();
             let matchedMeta: { productId?: string; creemProductId?: string } | null = null;
             for (const row of planRows) {
               const meta = metaMap[row.id] || {};
+              const candidateProd = meta.creemProductId || meta.productId || "";
+              if (isPlaceholderCreemProductId(candidateProd)) continue;
               const pSlug = (meta.slug || row.id || "").toLowerCase();
               const pName = (row.name || "").toLowerCase();
               const pInterval = (meta.interval || "monthly").toLowerCase();
               if (
-                (row.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) &&
+                (row.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) &&
                 pInterval === reqInterval
               ) {
                 matchedMeta = meta;
@@ -5072,17 +5082,19 @@ export async function createServer() {
             if (!matchedMeta) {
               for (const row of planRows) {
                 const meta = metaMap[row.id] || {};
+                const candidateProd = meta.creemProductId || meta.productId || "";
+                if (isPlaceholderCreemProductId(candidateProd)) continue;
                 const pSlug = (meta.slug || row.id || "").toLowerCase();
                 const pName = (row.name || "").toLowerCase();
-                if (row.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                if (row.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
                   matchedMeta = meta;
                   break;
                 }
               }
             }
             const realProdId = matchedMeta?.creemProductId || matchedMeta?.productId || "";
-            if (realProdId) {
-              console.log(`[Billing API] Resolved MySQL plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
+            if (realProdId && !isPlaceholderCreemProductId(realProdId)) {
+              console.log(`[Billing API] Resolved MySQL plan "${reqProd}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
               targetProductId = realProdId;
             }
           }
@@ -5103,41 +5115,45 @@ export async function createServer() {
               }
               if (!creemApiKey && data.creemApiKey) {
                 creemApiKey = data.creemApiKey;
+                keySource = "firestore";
               }
               if (data.creemMode && !process.env.CREEM_MODE) {
                 creemMode = data.creemMode;
               }
             }
 
-            // Resolve slug or name to actual Creem Product ID from Firestore billingPlans
-            if (!targetProductId.startsWith('prod_')) {
+            // Resolve slug or placeholder to actual Creem Product ID from Firestore billingPlans
+            if (!targetProductId.startsWith('prod_') || isPlaceholderCreemProductId(targetProductId)) {
               const plansSnap = await db.collection('billingPlans').get();
               let matchedPlanData: any = null;
+              const reqProd = (derivedHint || targetProductId).toLowerCase();
               plansSnap.forEach(doc => {
                 const p = doc.data();
+                const candidate = p.productId || p.creemProductId || p.creem_product_id || '';
+                if (isPlaceholderCreemProductId(candidate)) return;
                 const pSlug = (p.slug || '').toLowerCase();
                 const pName = (p.name || '').toLowerCase();
                 const pInterval = (p.interval || 'monthly').toLowerCase();
-                const reqProd = targetProductId.toLowerCase();
-                if ((doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) && pInterval === reqInterval) {
+                if ((doc.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) && pInterval === reqInterval) {
                   matchedPlanData = p;
                 }
               });
               if (!matchedPlanData) {
                 plansSnap.forEach(doc => {
                   const p = doc.data();
+                  const candidate = p.productId || p.creemProductId || p.creem_product_id || '';
+                  if (isPlaceholderCreemProductId(candidate)) return;
                   const pSlug = (p.slug || '').toLowerCase();
                   const pName = (p.name || '').toLowerCase();
-                  const reqProd = targetProductId.toLowerCase();
-                  if (doc.id === targetProductId || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
+                  if (doc.id === reqProd || pSlug === reqProd || pSlug.includes(reqProd) || pName.includes(reqProd)) {
                     matchedPlanData = p;
                   }
                 });
               }
               if (matchedPlanData) {
                 const realProdId = matchedPlanData.productId || matchedPlanData.creemProductId || matchedPlanData.creem_product_id;
-                if (realProdId) {
-                  console.log(`[Billing API] Resolved plan slug "${targetProductId}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
+                if (realProdId && !isPlaceholderCreemProductId(realProdId)) {
+                  console.log(`[Billing API] Resolved plan "${reqProd}" (${reqInterval}) to Creem Product ID "${realProdId}"`);
                   targetProductId = realProdId;
                 }
               }
@@ -5152,7 +5168,8 @@ export async function createServer() {
         return res.status(403).json({ error: "Credit card payments (Creem.io) are currently disabled by the administrator." });
       }
 
-      console.log(`[Billing API] Creating Creem checkout for tenant: ${tenantId}, product: ${targetProductId}, mode: ${creemMode}, apiKeyConfigured: ${Boolean(creemApiKey)}`);
+      const keyPrefix = creemApiKey.startsWith("creem_test_") ? "creem_test_" : creemApiKey ? "live_key" : "none";
+      console.log(`[Billing API] Creating Creem checkout: tenant=${tenantId}, product=${targetProductId}, mode=${creemMode}, keySource=${keySource}, keyType=${keyPrefix}, keyLen=${creemApiKey.length}`);
 
       const data = await createCreemCheckoutSession({
         productId: targetProductId,
@@ -5160,6 +5177,7 @@ export async function createServer() {
         email,
         tenantId,
         billingInterval: reqInterval,
+        planSlug: derivedHint || undefined,
         apiKey: creemApiKey,
         mode: creemMode
       });
@@ -5168,7 +5186,7 @@ export async function createServer() {
     } catch (error: any) {
       console.error("[Billing Checkout Catch Error]:", error);
       const { productId, successUrl, email, tenantId } = req.body;
-      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '/')}&error=${encodeURIComponent(error.message || 'Product Not Found')}`;
+      const mockUrl = `/api/billing/mock-checkout?productId=${encodeURIComponent(productId || 'starter')}&tenantId=${encodeURIComponent(tenantId || 'tenant')}&email=${encodeURIComponent(email || '')}&successUrl=${encodeURIComponent(successUrl || '/')}&reason=api_error&error=${encodeURIComponent(error.message || 'Product Not Found')}`;
       console.log(`[Billing API] Creem API call failed. Falling back to Sandbox Simulator: ${mockUrl}`);
       return res.status(200).json({ url: mockUrl });
     }
@@ -5656,6 +5674,24 @@ export async function createServer() {
     const successUrl = escapeHtmlAttr(sanitizeRedirectUrl(req.query.successUrl));
     const safeInterval = escapeHtmlAttr(effectiveInterval);
     const mockSig = computeMockCheckoutSig(rawTenantId, rawProductId, effectiveInterval);
+    const rawReason = String(req.query.reason || "").trim();
+    const rawError = String(req.query.error || "").trim();
+    const escapedError = escapeHtmlAttr(rawError);
+    const noticeHtml =
+      rawReason === "placeholder_product_id"
+        ? `<div class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-300 leading-relaxed">
+            <p class="font-semibold mb-1">Placeholder Creem Product ID Detected</p>
+            ${escapedError || `This plan is still using <code class="bg-slate-950 text-amber-200 px-1 py-0.5 rounded font-mono-custom text-[11px]">${productId}</code>. Replace it with a real <code class="bg-slate-950 text-amber-200 px-1 py-0.5 rounded font-mono-custom text-[11px]">prod_...</code> ID in <strong>Super Admin → Subscriptions &amp; Plans</strong>.`}
+        </div>`
+        : rawReason === "api_error" || rawError
+        ? `<div class="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-xs text-rose-300 leading-relaxed">
+            <p class="font-semibold mb-1">Creem API Request Failed</p>
+            <p class="font-mono-custom text-[11px] break-words">${escapedError || "Upstream Creem API rejected the checkout session. Verify your API key, mode (test/live), and Product ID in Super Admin."}</p>
+        </div>`
+        : `<div class="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl text-xs text-emerald-400/90 leading-relaxed">
+            <p class="font-semibold mb-1">Creem API Key Not Configured</p>
+            This simulator loaded because no valid Creem API Key is saved in <strong>Super Admin → Master Gateways</strong> or <code class="bg-slate-950 text-emerald-300 px-1 py-0.5 rounded font-mono-custom text-[11px]">CREEM_API_KEY</code>.
+        </div>`;
     
     const html = `
 <!DOCTYPE html>
@@ -5719,10 +5755,7 @@ export async function createServer() {
         </div>
 
         <!-- Alert context -->
-        <div class="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl text-xs text-emerald-400/90 leading-relaxed">
-            <p class="font-semibold mb-1">💡 Notice to Developer</p>
-            This simulator loaded because <code class="bg-slate-950 text-emerald-300 px-1 py-0.5 rounded font-mono-custom text-[11px]">CREEM_API_KEY</code> is not set or is a placeholder in your environment variables. In production, this step redirects to Creem.io's secure checkout page.
-        </div>
+        ${noticeHtml}
 
         <div class="space-y-3 pt-2">
             <form action="/api/billing/mock-checkout/activate" method="POST" class="space-y-3">

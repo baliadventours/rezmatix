@@ -1552,6 +1552,127 @@ router.put("/superadmin/billing-config", requireAuth, requireRole("superadmin"),
   }
 });
 
+const creemTestSchema = z.object({
+  apiKey: z.string().trim().max(500).optional(),
+  mode: z.enum(["test", "live"]).optional(),
+});
+
+router.post("/superadmin/billing-creem-test", requireAuth, requireRole("superadmin"), async (req, res) => {
+  try {
+    const parsed = creemTestSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: "VALIDATION_ERROR", message: "Invalid Creem test payload." },
+      });
+    }
+
+    const db = getMysqlDb();
+    const rows = await db
+      .select()
+      .from(globalSettings)
+      .where(eq(globalSettings.key, GLOBAL_BILLING_KEY))
+      .limit(1);
+    const stored = (rows[0]?.valueJson || {}) as Record<string, unknown>;
+    const secrets = readBillingSecrets(stored);
+
+    const apiKey =
+      (parsed.data.apiKey || "").trim() ||
+      secrets.creemApiKey ||
+      (process.env.CREEM_API_KEY || process.env.CREEM_KEY || "").trim();
+
+    if (!apiKey) {
+      return res.status(400).json({
+        ok: false,
+        error: {
+          code: "MISSING_KEY",
+          message: "No Creem API key found. Paste a key and click Test (or Save Settings first).",
+        },
+      });
+    }
+
+    const requestedMode =
+      parsed.data.mode || (stored.creemMode === "live" ? "live" : "test");
+    const isTestPrefix = apiKey.startsWith("creem_test_");
+    const effectiveMode: "test" | "live" =
+      requestedMode === "live" && !isTestPrefix ? "live" : "test";
+    const baseUrl =
+      effectiveMode === "live" ? "https://api.creem.io" : "https://test-api.creem.io";
+
+    const response = await fetch(
+      `${baseUrl}/v1/products/search?page_number=1&page_size=20`,
+      {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+        },
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+
+    const bodyText = await response.text();
+    let parsedBody: any = null;
+    try {
+      parsedBody = JSON.parse(bodyText);
+    } catch {
+      parsedBody = null;
+    }
+
+    if (!response.ok) {
+      const msg =
+        (parsedBody && (parsedBody.message || parsedBody.error)) ||
+        bodyText.slice(0, 200) ||
+        `HTTP ${response.status}`;
+      return res.status(400).json({
+        ok: false,
+        error: {
+          code: "CREEM_TEST_FAILED",
+          message: `Creem (${effectiveMode}) returned HTTP ${response.status}: ${String(msg)}`,
+        },
+      });
+    }
+
+    const items = Array.isArray(parsedBody?.items)
+      ? parsedBody.items
+      : Array.isArray(parsedBody?.data)
+        ? parsedBody.data
+        : Array.isArray(parsedBody)
+          ? parsedBody
+          : [];
+
+    const products = items.slice(0, 20).map((p: any) => ({
+      id: String(p?.id || ""),
+      name: String(p?.name || "Unnamed product"),
+      price: typeof p?.price === "number" ? p.price / 100 : null,
+      currency: String(p?.currency || "USD"),
+      billingPeriod: String(p?.billing_period || p?.billing_type || ""),
+      status: String(p?.status || ""),
+    }));
+
+    return res.json({
+      ok: true,
+      data: {
+        connected: true,
+        mode: effectiveMode,
+        modeMismatchWarning:
+          requestedMode === "live" && isTestPrefix
+            ? "Your API key starts with creem_test_, so test-api.creem.io was used."
+            : null,
+        products,
+      },
+    });
+  } catch (err: any) {
+    console.error("[SuperAdmin] test creem config error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: {
+        code: "CREEM_TEST_ERROR",
+        message: err?.message || "Failed to connect to Creem API.",
+      },
+    });
+  }
+});
+
 router.get("/superadmin/global-settings/:key", requireAuth, requireRole("superadmin"), async (req, res) => {
   try {
     const key = req.params.key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
