@@ -40,6 +40,7 @@ export class ApiClientError extends Error {
 // Keep Access JWT strictly in JavaScript memory (never localStorage or sessionStorage)
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
+let activeApiTenantSlug: string | null = null;
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -47,6 +48,14 @@ export function setAccessToken(token: string | null): void {
 
 export function getAccessToken(): string | null {
   return inMemoryAccessToken;
+}
+
+export function setActiveApiTenantSlug(slug: string | null): void {
+  activeApiTenantSlug = slug ? slug.trim().toLowerCase() : null;
+}
+
+export function getActiveApiTenantSlug(): string | null {
+  return activeApiTenantSlug;
 }
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -101,8 +110,10 @@ export async function apiRequest<T>(path: string, options: ApiFetchOptions = {})
     if (token) {
       h["Authorization"] = `Bearer ${token}`;
     }
-    if (tenantSlug) {
-      h["X-Tenant-Slug"] = tenantSlug;
+    const effectiveSlug =
+      tenantSlug ?? (!path.startsWith("/api/v1/superadmin/") ? activeApiTenantSlug : null);
+    if (effectiveSlug) {
+      h["X-Tenant-Slug"] = effectiveSlug;
     }
     return h;
   };

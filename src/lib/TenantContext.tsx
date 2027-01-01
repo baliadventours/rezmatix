@@ -3,7 +3,7 @@ import { collection, query, where, getDocs, limit, doc, getDoc, onSnapshot, rawC
 import { db, setActiveTenantId as setFirebaseTenantId } from './firebase';
 import { tenantLogger } from './tenantLogger';
 import { Tenant } from '../types';
-import { detectBackendMode, v1Api } from '../api';
+import { detectBackendMode, v1Api, setActiveApiTenantSlug } from '../api';
 
 interface TenantContextType {
   tenant: Tenant | null;
@@ -69,10 +69,10 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     let unsubscribeSeo: (() => void) | null = null;
 
     const defaultSeo = {
-      title: 'Tripbone.com - All-in-One AI Tour Operator Software & Website Builder',
-      description: 'Tripbone is a leading enterprise multi-tenant SaaS platform for tour operators, travel agencies, and destination management companies.',
+      title: 'Rezmatix.com - All-in-One AI Tour Operator Software & Website Builder',
+      description: 'Rezmatix is a leading enterprise multi-tenant SaaS platform for tour operators, travel agencies, and destination management companies.',
       image: 'https://i.ibb.co.com/pvLCVYkM/ALAS-HARUM8-optimized.webp',
-      siteName: 'Tripbone SaaS',
+      siteName: 'Rezmatix SaaS',
       favicon: '/api/uploads/q08dkhNCIxtWc4kuqnrv',
       faviconUrl: '/api/uploads/q08dkhNCIxtWc4kuqnrv'
     };
@@ -152,7 +152,9 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     );
     sessionStorage.removeItem('tripbone_is_impersonating');
     sessionStorage.removeItem('tripbone_impersonated_tenant_id');
+    sessionStorage.removeItem('tripbone_impersonated_tenant_slug');
     localStorage.removeItem('tripbone_preview_tenant');
+    setActiveApiTenantSlug(null);
     setIsImpersonating(false);
 
     const hostname = window.location.hostname;
@@ -201,7 +203,11 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     
     let targetUrl = '';
 
-    if (targetTenant.customDomain) {
+    // In self-hosted MySQL mode, always impersonate on the same origin via ?tenant=&impersonate=
+    // so the SuperAdmin's HttpOnly session cookie stays intact and works even before wildcard DNS (*.domain) propagates.
+    if (backendMode === 'mysql') {
+      targetUrl = `/admin?tenant=${encodeURIComponent(targetTenant.slug)}&impersonate=${encodeURIComponent(targetTenant.id)}`;
+    } else if (targetTenant.customDomain) {
       targetUrl = `${protocol}${targetTenant.customDomain}/admin?impersonate=${targetTenant.id}`;
     } else {
       const isAiStudio = isAiStudioPlatformHost(hostname);
@@ -213,7 +219,6 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         let baseDomain = hostname;
         
         if (parts.length > 2 && parts[parts.length - 1] !== 'localhost') {
-          // e.g. app.tripbone.com -> tripbone.com, or www.tripbone.com -> tripbone.com
           if (parts[0] === 'www' || parts[0] === 'app') {
             baseDomain = parts.slice(1).join('.');
           }
@@ -297,8 +302,9 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
 
     // 2. If impersonateId is present
     if (impersonateId) {
+      const sessionImpersonateSlug = sessionStorage.getItem('tripbone_impersonated_tenant_slug');
       return { 
-        slug: null, 
+        slug: sessionImpersonateSlug ? sessionImpersonateSlug.toLowerCase() : null, 
         customDomain: null, 
         impersonateId, 
         isAppGateHost: false, 
@@ -370,7 +376,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             setGlobalSEO((prev: any) => ({
               ...(prev || {}),
               ...gSeo,
-              siteName: gBrand.platformName || gSeo.siteName || prev?.siteName || 'Tripbone SaaS',
+              siteName: gBrand.platformName || gSeo.siteName || prev?.siteName || 'Rezmatix SaaS',
               logoUrl: gBrand.logoUrl || prev?.logoUrl || '',
               favicon: gBrand.faviconUrl || gSeo.favicon || prev?.favicon,
               faviconUrl: gBrand.faviconUrl || gSeo.faviconUrl || prev?.faviconUrl,
@@ -382,6 +388,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             setSiteSettings(null);
             setTenantIdInternal(null);
             setActiveTenantId(null);
+            setActiveApiTenantSlug(null);
             setIsMaster(true);
             setIsImpersonating(false);
             setError(null);
@@ -400,6 +407,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             setSiteSettings(null);
             setTenantIdInternal(null);
             setActiveTenantId(null);
+            setActiveApiTenantSlug(null);
             setIsMaster(false);
             setIsImpersonating(false);
             setError(`We couldn't find the tenant space for "${slug || customDomain || window.location.hostname}".`);
@@ -418,6 +426,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           setSiteSettings(resolved.siteSettings || null);
           setTenantIdInternal(resolvedTenant.id);
           setActiveTenantId(resolvedTenant.id);
+          setActiveApiTenantSlug(resolvedTenant.slug || slug || null);
           setIsMaster(false);
           setError(null);
 
@@ -425,10 +434,14 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             setIsImpersonating(true);
             sessionStorage.setItem('tripbone_is_impersonating', 'true');
             sessionStorage.setItem('tripbone_impersonated_tenant_id', resolvedTenant.id);
+            if (resolvedTenant.slug) {
+              sessionStorage.setItem('tripbone_impersonated_tenant_slug', resolvedTenant.slug.toLowerCase());
+            }
           } else {
             setIsImpersonating(false);
             sessionStorage.removeItem('tripbone_is_impersonating');
             sessionStorage.removeItem('tripbone_impersonated_tenant_id');
+            sessionStorage.removeItem('tripbone_impersonated_tenant_slug');
           }
 
           tenantLogger.setContext({
